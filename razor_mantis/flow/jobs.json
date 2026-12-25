@@ -1,0 +1,40 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/mp-run/grey/razor_mantis_idle_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature, same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head on the right, looking right. Orthographic projection, no perspective, neutral standing pose with all four walking legs on the ground and the two scythe forelegs folded in front, the whole creature visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/mp-run/grey/razor_mantis_idle_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature, same design, colours, proportions and painting style: an exact top-down view from straight above, the head on the right, the body axis horizontal, the legs spread symmetrically to both sides. Orthographic projection, no perspective, neutral standing pose with all four walking legs on the ground and the two scythe forelegs folded in front, the whole creature visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/mp-run/grey/razor_mantis_idle_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature, same design, colours, proportions and painting style: an exact front view, the camera level with the head, the creature facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose with all four walking legs on the ground and the two scythe forelegs folded in front, the whole creature visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "tex_carapace": {
+  "ref": [],
+  "prompt": "Game texture, a flat surface seen straight on, filling the whole picture from edge to edge with no border, no object outline, no background, no text, even flat lighting with no shadows and no highlights from one side: the hard chitin shell of a giant emerald green mantis, seamless and tileable: smooth glossy green armour with fine darker pores, faint yellow-green veins, a few thin scratches and small shallow dimples, subtle teal and yellow-green colour variation, uniform density everywhere. Hand-painted stylised fantasy game art, crisp painted detail."
+ },
+ "tex_leaf": {
+  "ref": [],
+  "prompt": "Game texture, a flat surface seen straight on, filling the whole picture from edge to edge with no border, no object outline, no background, no text, even flat lighting with no shadows and no highlights from one side: the surface of a single green leaf enlarged so that the leaf blade covers the entire picture, the pale midrib running exactly horizontally through the middle from the left edge to the right edge, side veins branching off diagonally to the top and bottom edges, fine net of small veins between them, darker green near the midrib and yellow-green toward the top and bottom edges. Hand-painted stylised fantasy game art, crisp painted detail."
+ },
+ "tex_belly": {
+  "ref": [],
+  "prompt": "Game texture, a flat surface seen straight on, filling the whole picture from edge to edge with no border, no object outline, no background, no text, even flat lighting with no shadows and no highlights from one side: the soft underside of a giant insect abdomen, seamless and tileable: tan and brown leathery skin with fine parallel horizontal wrinkles and creases, tiny pores, slightly lighter ochre patches, uniform density everywhere. Hand-painted stylised fantasy game art, crisp painted detail."
+ },
+ "tex_horn": {
+  "ref": [],
+  "prompt": "Game texture, a flat surface seen straight on, filling the whole picture from edge to edge with no border, no object outline, no background, no text, even flat lighting with no shadows and no highlights from one side: the surface of an amber-orange insect claw or horn, seamless and tileable: hard keratin with fine parallel horizontal growth grooves and ridges, colour from warm orange to pale tan with thin dark brown lines, uniform density everywhere. Hand-painted stylised fantasy game art, crisp painted detail."
+ },
+ "tex_eye": {
+  "ref": [],
+  "prompt": "Game texture, a flat surface seen straight on, filling the whole picture from edge to edge with no border, no object outline, no background, no text, even flat lighting with no shadows and no highlights from one side: the surface of a huge amber-orange compound insect eye, seamless and tileable: a regular honeycomb of small hexagonal facets, each facet glowing golden orange in the centre with a thin dark orange-brown rim, uniform size and density everywhere. Hand-painted stylised fantasy game art, crisp painted detail."
+ }
+}

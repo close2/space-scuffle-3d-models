@@ -1,0 +1,12 @@
+# regenerable or machine-local
+frames/
+fxtest/
+__pycache__/
+*.blend1
+log.txt
+.flow.lock
+# Flow driver logs and browser screenshots
+**/flow/_upload/
+**/flow/*.log
+**/flow/log*.md
+*.suspect.*

@@ -1,0 +1,64 @@
+# unitkit: Space Scuffle units as rigged, painted, animated Blender models
+
+One unit = one directory `~/scratch/blender/<slug>/` with one script `unit.py`. The worked example is
+`../razor_mantis/unit.py` (read it first; results: `../razor_mantis/sheet.jpg`, `strip_Attack_game.jpg`).
+The library is `unitkit.py`; read the function you use, the docstrings are the reference.
+
+## Commands (each rebuilds the model from the script; run them in the foreground with a 10 minute timeout)
+
+    K=~/scratch/blender/kit
+    $K/unit.sh <slug> jobs              # flow/jobs_sheets.json (needs only UNIT['keyframe'], build may be a stub)
+    $K/flow.sh <slug> sheets            # Flow: sheet_side/top/front.png = orthographic views to model from
+    $K/unit.sh <slug> nopaint stills quick   # still_game.png, still_side.png, sheet.jpg, cmp_keyframe.jpg
+    $K/unit.sh <slug> refviews          # paint/ref_*.png + flow/jobs_paint.json
+    $K/flow.sh <slug> paint             # Flow repaints the ref views: flow/paint_*.png
+    $K/unit.sh <slug> bake stills       # projects them into tex/atlas.png; prints "silhouette overlap" per view
+    $K/unit.sh <slug> clip=Walk clip=Attack   # <Clip>_{game,side}.mp4, strip_<Clip>_{game,side}.jpg
+    $K/unit.sh <slug> glb               # <slug>.glb with all clips (the strike effect is not part of it)
+
+`unit.sh` prints the important log lines; the full log is `<slug>/log.txt`. `flow.sh` queues behind other Flow
+users (one browser tab for everybody), so it can take a long time; a third argument limits it to some jobs
+(`paint_top,paint_front`). Existing outputs are skipped: delete a picture to remake it.
+
+## Conventions
+
+- +X forward, +Y left, +Z up, ground z = 0, metres-ish: a unit is about 2 to 3 long or tall. Build the left side
+  and mirror: `for s in (1, -1): b.side = s; ...` mirrors everything a Builder call makes; `bone(..., s)` likewise.
+- Everything is lofted tubes: `b.tube(pts, radii, bone, color, ...)`, `b.seg`, `b.blob`, `b.spine`, `b.spot`,
+  `b.leaf`. `e` is the superellipse exponent (2 round, 4+ boxy: use 5 to 8 for machine parts), `k` resamples the
+  path as a smooth curve, `mod(t, th)` scales the radius (ridges, plates), `caps`, `capk` shape the ends.
+  `color` is a linear RGB tuple or `fn(t, th, co)`; make colours with `L(r, g, b)` from sRGB 0..1.
+- Each call binds its vertices rigidly to one bone, so split a limb into one tube per bone and hide the joint with
+  a blob. Declare bones with `bone(name, head, tail, parent, s)`; every bone name used by a tube must exist.
+- Materials: `UNIT['materials']` replaces the default list (see `MATERIALS`); `mat=` is the index. A material
+  with `color` is constant and never painted (use it for glowing parts, with `emit`); one with `tex` uses a tiled
+  detail and normal map from `kit/tex/` (carapace, leaf, horn, belly, eye) or the unit's `tex/`; one with neither
+  is plain vertex colour (fine for metal, skin, cloth: the painted atlas supplies the detail later).
+- Clips: `pose(f) -> (fk, foot, scales)`. `fk = {bone: (rotation[, offset])}` in world axes about the bone's head,
+  on top of what the bone inherits (`Rx/Ry/Rz`, `Ry` positive = nose down). `foot(leg) -> (offset, droop)` moves
+  the ankle of an IK leg; use `step(lg, phi, STRIDE, DUTY)` for walking and `planted` otherwise. `scales`
+  stretches bones (smears). `curve(keys, f)` is the keyframe helper. A looping clip must give the same pose at
+  f = 0 and f = frames. Legs: `dict(bones=(upper, lower, foot), pole=..., ph=..., lift=..., s=...)`; a unit
+  without IK legs (hover, wheels, tracks, slither) passes `legs=[]` and animates with `fk` alone.
+- Strike effect: `UNIT['fx'] = dict(clip=, color=, trails=[...])`, see `build_fx`. A trail follows a bone or any
+  `seg(frame) -> (inner, outer)` function, which also covers projectiles, beams and muzzle flashes.
+
+## What a finished unit has
+
+`sheet.jpg` (painted model from five sides), `cmp_keyframe.jpg` (beside the game's picture), `Walk` (or the
+unit's way of moving: `travel` > 0 scrolls the ground so sliding feet show) and `Attack` clips as mp4 and strips,
+the glowing strike effect in the attack, `<slug>.glb`, `<slug>.blend`.
+
+## Lessons from the mantis
+
+- Flow names can shift: a download may be another job's picture or the wrong view. Look at every picture before
+  using it. Wrong or `*.suspect.*`: delete and rerun, at most 3 attempts per picture, then go on without it.
+- Flow invents and moves body parts. Model from the sheets and the keyframe, but trust the keyframe for what
+  exists. For the paint-over, a silhouette overlap under about 0.9 means Flow redrew the view: look at
+  `paint/fit_<view>.jpg`, rerun that picture, or delete it (the bake skips missing views).
+- The projection cannot paint what no view sees; such texels fall back to the vertex colours, so give every part
+  a sensible colour of its own, close to the painted look.
+- Judge motion from the strips: feet must not slide against the scrolling ground, nothing may pass through the
+  body, the attack needs a readable wind-up, a fast strike and a settle that returns exactly to the rest pose.
+- Do not edit `unitkit.py` for one unit's needs: other units are being built on it at the same time. Put unit
+  specific helpers in `unit.py`. A real bug in the kit: fix it minimally and say so in your report.
