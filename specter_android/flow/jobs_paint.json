@@ -1,0 +1,30 @@
+{
+ "paint_side": {
+  "ref": [
+   "/home/cl/scratch/blender/specter_android/paint/ref_side.png",
+   "/home/cl/scratch/blender/specter_android/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view) and a painted illustration of the same subject in three-quarter view (a blue and grey two-legged sniper android with yellow hazard-striped shoulder and knee plates, a red visor, a backpack and a very long scoped rifle held in both hands). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: worn blue armour plates with chipped edges, yellow and black hazard stripes, dark grey gunmetal joints and under-suit, red glowing visor, cyan glowing strips on the rifle. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_top": {
+  "ref": [
+   "/home/cl/scratch/blender/specter_android/paint/ref_top.png",
+   "/home/cl/scratch/blender/specter_android/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact top-down view) and a painted illustration of the same subject in three-quarter view (a blue and grey two-legged sniper android with yellow hazard-striped shoulder and knee plates, a red visor, a backpack and a very long scoped rifle held in both hands). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: worn blue armour plates with chipped edges, yellow and black hazard stripes, dark grey gunmetal joints and under-suit, red glowing visor, cyan glowing strips on the rifle. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_front": {
+  "ref": [
+   "/home/cl/scratch/blender/specter_android/paint/ref_front.png",
+   "/home/cl/scratch/blender/specter_android/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact front view) and a painted illustration of the same subject in three-quarter view (a blue and grey two-legged sniper android with yellow hazard-striped shoulder and knee plates, a red visor, a backpack and a very long scoped rifle held in both hands). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: worn blue armour plates with chipped edges, yellow and black hazard stripes, dark grey gunmetal joints and under-suit, red glowing visor, cyan glowing strips on the rifle. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_left": {
+  "ref": [
+   "/home/cl/scratch/blender/specter_android/paint/ref_left.png",
+   "/home/cl/scratch/blender/specter_android/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view from its left, facing left) and a painted illustration of the same subject in three-quarter view (a blue and grey two-legged sniper android with yellow hazard-striped shoulder and knee plates, a red visor, a backpack and a very long scoped rifle held in both hands). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: worn blue armour plates with chipped edges, yellow and black hazard stripes, dark grey gunmetal joints and under-suit, red glowing visor, cyan glowing strips on the rifle. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ }
+}

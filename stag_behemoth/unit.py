@@ -1,0 +1,501 @@
+"""Armored Stag Behemoth (sylvan_swarm): a four-legged colossus shingled with bark plates, with two scythe
+mandibles. Run: ../kit/unit.sh stag_behemoth stills clip=Walk"""
+import sys, os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
+from unitkit import *
+import unitkit
+
+# The model is written in its own design units and shrunk by G on the way into the kit, so that it comes out about
+# 3 long like the other units. OFF shifts the parts built while it is set (the head).
+G = 0.82
+OFF = V((0, 0, 0))
+_K = None   # (factor, centre): enlarges the parts built while it is set
+_vert = Builder.vert
+
+def _scaled_vert(self, co, color, bone_, t):
+    w = bone_(t, co) if callable(bone_) else [(bone_, 1.0)]
+    p = co + OFF
+    if _K:
+        p = _K[1] + (p - _K[1]) * _K[0]
+    return _vert(self, p * G, color, lambda t_, c_: w, t)
+Builder.vert = _scaled_vert
+
+def bone(name, head, tail, parent, s=1):
+    unitkit.bone(name, (V(head) + OFF) * G, (V(tail) + OFF) * G, parent, s)
+
+# ------------------------------------------------------------------ palette and materials
+DK = L(0.14, 0.10, 0.08); TEALC = L(0.13, 0.36, 0.31); TEAL_L = L(0.30, 0.58, 0.46)
+BARK = L(0.37, 0.23, 0.14); BARK_D = L(0.17, 0.10, 0.07); BARK_L = L(0.58, 0.39, 0.22)
+BLADE = L(0.33, 0.20, 0.19); BLADE_L = L(0.74, 0.44, 0.22); BLADE_D = L(0.17, 0.11, 0.13)
+MOSS_C = L(0.36, 0.50, 0.13); MOSS_L = L(0.60, 0.74, 0.22); MOSS_D = L(0.19, 0.33, 0.10)
+ORG_C = (1.0, 0.24, 0.015)     # linear: the glowing seams between the plates
+ORB_C = (0.04, 0.62, 0.05)    # linear: the sap orbs
+MATS = MATERIALS + [
+    dict(name='Bark', rough=0.8, coat=0.0),
+    dict(name='Moss', rough=0.95, coat=0.0),
+    dict(name='SeamGlow', color=ORG_C, emit=1.0, rough=0.4),
+    dict(name='Orb', emit=0.55, rough=0.1, coat=1.0),   # the sap orbs: painted, and glowing
+    dict(name='Blade', rough=0.32, coat=0.6),
+]
+BARKM, MOSSM, SEAM, ORBM, BLADEM = 6, 7, 8, 9, 10
+
+def barkcol(seed=0.0, base=None, light=None):
+    base = base or BARK
+    light = light or BARK_L
+
+    def col(t, th, co):
+        c = mix(BARK_D, base, ss(0.0, 0.3, t))
+        streak = sin(th * 7 + seed) * sin(co.x * 23 + co.z * 17 + seed * 3)
+        c = mix(c, light, ss(0.6, 0.97, abs(cos(th))) * 0.7 + 0.25 * ss(0.2, 1.0, streak))
+        c = mix(c, light, ss(0.8, 1.0, t) * 0.5)
+        return mix(c, BARK_D, ss(0.0, -0.6, sin(th)) * 0.7)
+    return col
+
+def chit(t, th, co):
+    n = sin(co.x * 8 + co.y * 5) * sin(co.z * 10 - co.x * 4) + 0.5 * sin(co.y * 12 + co.x * 3 + 1.0)
+    return mix(mix(DK, BARK_D, 0.4), TEALC, ss(-0.2, 0.9, n))
+
+def mosscol(t, th, co):
+    return mix(mix(MOSS_D, MOSS_C, 0.5 + 0.5 * sin(co.x * 31 + co.y * 23)), MOSS_L, ss(0.2, 1.0, sin(co.z * 37 + co.x * 17)) * 0.7)
+
+# ------------------------------------------------------------------ body surface
+BE = 2.3   # superellipse exponent of the trunk
+PROF = cr([V(k) for k in (  # x, centre z, half width, half height
+    (-1.05, 1.00, 0.19, 0.18), (-0.80, 1.10, 0.40, 0.37), (-0.45, 1.23, 0.54, 0.52), (-0.05, 1.33, 0.61, 0.60),
+    (0.30, 1.31, 0.59, 0.58), (0.62, 1.12, 0.45, 0.42), (0.90, 0.90, 0.28, 0.26))], 121)
+
+def prof(x):
+    lo, hi = 0, len(PROF) - 1
+    if x <= PROF[0][0]: return PROF[0]
+    if x >= PROF[-1][0]: return PROF[-1]
+    while hi - lo > 1:
+        m = (lo + hi) // 2
+        if PROF[m][0] <= x: lo = m
+        else: hi = m
+    return PROF[lo].lerp(PROF[hi], (x - PROF[lo][0]) / (PROF[hi][0] - PROF[lo][0]))
+
+def S(x, phi, lift=0.0):
+    """Point on the trunk at x, phi radians down the left flank from the top line."""
+    _, zc, a, bb = prof(x)
+    s, c = sin(phi), cos(phi)
+    p = V((x, a * copysign(abs(s) ** (2 / BE), s), zc + bb * copysign(abs(c) ** (2 / BE), c)))
+    return p + N(x, phi) * lift if lift else p
+
+def N(x, phi):
+    h = 0.03
+    n = (S(x + h, phi) - S(x - h, phi)).cross(S(x, phi + h) - S(x, phi - h))
+    return n.normalized()
+
+def trunk_w(x):
+    wn = ss(0.5, 0.8, x)
+    wc = ss(-0.45, -0.05, x) * (1 - wn)
+    return [('body', 1 - wc - wn), ('chest', wc), ('neck', wn)]
+
+def shingle(b, base, tip, w, bone_, up, th=0.035, lift=0.0, seed=0.0, mat=BARKM, glow=False, col=None, bend=-0.22, n=12):
+    """A pointed armour plate from base to tip, `w` half wide, lying against `up`; glow adds the orange seam."""
+    base, tip, up = V(base), V(tip), V(up).normalized()
+    P = [base, base.lerp(tip, .3) + up * (th * 0.6), base.lerp(tip, .7) + up * (th * 0.6 + lift * 0.5), tip + up * lift]
+    R = [(w * .75, th * .7), (w, th), (w * .97, th), (w * .14, th * .4)]
+    keel = lambda t, th_: 1 + 0.55 * max(0.0, sin(th_)) ** 8 * sin(pi * min(1.0, t * 1.1)) ** 0.5
+    if glow:
+        b.tube([p - up * 0.016 for p in P], [(r[0] * 1.03 + 0.012, 0.012) for r in R], bone_, ORG_C, up=up, k=6, n=8,
+               e=3.0, bend=bend, capk=2.2, mat=SEAM)
+    b.tube(P, R, bone_, col or barkcol(seed), up=up, k=9, n=n, e=3.0, bend=bend, capk=2.2, mat=mat, mod=keel)
+
+def plate(b, x, phi, ln, w, lift=0.08, seed=0.0, glow=False, **kw):
+    wts = trunk_w(x)
+    shingle(b, S(x + ln * 0.45, phi), S(x - ln * 0.55, phi), w, lambda t, co: wts, N(x, phi), lift=lift, seed=seed,
+            glow=glow, **kw)
+
+def lump(b, c, half, a, bb, bone_, color, up, mat=0, n=10, k=7, bump=0.0):
+    c, half = V(c), V(half)
+    pts = [c - half * cos(pi * (i + 0.5) / k) for i in range(k)]
+    rad = [(a * sin(pi * (i + 0.5) / k), bb * sin(pi * (i + 0.5) / k)) for i in range(k)]
+    mod = (lambda t, th: 1 + bump * sin(th * 5 + t * 9) * sin(t * 13 + th * 2)) if bump else None
+    b.tube(pts, rad, bone_, color, n=n, up=up, mat=mat, capk=0.35, mod=mod)
+
+def moss(b, c, nrm, r, bone_, tufts=3):
+    c, nrm = V(c), V(nrm).normalized()
+    ax = nrm.orthogonal().normalized()
+    lump(b, c + nrm * 0.005, ax * r, r * 0.8, 0.04, bone_, mosscol, nrm, mat=MOSSM, bump=0.25)
+    sd = nrm.cross(ax)
+    for i in range(tufts):
+        p = c + ax * r * (0.5 * (i - (tufts - 1) / 2)) + sd * r * 0.3 * (-1) ** i + nrm * 0.02
+        tip = p + nrm * (0.08 + 0.03 * (i % 2)) + ax * 0.04 * (i - 1) + sd * 0.03 * (-1) ** i
+        b.spine(p, tip, 0.015, bone_, c0=MOSS_C, c1=MOSS_L, mat=MOSSM)
+
+def orb(b, c, nrm, r, bone_, cushion=True):
+    """A glossy glowing sap orb half sunk into a moss cushion."""
+    c, nrm = V(c), V(nrm).normalized()
+    ax = nrm.orthogonal().normalized()
+    if cushion:
+        lump(b, c - nrm * r * 0.3, ax * r * 1.5, r * 1.5, r * 0.6, bone_, mosscol, nrm, mat=MOSSM, bump=0.2, n=12)
+    b.blob(c + nrm * r * 0.3, ax * r, r, r * 0.9, bone_,
+           lambda t, th, co: mix(L(0.05, 0.38, 0.08), L(0.45, 1.0, 0.30), ss(-0.3, 1.0, sin(th)) * sin(pi * t) ** 0.7),
+           up=nrm, n=14, k=9, mat=ORBM)
+
+def drip(b, p, ln, bone_, r=0.012):
+    p = V(p)
+    b.tube([p + Z * 0.015, p - Z * ln * 0.5, p - Z * ln * 0.85, p - Z * ln], [r * 1.3, r * 0.7, r * 0.8, r * 1.5], bone_, LIME,
+           n=8, k=9, mat=GLOW, capk=1.0)
+
+def root(b, pts, r0, r1, bone_):
+    rad = [r0 + (r1 - r0) * i / (len(pts) - 1) for i in range(len(pts))]
+    b.tube(pts, rad, bone_, lambda t, th, co: mix(BARK_D, BARK, 0.3 + 0.5 * t), n=7, k=len(pts) * 4, mat=BARKM, capk=1.5)
+
+# ------------------------------------------------------------------ trunk, tail
+TAIL = [V((-0.98, 0, 1.00)), V((-1.22, 0, 0.86)), V((-1.43, 0, 0.72)), V((-1.62, 0, 0.60))]
+
+def build_trunk(b):
+    b.side = 1
+    bone('root', (0, 0, 0), (0, 0, 0.3), None)
+    bone('body', (-0.7, 0, 1.15), (-0.25, 0, 1.25), 'root')
+    bone('chest', (-0.25, 0, 1.25), (0.4, 0, 1.3), 'body')
+    bone('neck', (0.5, 0, 1.15), (0.88, 0, 0.90), 'chest')
+
+    def col(t, th, co):
+        belly = mix(BARK_D, L(0.45, 0.36, 0.22), 0.3 + 0.5 * sin(co.x * 16) ** 2)
+        return mix(belly, chit(t, th, co), ss(-0.55, -0.25, sin(th)))
+    b.tube([(p[0], 0, p[1]) for p in PROF[::4]], [(p[2], p[3]) for p in PROF[::4]], lambda t, co: trunk_w(co.x), col,
+           n=24, e=BE, capk=0.5, mat=lambda t, th: BELLYM if sin(th) < -0.5 else CHITIN)
+    # shingled back: rows of pointed bark plates, every other row offset by half a plate
+    xs = [0.76, 0.50, 0.24, -0.02, -0.28, -0.54, -0.80]
+    for i, x in enumerate(xs):
+        a = prof(x)[2]
+        w = a * 0.50
+        for j, phi in enumerate((0.0, 0.70, 1.34) if i % 2 == 0 else (0.35, 1.02, 1.60)):
+            seed = i * 3.1 + j * 1.7
+            teal = (i + 2 * j) % 5 == 3
+            kw = dict(mat=CHITIN, col=lambda t, th, co: mix(mix(TEALC, TEAL_L, ss(0.6, 0.97, abs(cos(th)))), DK, ss(0.3, 0.0, t) * 0.6)) if teal else {}
+            for s in ((1,) if phi == 0.0 else (1, -1)):
+                b.side = s
+                if phi == 0.0:   # the crest: taller, keeled plates
+                    plate(b, x, phi, 0.62, w * 1.05, lift=0.26, seed=seed, glow=True, th=0.06)
+                else:
+                    plate(b, x, phi, 0.54, w * (1.0 if phi < 1.3 else 0.85), lift=0.12 + 0.04 * (j % 2), seed=seed + s,
+                          glow=(i + j) % 2 == 0, th=0.05, **kw)
+    b.side = 1
+    # tail
+    names = ['tail1', 'tail2', 'tail3']
+    for i in range(3):
+        bone(names[i], TAIL[i], TAIL[i + 1], names[i - 1] if i else 'body')
+
+    def tw(t, co):
+        u = min(t * 3, 2.999)
+        i = int(u); f = u - i
+        wn = ss(0.7, 1.0, f) * 0.5 if i < 2 else 0.0
+        wp = ss(0.3, 0.0, f) * 0.5
+        w = [(names[i], 1 - wn - wp), (names[i - 1] if i else 'body', wp)]
+        if wn: w.append((names[i + 1], wn))
+        return w
+    b.tube([TAIL[0] + V((0.12, 0, 0.03))] + TAIL[1:], [(0.27, 0.25), (0.18, 0.17), (0.11, 0.10), (0.03, 0.03)], tw,
+           lambda t, th, co: mix(mix(BARK_D, L(0.45, 0.36, 0.22), 0.4), chit(t, th, co), ss(-0.4, 0.0, sin(th))),
+           k=16, n=14, e=2.3, capk=1.5)
+    for i in range(3):
+        d = (TAIL[i + 1] - TAIL[i]).normalized()
+        up = V((-d.z, 0, d.x))
+        r = (0.24, 0.17, 0.10)[i]
+        shingle(b, TAIL[i] + up * r * 0.8 + d * 0.02, TAIL[i + 1] + up * r * 0.75 - d * 0.02, r * 1.0, names[i], up, lift=0.09,
+                seed=i * 2.0, glow=True)
+        for s in (1, -1):
+            b.side = s
+            sd = (up * 0.45 + V((0, 1, 0))).normalized()
+            shingle(b, TAIL[i] + sd * r * 0.85 + d * 0.06, TAIL[i + 1] + sd * r * 0.7 + d * 0.03, r * 0.75, names[i], sd, lift=0.05,
+                    seed=i + 5.0, th=0.03)
+        b.side = 1
+    b.spine(TAIL[3] - V((0.02, 0, 0)), TAIL[3] + V((-0.20, 0, -0.03)), 0.05, 'tail3', c0=BARK, c1=BARK_L, mat=BARKM)
+    # growth on the back: orbs in moss, small sap spots, roots, drips
+    for s in (1, -1):
+        b.side = s
+        orb(b, S(0.24, 0.78, 0.10), N(0.24, 0.78), 0.13, 'chest')
+        orb(b, S(-0.52, 1.0, 0.10), N(-0.52, 1.0), 0.09, 'body')
+        moss(b, S(0.44, 0.5, 0.12), N(0.44, 0.5), 0.13, 'chest')
+        moss(b, S(-0.16, 0.45, 0.13), N(-0.16, 0.45), 0.14, 'body', tufts=4)
+        for x, phi, r in ((0.06, 0.95, 0.03), (0.60, 0.75, 0.028), (-0.30, 0.9, 0.032), (-0.74, 0.5, 0.026), (0.36, 1.25, 0.026)):
+            b.spot(S(x, phi, 0.14), N(x, phi), r * 1.3, lambda t, co, x=x: trunk_w(x), ring=BARK_D)
+        c0 = S(0.24, 0.78, 0.13)
+        for dx, dphi in ((-0.34, -0.22), (-0.26, 0.30), (0.22, 0.34)):
+            pts = [c0.lerp(S(0.24 + dx, 0.78 + dphi, 0.17), f) + N(0.24, 0.78) * 0.03 * sin(pi * f) for f in (0.25, 0.5, 0.75, 1.0)]
+            root(b, pts, 0.022, 0.006, 'chest')
+        for x, ln in ((0.10, 0.16), (-0.36, 0.11)):
+            drip(b, S(x, 1.9), ln, 'body' if x < -0.2 else 'chest')
+    b.side = 1
+    orb(b, S(-0.36, -0.42, 0.12), N(-0.36, -0.42), 0.10, 'body')   # one-sided, as in the game's picture
+    moss(b, S(0.0, -1.0, 0.13), N(0.0, -1.0), 0.11, 'chest')
+
+# ------------------------------------------------------------------ head and blades
+BP = [V((1.05, 0.26, 0.80)), V((1.34, 0.60, 0.76)), V((1.72, 0.78, 0.62)), V((2.08, 0.66, 0.42)), V((2.28, 0.28, 0.24))]
+BR = [(0.10, 0.08), (0.23, 0.06), (0.30, 0.055), (0.23, 0.045), (0.012, 0.008)]
+BUP = V((0.3, -0.45, 1.0)).normalized()
+BFINE, BRAD = cr(BP, 101), cr([V(r) for r in BR], 101)
+BMID = BFINE[46]
+
+def bframe(i):
+    tg = (BFINE[min(i + 1, 100)] - BFINE[max(i - 1, 0)]).normalized()
+    nrm = (BUP - tg * BUP.dot(tg)).normalized()
+    return tg, nrm, tg.cross(nrm)   # tangent, flat-face normal, toward the cutting (inner) edge
+
+def build_head(b):
+    global OFF
+    b.side = 1
+    OFF = V((0.03, 0, 0.16))
+    _K_set((1.22, V((0.80, 0, 0.72))))
+    bone('head', (0.86, 0, 0.75), (1.22, 0, 0.60), 'neck')
+    bone('jaw', (0.98, 0, 0.56), (1.25, 0, 0.47), 'head')
+    b.tube([(0.78, 0, 0.77), (0.98, 0, 0.70), (1.16, 0, 0.63), (1.27, 0, 0.58)],
+           [(0.22, 0.19), (0.25, 0.19), (0.19, 0.13), (0.10, 0.07)], 'head',
+           lambda t, th, co: mix(mix(DK, BARK_D, 0.5), chit(t, th, co), ss(-0.2, 0.3, sin(th))), k=10, n=16, e=2.6)
+    # layered skull plates: a snout shield, a brow crest and cheek plates
+    shingle(b, (1.30, 0, 0.615), (0.98, 0, 0.86), 0.17, 'head', (0.45, 0, 1), lift=0.03, seed=1.0, glow=True, th=0.04)
+    shingle(b, (1.10, 0, 0.80), (0.74, 0, 1.02), 0.20, 'head', (0.45, 0, 1), lift=0.08, seed=2.0, glow=True, th=0.045)
+    b.tube([(0.98, 0, 0.52), (1.12, 0, 0.485), (1.25, 0, 0.47)], [(0.16, 0.06), (0.15, 0.055), (0.07, 0.035)], 'jaw',
+           lambda t, th, co: mix(BARK_D, BARK, ss(0.0, 0.9, abs(cos(th)))), k=7, n=12, e=2.6, mat=BARKM)
+    for s in (1, -1):
+        b.side = s
+        shingle(b, (1.20, 0.15, 0.61), (0.86, 0.30, 0.84), 0.13, 'head', (0.3, 0.75, 0.6), lift=0.05, seed=3.0, th=0.035)
+        shingle(b, (1.00, 0.20, 0.74), (0.70, 0.33, 0.93), 0.14, 'head', (0.3, 0.7, 0.65), lift=0.07, seed=4.0, glow=True)
+        b.spot((1.17, 0.145, 0.635), (0.45, 0.8, 0.4), 0.028, 'head', ring=DK)           # eye
+        # fangs: upper row pointing down, lower row pointing up
+        for x, y, ln, r in ((1.25, 0.045, 0.13, 0.03), (1.19, 0.10, 0.10, 0.026), (1.11, 0.14, 0.08, 0.022), (1.03, 0.16, 0.07, 0.02)):
+            b.spine((x, y, 0.57), (x + 0.02, y * 0.9, 0.57 - ln), r, 'head', c0=L(0.8, 0.72, 0.5), c1=L(0.95, 0.9, 0.7))
+        for x, y, ln in ((1.22, 0.04, 0.08), (1.15, 0.10, 0.07), (1.07, 0.13, 0.06)):
+            b.spine((x, y, 0.50), (x + 0.01, y, 0.50 + ln), 0.02, 'jaw', c0=L(0.8, 0.72, 0.5), c1=L(0.95, 0.9, 0.7))
+    OFF = V((0, 0, 0))
+    _K_set(None)
+    for s in (1, -1):
+        b.side = s
+        build_blade(b, s)
+    b.side = 1
+
+def build_blade(b, s):
+    sfx = '.L' if s > 0 else '.R'
+    b1, b2 = 'blade1' + sfx, 'blade2' + sfx
+    bone(b1, BP[0], BMID, 'head', s); bone(b2, BMID, BP[-1], b1, s)
+    tg0 = bframe(0)[0]
+    b.blob(BP[0] - tg0 * 0.03, tg0 * 0.11, 0.115, 0.10, 'head', lambda t, th, co: mix(DK, BARK, 0.3 + 0.4 * t), up=BUP, e=2.4)
+    b.tube([BP[0] + tg0 * 0.055, BP[0] + tg0 * 0.085], [(0.097, 0.078), (0.10, 0.08)], b1, ORG_C, up=BUP, mat=SEAM, n=14)
+
+    def bw(t, co):
+        w = ss(0.36, 0.56, t)
+        return [(b1, 1 - w), (b2, w)]
+
+    def col(t, th, co):
+        c = mix(BLADE, BLADE_D, ss(0.2, 0.9, sin(th)) * 0.5)
+        c = mix(c, BLADE_L, ss(0.25, 0.95, cos(th)))                      # the bright cutting edge
+        c = mix(c, TEALC, ss(-0.55, -0.95, cos(th)) * 0.8)                # teal spine
+        return mix(c, BLADE_L, ss(0.9, 1.0, t) * 0.6)
+    b.tube(BP, BR, bw, col, up=BUP, k=30, n=14, e=1.45, capk=4.0, mat=BLADEM)
+    # barbs along the cutting edge
+    for t, ln in ((0.24, 0.14), (0.40, 0.20), (0.56, 0.20), (0.70, 0.16), (0.82, 0.11)):
+        i = int(t * 100)
+        tg, nrm, inn = bframe(i)
+        p = BFINE[i] + inn * BRAD[i][0] * 0.72
+        tip = p + inn * ln + tg * ln * 0.9
+        b.tube([p - tg * 0.05, p + inn * ln * 0.55 + tg * ln * 0.2, tip], [(0.11, 0.028), (0.065, 0.02), (0.006, 0.004)],
+               b1 if t < 0.46 else b2, lambda t, th, co: mix(BLADE, BLADE_L, 0.4 + 0.6 * t), up=nrm, n=8, k=7, e=1.6, capk=2.5, mat=BLADEM)
+    # green glow along the spine toward the tip, an orange vein on the flat
+    idx = list(range(52, 97, 4))
+    out = [BFINE[i] - bframe(i)[2] * BRAD[i][0] * 0.93 for i in idx]
+    b.tube(out, [0.006] + [0.014] * (len(idx) - 2) + [0.005], b2, LIME, n=6, mat=GLOW, capk=1.5)
+    idx = list(range(6, 64, 4))
+    vein = [BFINE[i] + bframe(i)[1] * BRAD[i][1] * 0.96 + bframe(i)[2] * BRAD[i][0] * 0.1 for i in idx]
+    b.tube(vein, [0.011] * (len(idx) - 1) + [0.004], lambda t, co: bw(0.06 + 0.57 * t, co), ORG_C, n=6, mat=SEAM, capk=1.5)
+    for i, r in ((22, 0.024), (34, 0.018)):
+        b.spot(BFINE[i] + bframe(i)[1] * BRAD[i][1] * 1.0 - bframe(i)[2] * 0.04, bframe(i)[1], r, b1, ring=BLADE_D)
+    drip(b, BFINE[70] - Z * 0.02, 0.09, b2, r=0.01)
+
+# ------------------------------------------------------------------ legs
+LEGS = {'f': dict(hip=V((0.42, 0.46, 1.22)), ankle=V((0.52, 0.74, 0.21)), L1=0.63, L2=0.58, pole=V((1.0, 0.5, 0.1)),
+                  lift=0.15, parent='chest', k=1.25),
+        'h': dict(hip=V((-0.60, 0.42, 1.16)), ankle=V((-0.80, 0.68, 0.21)), L1=0.62, L2=0.56, pole=V((-0.7, 0.5, 0.3)),
+                  lift=0.13, parent='body', k=1.2)}
+OUTW = V((0, 1, 0))
+
+def build_leg(b, s, kind):
+    b.side = s
+    sfx = '.L' if s > 0 else '.R'
+    g = LEGS[kind]
+    H, A = g['hip'], g['ankle']
+    K, _ = ik2(H, A, g['L1'], g['L2'], g['pole'])
+    T = V((A.x + 0.32, A.y + 0.04, 0.07))
+    up_, lo_, ft = (kind + n + sfx for n in ('up', 'lo', 'foot'))
+    bone(up_, H, K, g['parent'], s); bone(lo_, K, A, up_, s); bone(ft, A, T, lo_, s)
+    ud, ld = (K - H).normalized(), (A - K).normalized()
+    q = g['k']
+    fwd = V((1, 0, 0))
+    # upper leg: a chitin column with a bark plate on its outer face
+    b.blob(H, ud * 0.17 * q, 0.19 * q, 0.2 * q, up_, chit, e=2.2)
+    b.seg(H, K, [(0, (0.17 * q, 0.19 * q)), (0.5, (0.185 * q, 0.21 * q)), (1, (0.15 * q, 0.165 * q))], 8, up_, chit, up=fwd, e=2.5, n=14)
+    if kind == 'h':   # thigh shield with an orb
+        c = H.lerp(K, 0.38) + OUTW * 0.16 * q
+        shingle(b, c - ud * 0.40 + OUTW * 0.02, c + ud * 0.46, 0.30, up_, (0.1, 1, 0.15), th=0.06, lift=0.02, seed=7.0, glow=True, n=14)
+        orb(b, c - ud * 0.02 + OUTW * 0.07, (0, 1, 0.2), 0.095, up_)
+        for dz, r in ((0.17, 0.028), (0.27, 0.022)):
+            b.spot(c + ud * dz + OUTW * 0.085, (0, 1, 0.1), r, up_, ring=BARK_D)
+        drip(b, c + ud * 0.33 + OUTW * 0.09, 0.12, up_)
+    else:
+        shingle(b, H.lerp(K, -0.1) + OUTW * 0.17 * q, H.lerp(K, 1.05) + OUTW * 0.15 * q, 0.17 * q, up_, (0.1, 1, 0.1), th=0.05, seed=8.0, glow=True)
+    # knee
+    b.blob(K, ud * 0.13 * q, 0.17 * q, 0.17 * q, lo_, lambda t, th, co: mix(BARK_D, BARK, 0.5), mat=BARKM, e=2.3)
+    if kind == 'f':
+        kn = (fwd * 0.7 + OUTW * 0.7).normalized()
+        orb(b, K + kn * 0.14 * q, kn, 0.08, lo_)
+    # lower leg: a bark bracer flaring to the foot, a glowing band above the ankle, spikes up the outside
+    keys = [(0, (0.14 * q, 0.14 * q)), (0.3, (0.175 * q, 0.185 * q)), (0.8, (0.185 * q, 0.195 * q)), (1, (0.15 * q, 0.15 * q))]
+    b.seg(K, A, keys, 10, lo_, barkcol(9.0 + (kind == 'h')), up=fwd, e=3.2, n=14, mat=BARKM,
+          mod=lambda t, th: 1 + 0.05 * abs(cos(th * 2)) ** 6)
+    b.seg(K.lerp(A, 0.86), K.lerp(A, 0.895), [(0, (0.178 * q, 0.188 * q)), (1, (0.178 * q, 0.188 * q))], 2, lo_, ORG_C, up=fwd, e=3.2, n=14, mat=SEAM)
+    back = -fwd if kind == 'f' else fwd * -1
+    for t, ln in ((0.18, 0.24), (0.45, 0.21), (0.70, 0.17)):
+        for d in ((OUTW * 0.8 + back * 0.6).normalized(),):
+            p = K.lerp(A, t) + d * 0.15 * q
+            b.tube([p - ld * 0.05, p + d * ln * 0.5 - ld * ln * 0.25, p + d * ln * 0.8 - ld * ln * 0.9], [(0.09, 0.055), (0.06, 0.04), (0.006, 0.006)],
+                   lo_, lambda t, th, co: mix(BARK, BARK_L, t), up=d, n=8, k=7, capk=2.0, mat=BARKM)
+    b.spot(K.lerp(A, 0.5) + (OUTW * 0.5 + fwd * 0.85).normalized() * 0.185 * q, OUTW * 0.5 + fwd * 0.85, 0.036, lo_, ring=BARK_D)
+    # foot: a broad armoured paw with three claws
+    d = (T - A).normalized()
+    sd = V((-d.y, d.x, 0)).normalized()
+    b.tube([A - d * 0.14 - Z * 0.05, A.lerp(T, 0.35) - Z * 0.05, T], [(0.19, 0.15), (0.24, 0.14), (0.19, 0.065)], ft,
+           barkcol(11.0), up=Z, k=8, n=14, e=2.8, mat=BARKM)
+    shingle(b, A.lerp(T, 1.0) + Z * 0.05, A - d * 0.05 + Z * 0.12, 0.17, ft, (0.3, 0, 1), th=0.03, lift=0.03, seed=12.0, glow=True)
+    for sg, ln in ((1, 0.20), (0, 0.24), (-1, 0.20)):
+        p = T + sd * sg * 0.13 - d * (0.03 + 0.02 * abs(sg))
+        tip = V((p.x + d.x * ln + sd.x * sg * 0.05, p.y + d.y * ln + sd.y * sg * 0.05, 0.012))
+        b.tube([p, p.lerp(tip, 0.5) + Z * 0.05, tip], [(0.07, 0.065), (0.05, 0.05), (0.005, 0.005)], ft,
+               lambda t, th, co: mix(L(0.30, 0.24, 0.16), L(0.62, 0.55, 0.38), t), n=8, k=7, capk=2.0, mat=HORN)
+
+def build_pauldron(b, s):
+    with_k(b, 1.3, lambda: _build_pauldron(b, s), V((0.42, 0.34, 0.01)))
+
+def _K_set(v):
+    global _K
+    _K = v
+
+def with_k(b, k, fn, about):
+    """Runs fn with everything it builds enlarged by k about a point (thicker legs on the same bones)."""
+    global _K
+    _K = (k, V(about))
+    fn()
+    _K = None
+
+def _build_pauldron(b, s):
+    """Front shoulder guard: a domed bark shield with a crest plate and an orb, on its own bone."""
+    b.side = s
+    name = 'paul' + ('.L' if s > 0 else '.R')
+    bone(name, (0.40, 0.46, 1.30), (0.40, 0.80, 1.45), 'chest', s)
+    up = V((0.08, 0.86, 0.5)).normalized()
+    c = V((0.42, 0.57, 0.98))
+    lump(b, c, V((0.30, 0.0, -0.02)), 0.27, 0.15, name, barkcol(13.0), up, mat=BARKM, n=16, k=10, bump=0.05)
+    b.tube([c + V((0.30, 0, -0.02)) * f - up * 0.03 for f in (-0.8, 0, 0.8)], [(0.20, 0.02), (0.285, 0.02), (0.20, 0.02)], name, ORG_C,
+           up=up, k=7, n=12, mat=SEAM)
+    shingle(b, c + V((0.20, 0.03, 0.20)), c + V((-0.32, 0.05, 0.30)), 0.17, name, (0, 0.55, 0.85), lift=0.06, seed=14.0, glow=True, th=0.04)
+    orb(b, c + up * 0.13 + V((0.03, 0, -0.03)), up, 0.085, name)
+    b.spot(c + up * 0.125 + V((0.19, 0, -0.07)), up, 0.028, name, ring=BARK_D)
+    b.spot(c + up * 0.12 + V((-0.14, 0, -0.10)), up, 0.024, name, ring=BARK_D)
+    drip(b, c + V((0.05, 0.10, -0.24)), 0.13, name)
+    drip(b, c + V((-0.12, 0.09, -0.22)), 0.08, name, r=0.009)
+
+
+def build(b):
+    build_trunk(b)
+    build_head(b)
+    for s in (1, -1):
+        build_pauldron(b, s)
+        build_leg(b, s, 'f')
+        build_leg(b, s, 'h')
+
+# ------------------------------------------------------------------ clips
+NFRAMES, ATTACK_FRAMES = 40, 26
+STRIDE, DUTY = 0.46, 0.70
+PHASE = {('h', 1): 0.0, ('f', 1): 0.25, ('h', -1): 0.5, ('f', -1): 0.75}   # lateral sequence: three feet always down
+
+def legs():
+    out = []
+    for (kind, s), ph in PHASE.items():
+        sfx = '.L' if s > 0 else '.R'
+        g = LEGS[kind]
+        out.append(dict(bones=tuple(kind + n + sfx for n in ('up', 'lo', 'foot')),
+                        pole=(g['pole'].x, g['pole'].y * s, g['pole'].z), ph=ph, lift=g['lift'], s=s, droop=20))
+    return out
+
+def walk(f):
+    """A slow four-beat walk: the trunk sinks onto each front foot as it lands and leans over the supporting side."""
+    d = radians
+    phi = (f % NFRAMES) / NFRAMES
+    w = 2 * pi * phi
+    sway = cos(w - 2 * pi * 0.22)                 # +1: weight over the left legs
+    dip = -cos(2 * (w - 2 * pi * 0.31))           # -1 just after a front foot lands
+    fk = {
+        'body': (Rz(d(1.6) * sin(w + 0.4)) @ Rx(d(-2.2) * sway) @ Ry(d(1.0) * sin(2 * w - 1.0)),
+                 (0, 0.035 * sway, 0.014 * sin(2 * (w - 2 * pi * 0.06)))),
+        'chest': (Rz(d(-2.6) * sin(w + 0.4)) @ Rx(d(-1.6) * sin(w - 2 * pi * 0.4)) @ Ry(d(1.4) * -dip), (0, 0, 0.022 * dip)),
+        'neck': (Rz(d(1.5) * sin(w - 0.3)) @ Ry(d(2.2) * sin(2 * w - 2.6)),),
+        'head': (Rz(d(2.0) * sin(w - 0.9)) @ Rx(d(2.5) * sin(w - 0.6)) @ Ry(d(2.6) * sin(2 * w - 3.2)),),
+        'jaw': (Ry(d(3.0) * (0.5 + 0.5 * sin(2 * w - 3.6))),),
+    }
+    for i, (amp, lag) in enumerate(((3.5, 0.9), (5.5, 1.6), (7.5, 2.3))):
+        fk['tail%d' % (i + 1)] = (Rz(d(amp) * sin(w - lag)) @ Ry(d(amp * 0.5) * sin(2 * w - lag - 1.0)),)
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        ph = PHASE[('f', s)]
+        fk['blade1' + sfx] = (Rz(s * d(2.2) * sin(2 * w - 3.4)) @ Ry(d(1.8) * sin(2 * w - 3.8)),)
+        fk['blade2' + sfx] = (Rz(s * d(1.5) * sin(2 * w - 4.2)),)
+        fk['paul' + sfx] = (Ry(d(4.0) * sin(2 * pi * (phi + ph) + 0.6)), (0, 0, 0.012 * sin(2 * pi * (phi + ph) + 2.0)))
+    return fk, (lambda lg: step(lg, phi, STRIDE, DUTY, swing_out=0.03)), {}
+
+def attack(f):
+    """Kaiser Blades Cleave: the head and blades rear up to the left (0-9), sweep across the front to the right
+    (9-13, lowest in front), hang there (to 16) and come back to the rest pose at 26. The feet stay planted."""
+    d = radians
+
+    def c(keys, lag=0.0):
+        return curve([(0, 0, 's')] + keys + [(ATTACK_FRAMES, 0, 's')], f - lag)
+
+    def sw(lag=0.0):   # the swing: +1 wound up to the left, -1 swept through to the right
+        return c([(9, 1.0, 's'), (13, -1.0, 'i'), (16, -0.86, 'o')], lag)
+    rear = c([(8, 1.0, 's'), (12, -0.22, 'i'), (16, -0.12, 'o')])
+    up = c([(10, 0.0, 's'), (13, 1.0, 's'), (17, 0.8, 'o')])      # keeps the cut clear of the ground     # +1 reared up, -1 pressed down into the cut
+    fk = {
+        'body': (Rz(d(5) * sw()) @ Ry(d(-2.5) * rear),
+                 (c([(9, -0.09, 's'), (13, 0.10, 'i'), (16, 0.08, 'o')]), 0.03 * sw(), 0.02 * rear)),
+        'chest': (Rz(d(9) * sw()) @ Rx(d(4) * sw()) @ Ry(d(-5) * rear),),
+        'neck': (Rz(d(16) * sw(0.3)) @ Ry(d(-11) * rear),),
+        'head': (Rz(d(18) * sw(0.6)) @ Rx(d(7) * sw(0.6)) @ Ry(d(-9) * rear - d(3) * up),),
+        'jaw': (Ry(d(c([(8, 16, 's'), (12, 22, 's'), (17, 4, 'o')]))),),
+    }
+    for i, amp in enumerate((7, 11, 15)):
+        fk['tail%d' % (i + 1)] = (Rz(d(-amp) * sw(1.0 + i)) @ Ry(d(-amp * 0.5) * c([(9, 1, 's'), (14, -0.6, 'i')], i)),)
+    scales = {}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        lag = 0.9 if s > 0 else 1.5      # the right blade leads the cut, the left one follows it through
+        spread = c([(8, 1.0, 's'), (12, -0.3, 'i'), (16, 0.2, 'o')])
+        fk['blade1' + sfx] = (Rz(d(17) * sw(lag) + s * d(9) * spread) @ Ry(d(-13) * rear - d(5) * up),)
+        fk['blade2' + sfx] = (Rz(d(11) * sw(lag + 0.5)) @ Ry(d(-6) * rear),)
+        scales['blade2' + sfx] = 1 + c([(9.5, 0.0, 's'), (12, 0.22, 'i'), (14.5, 0.0, 'o')], lag - 0.9)
+        fk['paul' + sfx] = (Ry(d(-5) * rear) @ Rx(s * d(4) * abs(sw())),)
+    return fk, planted, scales
+
+def trail(sfx):
+    """The outer two thirds of a blade, from the armature's current pose."""
+    def seg(frame):
+        pb = bpy.data.objects['stag_behemothRig'].pose.bones
+        a, m, t = pb['blade1' + sfx].head, pb['blade2' + sfx].head, pb['blade2' + sfx].tail
+        return a.lerp(m, 0.55), t.copy()
+    return seg
+
+
+UNIT = dict(
+    slug='stag_behemoth',
+    keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/stag_behemoth_idle.png',
+    describe='a massive four-legged armoured beetle-beast covered in overlapping brown bark plates, with two huge scythe-blade mandibles at its head',
+    paint_style='thick overlapping brown bark-like armour plates with glowing orange seams, teal-green iridescent chitin underneath, patches of moss and roots, glowing green sap orbs, dark bronze scythe blades with green edges.',
+    build=build,
+    materials=MATS,
+    limb_bones=('fup', 'flo', 'ffoot', 'hup', 'hlo', 'hfoot', 'paul'),
+    legs=legs,
+    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+    fx=dict(clip='Attack', color=(0.12, 1.0, 0.18),
+            trails=[dict(seg=trail('.L'), window=(10.5, 16.5), reach=1.0, fade=5.5),
+                    dict(seg=trail('.R'), window=(10.0, 16.0), reach=1.0, fade=5.5)]),
+)
+run(UNIT, __file__)

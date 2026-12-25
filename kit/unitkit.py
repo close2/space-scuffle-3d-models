@@ -493,6 +493,7 @@ def stage():
     sc.cycles.device = 'CPU'
     sc.cycles.samples = 64
     sc.cycles.use_denoising = True
+    sc.cycles.transparent_max_bounces = 48   # stacked effect ribbons would otherwise render black
     sc.render.threads_mode = 'FIXED'
     sc.render.threads = 4   # several units are built at the same time on a shared machine
     sc.render.fps = FPS
@@ -984,6 +985,7 @@ def run(unit, file):
       refviews   render paint/ref_*.png (the views Flow repaints) and paint/refs.jpg, then stop
       bake       project flow/paint_*.png onto the mesh into tex/atlas.png (used from then on; 'nopaint' ignores it)
       stills     still_{game,side,front,top,rear}.png, sheet.jpg and cmp_keyframe.jpg ('quick': game and side only)
+      fast       with clip=: a quarter-size, low-sample preview (for checking motion; rerender without it at the end)
       clip=Name  render a clip from the game and side cameras: <Name>_{game,side}.mp4 and strip_<Name>_{game,side}.jpg
       glb        export <slug>.glb with every clip
     The .blend is saved on every run that gets past refviews."""
@@ -1056,8 +1058,8 @@ def run(unit, file):
         grow = 1.0 if c['loop'] else 1.18   # room for lunges and effects
         for view, d, fr in (('game', GAME_VIEW, game), ('side', (0, -1, 0.12), side)):
             aim(cam, d, target=fr['target'], scale=fr['scale'] * grow)
-            sc.render.resolution_x = sc.render.resolution_y = 720
-            sc.cycles.samples = 48
+            sc.render.resolution_x = sc.render.resolution_y = 360 if 'fast' in ARGS else 720
+            sc.cycles.samples = 10 if 'fast' in ARGS else 48
             pre = os.path.join(OUT, 'frames', '%s_%s_' % (name, view))
             for old in [f for f in os.listdir(os.path.dirname(pre)) if f.startswith(os.path.basename(pre))] if os.path.isdir(os.path.dirname(pre)) else []:
                 os.remove(os.path.join(os.path.dirname(pre), old))

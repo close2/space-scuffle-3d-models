@@ -1,18 +1,34 @@
 # Space Scuffle 3D units
 
 Procedural Blender models of Space Scuffle units: rigged, painted, with a walk clip, an attack clip and a glowing
-strike effect. Two units per faction.
+strike effect. Six units per faction.
 
 | Faction | Unit | Directory |
 |---|---|---|
 | Sylvan Swarm | Razor Mantis | `razor_mantis/` |
 | Sylvan Swarm | Forager Ant | `nectar_worker/` |
+| Sylvan Swarm | Bombardier Rhino-Beetle | `rhino_beetle/` |
+| Sylvan Swarm | Bile-Artillery Beetle | `mortar_stag/` |
+| Sylvan Swarm | Subterranean Ambush Scorpion | `burrow_scorpion/` |
+| Sylvan Swarm | Armored Stag Behemoth | `stag_behemoth/` |
 | Cosmic Enclave | Psi-Blade Grey | `psi_grey/` |
 | Cosmic Enclave | Phase Tripod | `warp_strider/` |
+| Cosmic Enclave | Hardened Shield Walker | `void_goliath/` |
+| Cosmic Enclave | Cloaked Abductor | `shadow_visitor/` |
+| Cosmic Enclave | Thermal Tripod | `tripod_annihilator/` |
+| Cosmic Enclave | Astral Projecting Grey | `astral_vagrant/` |
 | Automaton Directorate | Aegis Pulse Bot | `pulse_bot/` |
 | Automaton Directorate | Shock Golem | `shock_golem/` |
+| Automaton Directorate | Thruster Hound | `jet_jumper/` |
+| Automaton Directorate | Titan AA-Walker | `colossus_mech/` |
+| Automaton Directorate | Null-Wave Android | `specter_android/` |
+| Automaton Directorate | Pyre Brawler | `napalm_brawler/` |
 | Nocturne Coven | Ghoul Thrall | `ghoul_thrall/` |
 | Nocturne Coven | Feral Ghoul | `crypt_stalker/` |
+| Nocturne Coven | Bone Juggernaut | `bone_juggernaut/` |
+| Nocturne Coven | Gargoyle Fiend | `blood_spitter/` |
+| Nocturne Coven | Abomination Behemoth | `abomination_behemoth/` |
+| Nocturne Coven | Plague Mortar | `necro_mortar/` |
 
 ## What is in a unit directory
 

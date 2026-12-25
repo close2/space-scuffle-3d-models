@@ -1,0 +1,65 @@
+UNIT verts 14409 faces 15087 bones 33
+UNIT bounds [-0.47, -0.63, 0.0] [0.67, 0.63, 2.84]
+FX objects 228
+00:17.721  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0001.png'
+00:35.653  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0002.png'
+00:53.891  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0003.png'
+01:11.613  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0004.png'
+01:28.164  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0005.png'
+01:43.913  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0006.png'
+02:01.503  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0007.png'
+02:19.640  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0008.png'
+02:36.265  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0009.png'
+02:55.921  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0010.png'
+03:12.986  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0011.png'
+03:30.083  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0012.png'
+03:47.423  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0013.png'
+04:04.816  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0014.png'
+04:23.034  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0015.png'
+04:40.177  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0016.png'
+04:57.140  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0017.png'
+05:13.107  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0018.png'
+05:31.513  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0019.png'
+05:49.957  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0020.png'
+06:06.872  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0021.png'
+06:23.599  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0022.png'
+06:40.466  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0023.png'
+06:56.141  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0024.png'
+07:14.377  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_game_0025.png'
+07:43.103  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0001.png'
+07:56.003  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0002.png'
+08:11.089  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0003.png'
+08:27.832  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0004.png'
+08:44.485  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0005.png'
+09:01.702  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0006.png'
+09:18.053  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0007.png'
+09:34.512  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0008.png'
+09:51.969  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0009.png'
+10:09.429  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0010.png'
+10:28.246  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0011.png'
+10:42.282  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0012.png'
+10:58.255  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0013.png'
+11:14.971  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0014.png'
+11:30.847  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0015.png'
+11:45.678  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0016.png'
+12:02.691  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0017.png'
+12:19.549  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0018.png'
+12:37.806  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0019.png'
+12:55.414  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0020.png'
+13:10.866  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0021.png'
+13:28.149  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0022.png'
+13:45.180  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0023.png'
+14:03.208  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0024.png'
+14:20.474  render           | Saved: '/home/cl/scratch/blender/astral_vagrant/frames/Attack_side_0025.png'
+Info: Packed 1 file(s)
+Info: Saved as "astral_vagrant.blend"
+INFO Draco is available, use library at /usr/lib/blender/5.3/scripts/addons_core/io_scene_gltf2/libbf_intern_draco_bridge.so
+ERROR MeshOptimizer is not available because library could not be found at /usr/lib/blender/5.3/scripts/addons_core/io_scene_gltf2/libbf_intern_meshopt_bridge.so
+21:58:26 | INFO: Starting glTF 2.0 export
+21:58:26 | INFO: Extracting primitive: astral_vagrant
+21:58:26 | INFO: Primitives created: 7
+21:58:26 | INFO: Finished glTF 2.0 export in 0.5295224189758301 s
+
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-13 07:25:00)
+
+Blender quit

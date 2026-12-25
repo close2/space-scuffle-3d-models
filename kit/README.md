@@ -49,7 +49,19 @@ users (one browser tab for everybody), so it can take a long time; a third argum
 unit's way of moving: `travel` > 0 scrolls the ground so sliding feet show) and `Attack` clips as mp4 and strips,
 the glowing strike effect in the attack, `<slug>.glb`, `<slug>.blend`.
 
-## Lessons from the mantis
+## Lessons from the first eight units
+
+- A full clip render takes 5 to 40 minutes depending on how busy the machine is. Check motion with
+  `clip=Walk fast` (a few minutes), render each final clip in its own background command (`clip=Walk`, then
+  `clip=Attack`), and never run two Blenders at once.
+- The game's text description of a unit can disagree with its picture (pose, number of legs, colours). The
+  keyframe picture wins; say in the report where you departed from the brief's text.
+- The game camera looks from the front right. Upright units should not hide their face under hoods, collars or
+  shoulder plates from that angle: check `still_game.png`.
+- Inner faces of limbs, backs and undersides are seen by no paint view and keep their vertex colours: make
+  those colours match the painted look, not a flat placeholder tone.
+- The post bloom brightens every very bright pixel, also pale or emissive surfaces of the model. If it washes
+  parts out, override `bloom` in `unit.py` (see `../nectar_worker/unit.py`).
 
 - Flow names can shift: a download may be another job's picture or the wrong view. Look at every picture before
   using it. Wrong or `*.suspect.*`: delete and rerun, at most 3 attempts per picture, then go on without it.

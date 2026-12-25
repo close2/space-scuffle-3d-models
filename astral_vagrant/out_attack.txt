@@ -1,0 +1,3 @@
+UNIT verts 14409 faces 15087 bones 33
+UNIT bounds [-0.47, -0.63, 0.0] [0.67, 0.63, 2.84]
+FX objects 228

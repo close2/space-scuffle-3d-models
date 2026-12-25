@@ -2,7 +2,7 @@
 
 Goal: `~/scratch/blender/<slug>/unit.py`, a fully procedural Blender 5.3 model of the unit (rigged, painted by
 projection of Flow paint-overs, with a movement clip, an attack clip and a glowing strike effect), plus its
-rendered outputs. The owner accepted the Razor Mantis made this way and wants the same for this unit.
+rendered outputs. The owner accepted eight units made this way (see the other directories) and wants the same for this unit.
 
 Read first: `~/scratch/blender/kit/README.md` (commands, conventions, lessons), then
 `~/scratch/blender/razor_mantis/unit.py` as the example, then the parts of `kit/unitkit.py` you use. Look at the
@@ -19,7 +19,8 @@ Steps
    `sheet.jpg`. Fix what looks wrong (one more paint round at most).
 4. Movement clip named `Walk` (looping, in place, with `travel`), attack clip named `Attack` (non-looping,
    about 1 second at 24 fps, ends in the rest pose), and `UNIT['fx']` for the strike. Morphing or stretching the
-   attacking parts is fine. Render with `clip=Walk clip=Attack`, look at all four strips, fix, repeat.
+   attacking parts is fine. Preview with `clip=Walk fast` and `clip=Attack fast`, look at the strips, fix, repeat; then render both
+   clips at full quality (one background command per clip) and look at all four strips.
 5. `glb`. Then report.
 
 Rules

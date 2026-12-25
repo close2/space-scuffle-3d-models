@@ -1,0 +1,522 @@
+"""Astral Projecting Grey (cosmic_enclave): a slender grey alien in silver and violet plate armour with a floating
+halo of armour crescents and crystal shards, carrying a glaive with a glowing violet crystal blade in its right hand.
+Run: ../kit/unit.sh astral_vagrant stills clip=Walk clip=Attack"""
+import sys, os, json
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
+import unitkit as K
+from unitkit import *
+
+# ------------------------------------------------------------------ a fifth paint view: the back
+_set_views, _write_jobs = K.set_views, K.write_jobs
+
+def set_views(ob, limb_bones):
+    _set_views(ob, limb_bones)
+    f = VIEWS['front']
+    VIEWS['back'] = (V((0, -1, 0)), f[1], 0.0, f[3], f[4], False, False)
+
+def write_jobs(unit):
+    back = VIEWS.pop('back', None)
+    _write_jobs(unit)
+    if back is None:
+        return
+    VIEWS['back'] = back
+    p = os.path.join(K.OUT, 'flow', 'jobs_paint.json')
+    jobs = json.load(open(p))
+    front = jobs['paint_front']
+    jobs['paint_back'] = {'ref': [os.path.join(K.OUT, 'paint', 'ref_back.png'), front['ref'][1]],
+                          'prompt': front['prompt'].replace('an exact front view', 'an exact rear view: the camera is directly behind the subject, which faces away from the viewer. The face, eyes and chest crystal are NOT visible; we see the backs of the floating halo crescents, the smooth bald back of the head, the back plate of the armour, the backs of the arms and legs and the heels')}
+    json.dump(jobs, open(p, 'w'), indent=1)
+
+K.set_views, K.write_jobs = set_views, write_jobs
+
+# ------------------------------------------------------------------ bloom: only the violet glow
+def violet_bloom(path):
+    """The kit's bloom limited to violet pixels (blue and red well above green): the pale armour and skin stay crisp."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
+    r, g, bl = a[:, :, 0:1], a[:, :, 1:2], a[:, :, 2:3]
+    violet = np.clip((bl - g * 1.18) / 0.12, 0, 1) * np.clip((r - g * 1.04) / 0.08, 0, 1)
+    bright = a * np.clip((a.max(2, keepdims=True) - 0.80) / 0.18, 0, 1) * violet
+    b = Image.fromarray((bright * 255).astype(np.uint8))
+    glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(rad))).astype(np.float32) / 255 * k for rad, k in ((5, 0.5), (16, 0.6), (40, 0.5)))
+    Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
+
+K.bloom = violet_bloom
+
+# ------------------------------------------------------------------ colours and materials
+SILVER = L(0.80, 0.82, 0.87); SILVER_D = L(0.56, 0.58, 0.64); SILVER_L = L(0.92, 0.93, 0.96)
+VIO = L(0.62, 0.44, 0.84); VIO_D = L(0.40, 0.28, 0.58)
+SUIT = L(0.21, 0.19, 0.27); SKIN = L(0.62, 0.66, 0.64); SKIN_D = L(0.44, 0.48, 0.48); SKIN_L = L(0.74, 0.77, 0.75)
+GEM = L(0.74, 0.40, 1.0); GEM_L = L(0.90, 0.72, 1.0)
+BLADE = (0.32, 0.10, 1.0); CORE = (0.85, 0.62, 1.0)   # linear: violet with a pale core, as the keyframe's blade
+ARM, SKINM, SUITM, GEMM, BLADEM, EYEM, COREM = range(7)
+MATS = [
+    dict(name='Armour', rough=0.32, coat=0.5, metallic=0.25),
+    dict(name='Skin', rough=0.50, coat=0.15),
+    dict(name='Suit', rough=0.65, coat=0.05),
+    dict(name='Crystal', rough=0.12, coat=1.0, emit=0.9),
+    dict(name='Blade', color=BLADE, emit=2.2, rough=0.3),
+    dict(name='Eye', color=(0.004, 0.004, 0.006), rough=0.04, coat=1.0),
+    dict(name='BladeCore', color=CORE, emit=3.5, rough=0.3),
+]
+X, Y = V((1, 0, 0)), V((0, 1, 0))
+
+def plate(b, pts, radii, bone, c=SILVER, r=VIO, up=X, bend=-0.25, e0=0.72, **kw):
+    """An armour plate: a flat tube whose edges carry the trim colour, also toward both ends."""
+    def col(t, th, co):
+        return mix(c, r, max(ss(e0, 0.95, abs(cos(th))), ss(0.14, 0.03, t), ss(0.86, 0.97, t)))
+    b.tube(pts, radii, bone, col, up=up, bend=bend, **dict(dict(k=10, n=14, e=3.0, capk=0.5), **kw))
+
+def crystal(b, c, normal, along, w, h, bone, depth=None, setting=True):
+    """A faceted crystal (in a violet setting) lying on a surface: `along` is its long axis."""
+    c, normal, along = V(c), V(normal).normalized(), V(along).normalized()
+    depth = depth or w * 0.55
+    if setting:
+        b.tube([c - along * h * 1.25, c, c + along * h * 1.25], [(0.003, 0.003), (w * 1.3, depth * 0.45), (0.003, 0.003)],
+               bone, VIO_D, up=normal, e=1.1, n=8, caps=(False, False))
+    b.tube([c - along * h, c - along * h * 0.1, c + along * h], [(0.002, 0.002), (w, depth), (0.002, 0.002)], bone,
+           lambda t, th, co: mix(GEM, GEM_L, ss(0.2, 1.0, sin(th)) * (1 - abs(2 * t - 1))),
+           up=normal, e=1.15, n=8, caps=(False, False), mat=GEMM)
+
+# ------------------------------------------------------------------ torso and head
+def build_torso(b):
+    b.side = 1
+    bone('root', (0, 0, 0), (0, 0, 0.3), None)
+    bone('pelvis', (0, 0, 1.14), (0, 0, 1.28), 'root')
+    bone('spine', (0, 0, 1.28), (0, 0, 1.48), 'pelvis')
+    bone('chest', (0, 0, 1.48), (0, 0, 1.84), 'spine')
+    bone('neck', (0.0, 0, 1.84), (0.02, 0, 1.95), 'chest')
+    bone('head', (0.02, 0, 1.95), (0.02, 0, 2.43), 'neck')
+    bone('tabard', (0.13, 0, 1.24), (0.14, 0, 0.74), 'pelvis')
+    # pelvis: dark undersuit with a silver belt
+    b.tube([(0, 0, 1.04), (0, 0, 1.11), (0, 0, 1.20), (0, 0, 1.30)],
+           [(0.08, 0.09), (0.165, 0.122), (0.178, 0.13), (0.142, 0.108)], 'pelvis',
+           lambda t, th, co: mix(SUIT, SILVER_D, ss(0.6, 0.75, t)), up=X, k=10, n=18, e=2.5,
+           mat=lambda t, th: ARM if t > 0.68 else SUITM)
+    b.tube([(0, 0, 1.205), (0, 0, 1.275)], [(0.192, 0.14), (0.17, 0.127)], 'pelvis',
+           lambda t, th, co: mix(VIO, SILVER, ss(0.1, 0.5, t)), up=X, k=4, n=18, e=2.5)
+    # belt buckle crystal, the long tabard plate in front and a shorter one behind
+    plate(b, [(0.145, 0, 1.285), (0.165, 0, 1.235), (0.145, 0, 1.17)], [(0.05, 0.02), (0.085, 0.03), (0.03, 0.02)], 'pelvis',
+          c=SILVER_L, k=7, n=10)
+    crystal(b, (0.195, 0, 1.235), (1, 0, 0.1), Z, 0.04, 0.062, 'pelvis')
+    plate(b, [(0.135, 0, 1.21), (0.155, 0, 1.08), (0.16, 0, 0.90), (0.14, 0, 0.70)],
+          [(0.075, 0.02), (0.095, 0.022), (0.085, 0.02), (0.012, 0.012)], 'tabard', k=14, n=14, bend=-0.18)
+    b.tube([(0.168, 0, 1.12), (0.176, 0, 0.95), (0.158, 0, 0.74)], [(0.035, 0.012), (0.03, 0.012), (0.004, 0.006)], 'tabard',
+           lambda t, th, co: mix(VIO, GEM, 0.3), up=X, k=8, n=8, e=1.3)
+    plate(b, [(-0.125, 0, 1.22), (-0.15, 0, 1.10), (-0.11, 0, 0.94)], [(0.13, 0.03), (0.12, 0.03), (0.02, 0.02)],
+          'pelvis', up=-X)
+    # abdomen: banded plates in front and behind, dark flanks
+    def acol(t, th, co):
+        band = mix(SILVER, SILVER_D, sin(t * pi * 3) ** 8)
+        return mix(SUIT, band, ss(0.45, 0.6, abs(sin(th))))
+    b.tube([(0, 0, 1.26), (0, 0, 1.33), (0, 0, 1.42), (0, 0, 1.52)],
+           [(0.142, 0.108), (0.118, 0.095), (0.132, 0.104), (0.172, 0.126)], 'spine', acol, up=X, k=16, n=20, e=2.4,
+           mod=lambda t, th: 1 + 0.05 * ss(0.4, 0.7, abs(sin(th))) * (1 - sin(t * pi * 3) ** 8),
+           mat=lambda t, th: ARM if abs(sin(th)) > 0.5 else SUITM)
+    # chest
+    b.tube([(0, 0, 1.46), (0, 0, 1.55), (0, 0, 1.67), (0, 0, 1.77), (0, 0, 1.86)],
+           [(0.165, 0.125), (0.215, 0.158), (0.235, 0.172), (0.22, 0.156), (0.13, 0.115)], 'chest',
+           lambda t, th, co: mix(mix(SILVER_D, SILVER, ss(0.1, 0.4, t)), SUIT, ss(0.85, 1.0, abs(cos(th))) * ss(0.75, 0.4, t)),
+           up=X, k=14, n=22, e=2.7)
+    plate(b, [(0.14, 0, 1.50), (0.195, 0, 1.61), (0.205, 0, 1.73), (0.14, 0, 1.85)],
+          [(0.085, 0.03), (0.18, 0.035), (0.20, 0.035), (0.12, 0.03)], 'chest', k=12, n=18, bend=-0.3)
+    crystal(b, (0.25, 0, 1.70), (1, 0, 0.1), Z, 0.05, 0.08, 'chest')
+    # V-shaped sternum plate below the crystal, pointing down at the belt
+    plate(b, [(0.225, 0, 1.62), (0.205, 0, 1.53), (0.16, 0, 1.40)], [(0.10, 0.02), (0.07, 0.025), (0.015, 0.02)],
+          'chest', c=SILVER_L, k=7, n=10)
+    plate(b, [(-0.13, 0, 1.50), (-0.185, 0, 1.61), (-0.19, 0, 1.73), (-0.13, 0, 1.85)],
+          [(0.09, 0.03), (0.17, 0.035), (0.19, 0.035), (0.12, 0.03)], 'chest', up=-X, k=12, n=18, bend=-0.3)
+    plate(b, [(-0.215, 0, 1.50), (-0.23, 0, 1.66), (-0.19, 0, 1.83)], [(0.035, 0.02), (0.05, 0.025), (0.03, 0.02)],
+          'chest', c=SILVER_L, up=-X, k=8, n=10)
+    crystal(b, (-0.255, 0, 1.68), (-1, 0, 0.1), Z, 0.028, 0.05, 'chest')
+    # gorget: a collar open at the top, higher behind
+    b.tube([(0.0, 0, 1.82), (-0.005, 0, 1.875), (-0.02, 0, 1.925)], [(0.12, 0.115), (0.128, 0.123), (0.136, 0.132)], 'chest',
+           lambda t, th, co: mix(mix(SILVER, VIO, ss(0.7, 0.92, t)), SUIT, ss(0.985, 1.0, t)),
+           up=(1, 0, 0.25), k=7, n=18, e=2.3, capk=-0.25)
+    b.tube([(0.0, 0, 1.82), (0.02, 0, 1.96)], [(0.055, 0.06), (0.046, 0.05)], 'neck',
+           lambda t, th, co: mix(SKIN_D, SKIN, 0.4 + 0.3 * sin(t * pi * 4) ** 2), up=X, k=9, n=10, mat=SKINM)
+
+_H = [(1.70, 0.085, (0.06, 0.065)), (1.76, 0.07, (0.10, 0.11)), (1.83, 0.05, (0.14, 0.15)),
+      (1.90, 0.03, (0.175, 0.185)), (1.98, 0.0, (0.21, 0.225)), (2.06, -0.02, (0.228, 0.248)),
+      (2.14, -0.02, (0.22, 0.238)), (2.21, -0.02, (0.185, 0.202)), (2.26, -0.02, (0.137, 0.15)),
+      (2.295, -0.02, (0.085, 0.095)), (2.312, -0.02, (0.03, 0.035))]
+HS = 1.0   # head scale against the profile above
+
+def hp(x, y, z):
+    """A point of the head profile's own frame (chin at z = 1.70) in model space."""
+    return V((x * HS + 0.01, y * HS, 1.87 + (z - 1.70) * 0.92))
+
+def build_head(b):
+    b.side = 1
+
+    def hcol(t, th, co):
+        c = mix(SKIN_D, SKIN, ss(0.0, 0.3, t))
+        c = mix(c, SKIN_L, ss(0.55, 0.9, t) * ss(-0.2, 0.6, sin(th)))
+        d = (V((co.x, abs(co.y), co.z)) - hp(0.18, 0.10, 1.92)).length   # shadowed sockets around the eyes
+        return mix(c, SKIN_D, ss(0.12, 0.05, d) * 0.8)
+    b.tube([hp(cx, 0, z) for z, cx, _ in _H], [(r[0] * HS, r[1] * HS) for _, _, r in _H], 'head', hcol, up=X, k=26, n=24,
+           mat=SKINM, capk=0.1)
+    b.blob(hp(0.185, 0, 1.845), (0.011, 0, 0.04), 0.015, 0.02, 'head', SKIN, up=X, mat=SKINM, n=8, k=6)
+    b.blob(hp(0.172, 0, 1.762), (0, 0.027, 0), 0.0055, 0.011, 'head', SKIN_D, up=X, mat=SKINM, n=6, k=6)
+    for s in (1, -1):
+        b.side = s
+        nrm = V((0.83, 0.54, -0.14)).normalized()
+        c = hp(0.170, 0.10, 1.92)
+        half = V((-0.042, 0.062, 0.042)) * HS
+        b.blob(c, half, 0.056 * HS, 0.022 * HS, 'head', (0.004, 0.004, 0.006), up=nrm, n=14, k=10, mat=EYEM)
+        b.blob(c - nrm * 0.006, half * 1.13, 0.066 * HS, 0.02 * HS, 'head', SKIN_D, up=nrm, n=14, k=10, mat=SKINM)
+        b.blob(hp(0.19, 0.012, 1.815), (0.0, 0.0, 0.007), 0.0045, 0.0055, 'head', SUIT, up=X, mat=SKINM, n=6, k=5)
+    b.side = 1
+
+# ------------------------------------------------------------------ halo: four floating crescents and three shards
+HC = V((-0.33, 0, 2.12))   # centre of the halo's rings, in a plane behind the head
+
+def hpt(a, r, dx=0.0):
+    """Point of a halo ring of radius r at angle a (degrees from straight up, toward +Y)."""
+    return HC + V((dx, sin(radians(a)) * r, cos(radians(a)) * r))
+
+HALO = (('haloU', 18, 112, 0.40), ('haloD', 60, 128, 0.57))   # name, first and last angle, ring radius (left crescents)
+SHARDS = (('shardT', 0, 0.60, 0.06, 0.125), ('shardS', 47, 0.70, 0.04, 0.085))   # name, angle, radius, half width, half height
+
+def build_halo(b):
+    b.side = 1
+    bone('halo', HC, HC + V((0, 0, 0.3)), 'chest')
+    for s in (1, -1):
+        b.side = s
+        sfx = '.L' if s > 0 else '.R'
+        for name, a0, a1, R in HALO:
+            am = (a0 + a1) / 2
+            bone(name + sfx, hpt(am, R * 0.6), hpt(am, R * 1.2), 'halo', s)
+            angs = [a0 + (a1 - a0) * i / 8 for i in range(9)]
+            wid = [0.004, 0.036, 0.05, 0.056, 0.06, 0.058, 0.052, 0.038, 0.004]
+
+            def col(t, th, co, R=R):
+                inner = ss(R - 0.005, R - 0.04, V((0, co.y, co.z - HC.z)).length)   # violet toward the ring's centre
+                c = mix(SILVER, SILVER_L, ss(0.0, 1.0, sin(th)))
+                c = mix(c, VIO, 0.85 * inner)
+                return mix(c, VIO_D, max(ss(0.08, 0.02, t), ss(0.92, 0.98, t)))
+            # a horn-shaped plate of nearly constant width, notched twice along its outer edge
+            b.tube([hpt(a, R) for a in angs], [(w, 0.014 + w * 0.42) for w in wid], name + sfx, col,
+                   up=X, k=28, n=14, e=2.8, capk=1.0,
+                   mod=lambda t, th: 1 - 0.16 * max(ss(0.05, 0.0, abs(t - 0.36)), ss(0.05, 0.0, abs(t - 0.66))))
+            # glowing inlays along the inner edge and a crystal in the middle of each face
+            for f0, f1 in ((0.12, 0.34), (0.40, 0.62), (0.70, 0.90)):
+                aa = [a0 + (a1 - a0) * f for f in (f0, (f0 + f1) / 2, f1)]
+                b.tube([hpt(a, R - 0.024, 0.026) for a in aa], [(0.005, 0.005), (0.02, 0.018), (0.005, 0.005)],
+                       name + sfx, mix(GEM, GEM_L, 0.3), up=X, k=7, n=8, e=1.6, mat=GEMM)
+            tang = hpt(am + 1, R) - hpt(am - 1, R)
+            crystal(b, hpt(am, R + 0.02, 0.04), X, tang, 0.022, 0.055, name + sfx)
+            crystal(b, hpt(am, R + 0.0, -0.04), -X, tang, 0.026, 0.07, name + sfx)
+        name, a, r, w, h = SHARDS[1]
+        bone(name + sfx, hpt(a, r), hpt(a, r + 0.15), 'halo', s)
+        crystal(b, hpt(a, r), X, (0, 0.4, 1), w, h, name + sfx, depth=w * 0.8, setting=False)
+        crystal(b, hpt(a, r), -X, (0, 0.4, 1), w, h, name + sfx, depth=w * 0.8, setting=False)
+    b.side = 1
+    name, a, r, w, h = SHARDS[0]
+    bone(name, hpt(a, r), hpt(a, r + 0.15), 'halo')
+    crystal(b, hpt(a, r), X, Z, w, h, name, depth=w * 0.8, setting=False)
+    crystal(b, hpt(a, r), -X, Z, w, h, name, depth=w * 0.8, setting=False)
+
+# ------------------------------------------------------------------ arms
+SH, EL, WR = V((0, 0.30, 1.78)), V((-0.03, 0.375, 1.45)), V((0.04, 0.42, 1.13))
+HN, FT = V((0.055, 0.425, 1.02)), V((0.075, 0.415, 0.90))
+FD = (WR - EL).normalized()
+OUT_ = V((0, 1, 0.14)).normalized()
+
+def build_arm(b, s):
+    b.side = s
+    sfx = '.L' if s > 0 else '.R'
+    sh, ua, fa, ha, fi = (n + sfx for n in ('shoulder', 'uarm', 'farm', 'hand', 'fingers'))
+    bone(sh, (0, 0.18, 1.80), (0, 0.31, 1.84), 'chest', s)
+    bone(ua, SH, EL, sh, s); bone(fa, EL, WR, ua, s); bone(ha, WR, HN, fa, s); bone(fi, HN, FT, ha, s)
+    # pauldron: an angular main plate rising to an outer point, a lame under it, a round boss in front and a crystal
+    plate(b, [(0, 0.17, 1.90), (0, 0.30, 1.97), (0, 0.44, 1.95), (0, 0.555, 1.86)],
+          [(0.10, 0.03), (0.165, 0.036), (0.16, 0.036), (0.045, 0.022)], sh, up=(0, 0.6, 0.8), bend=-0.40, k=14, n=20, e=3.4)
+    plate(b, [(0, 0.36, 1.87), (0, 0.48, 1.80), (0, 0.515, 1.67)], [(0.14, 0.028), (0.145, 0.028), (0.06, 0.022)], sh,
+          up=(0, 1, 0.25), bend=-0.36, k=9, n=16, c=SILVER_D, e=3.2)
+    plate(b, [(0, 0.42, 1.75), (0, 0.475, 1.67), (0, 0.475, 1.59)], [(0.115, 0.024), (0.11, 0.026), (0.045, 0.02)], sh,
+          up=(0, 1, 0.1), bend=-0.36, k=8, n=14, e=3.0)
+    crystal(b, (0, 0.375, 1.988), (0, 0.3, 0.95), (0, 0.95, -0.3), 0.05, 0.08, sh)
+    for sx in (1, -1):
+        b.blob((0.145 * sx, 0.39, 1.81), (0.012 * sx, 0, 0), 0.032, 0.032, sh, VIO, n=8, k=6)
+        b.blob((0.158 * sx, 0.39, 1.81), (0.008 * sx, 0, 0), 0.017, 0.017, sh, SILVER_L, n=8, k=6)
+    b.blob(SH, (0, 0.03, -0.06), 0.072, 0.072, ua, SUIT, mat=SUITM, n=12)
+    # upper arm: bare grey skin with lean muscle, as in the keyframe
+    b.seg(SH, EL, [(0, (0.058, 0.062)), (0.35, (0.064, 0.07)), (0.8, (0.052, 0.056)), (1, (0.047, 0.05))], 10, ua,
+          lambda t, th, co: mix(SKIN, SKIN_D, ss(0.2, -0.7, sin(th)) * 0.7), up=X, n=14, e=2.2, mat=SKINM)
+    b.blob(EL, (EL - SH).normalized() * 0.045, 0.052, 0.056, fa, SKIN_D, up=X, mat=SKINM)
+    # vambrace with a raised outer plate and its crystal
+    b.seg(EL, WR, [(0, (0.052, 0.056)), (0.18, (0.074, 0.08)), (0.75, (0.068, 0.074)), (0.93, (0.064, 0.07)), (1, (0.056, 0.06))],
+          12, fa, lambda t, th, co: mix(SILVER, VIO, max(ss(0.12, 0.04, t), ss(0.86, 0.94, t))), up=X, n=16, e=2.5)
+    plate(b, [EL.lerp(WR, t) + OUT_ * o for t, o in ((-0.08, 0.065), (0.4, 0.088), (0.9, 0.074))],
+          [(0.036, 0.02), (0.074, 0.026), (0.045, 0.02)], fa, up=OUT_, bend=-0.3, k=9, n=12)
+    crystal(b, EL.lerp(WR, 0.42) + OUT_ * 0.108, OUT_, FD, 0.037, 0.09, fa)
+    b.tube([WR - FD * 0.03, WR + FD * 0.035], [(0.06, 0.064), (0.05, 0.052)], ha, VIO, up=X, k=4, n=12, e=2.4)
+    b.blob(WR.lerp(HN, 0.55), (HN - WR) * 0.75, 0.046, 0.025, ha, SKIN, up=Y, mat=SKINM, n=10)
+    fcol = lambda t, th, co: mix(SKIN, SKIN_D, 0.5 * sin(t * pi * 3) ** 6)
+    if s > 0:   # the free hand: three long fingers and a thumb, slightly spread
+        for dx, ln, sp in ((-0.032, 0.115, -0.02), (0.0, 0.135, 0.0), (0.032, 0.12, 0.025)):
+            p = HN + X * dx
+            b.tube([p - FD * 0.02, p + FD * ln * 0.5 + X * sp * 0.5 - Y * 0.004, p + FD * ln + X * sp - Y * 0.03], [0.017, 0.015, 0.011],
+                   fi, fcol, k=8, n=7, mat=SKINM, capk=1.0, up=Y)
+        p = WR.lerp(HN, 0.3) + X * 0.045
+        b.tube([p, p + V((0.035, -0.01, -0.05)), p + V((0.04, -0.03, -0.11))], [0.018, 0.016, 0.011], ha, SKIN, k=7, n=7,
+               mat=SKINM, capk=1.0, up=Y)
+    else:       # the glaive hand: fingers closed around the shaft
+        u, v = Y, GD.cross(Y).normalized()
+        for o in (-0.036, 0.0, 0.036):
+            c = GRIP + GD * o
+            b.tube([c + (u * cos(radians(a)) + v * sin(radians(a))) * 0.037 for a in (20, 100, 180, 260, 330)], [0.017, 0.016, 0.016, 0.015, 0.012],
+                   ha, fcol, k=10, n=7, mat=SKINM, capk=1.0, up=GD)
+        c = GRIP - GD * 0.065
+        b.tube([c + (u * cos(radians(a)) + v * sin(radians(a))) * 0.037 for a in (40, -40, -120, -190)], [0.018, 0.017, 0.015, 0.012],
+               ha, SKIN, k=8, n=7, mat=SKINM, capk=1.0, up=GD)
+
+# ------------------------------------------------------------------ glaive (right hand; built in left-side coordinates, mirrored)
+GD = V((0.55, -0.08, -0.83)).normalized()              # from the butt spike down to the blade tip
+GN = V((0.83, 0, 0.55)).normalized()               # across the shaft, forward and up: the blade's cutting edge side
+GRIP = WR.lerp(HN, 0.85) - Y * 0.04                 # where the shaft passes through the fist
+G = lambda t, n=0.0: GRIP + GD * t + GN * n         # point t along the shaft from the grip, n toward the edge side
+BL0, BL1 = 0.54, 1.16                               # blade from/to along the shaft
+
+def build_glaive(b):
+    b.side = -1
+    bone('glaive', GRIP, G(0.4), 'hand.R', -1)
+    bone('blade', G(BL0), G(BL1), 'glaive', -1)
+    gl = 'glaive'
+    # shaft: silver above the hand, a dark wrapped grip below it
+    b.tube([G(-0.66), G(-0.05)], [0.02, 0.02], gl, lambda t, th, co: mix(SILVER_D, SILVER, 0.5 + 0.5 * sin(th)), k=8, n=10)
+    def wrap(t, th, co):
+        return mix(SUIT, VIO_D, ss(0.3, 0.8, sin(t * 58 + th) ** 2) * 0.8)
+    b.tube([G(-0.08), G(0.34)], [0.0235, 0.0235], gl, wrap, k=24, n=12, mat=SUITM,
+           mod=lambda t, th: 1 + 0.07 * sin(t * 58 + th) ** 2)
+    for t in (-0.09, 0.34, -0.36):
+        b.tube([G(t - 0.018), G(t + 0.018)], [0.031, 0.031], gl, VIO if t > -0.3 else SILVER_L, k=4, n=10, e=2.4, capk=0.4)
+    # head: a socket, a crystal on each face, a pair of horns hooking forward and a spur behind
+    b.tube([G(0.34), G(0.40), G(0.47), G(0.56)], [(0.03, 0.03), (0.05, 0.034), (0.07, 0.03), (0.035, 0.022)], gl,
+           lambda t, th, co: mix(SILVER, VIO, ss(0.75, 0.95, abs(cos(th)))), up=Y, k=10, n=14, e=2.8, capk=0.4)
+    for sy in (1, -1):
+        crystal(b, G(0.455) + Y * 0.03 * sy, Y * sy, GD, 0.03, 0.06, gl)
+    b.tube([G(0.42, 0.04), G(0.40, 0.12), G(0.47, 0.17), G(0.56, 0.15)], [(0.03, 0.016), (0.034, 0.016), (0.024, 0.013), (0.003, 0.004)], gl,
+           lambda t, th, co: mix(SILVER, SILVER_L, t), up=Y, k=10, n=8, e=2.6, capk=1.5)
+    b.tube([G(0.43, -0.04), G(0.41, -0.11), G(0.47, -0.15), G(0.54, -0.125)], [(0.028, 0.016), (0.03, 0.016), (0.02, 0.013), (0.003, 0.004)], gl,
+           lambda t, th, co: mix(SILVER, SILVER_L, t), up=Y, k=10, n=8, e=2.6, capk=1.5)
+    # blade: single-edged crystal with a swept tip; constant-colour emissive, a pale core inside a violet edge
+    path = [G(BL0), G(BL0 + 0.10, 0.012), G(BL0 + 0.36, 0.03), G(BL1, -0.03)]
+    b.tube(path, [(0.03, 0.012), (0.075, 0.017), (0.068, 0.014), (0.004, 0.003)], 'blade', BLADE, up=Y, k=16, n=10, e=1.15,
+           capk=2.0, mat=BLADEM)
+    b.tube([G(BL0 + 0.03), G(BL0 + 0.12, 0.0), G(BL0 + 0.34, 0.012), G(BL1 - 0.10, -0.01)],
+           [(0.012, 0.014), (0.036, 0.021), (0.032, 0.018), (0.003, 0.003)], 'blade', CORE, up=Y, k=12, n=8, e=1.15, capk=2.0, mat=COREM)
+    # butt: a collar, two small prongs and a crystal spike
+    b.tube([G(-0.64), G(-0.68), G(-0.72)], [(0.026, 0.026), (0.04, 0.03), (0.026, 0.024)], gl, SILVER_L, up=Y, k=6, n=10, e=2.6)
+    for sn in (1, -1):
+        b.tube([G(-0.69, 0.03 * sn), G(-0.75, 0.065 * sn), G(-0.82, 0.05 * sn)], [(0.016, 0.012), (0.014, 0.011), (0.003, 0.003)], gl,
+               SILVER, up=Y, k=7, n=7, e=2.4, capk=1.5)
+    b.tube([G(-0.70), G(-0.78), G(-0.95)], [(0.012, 0.012), (0.036, 0.028), (0.002, 0.002)], gl,
+           lambda t, th, co: mix(GEM, GEM_L, ss(0.2, 1.0, sin(th))), up=Y, k=9, n=8, e=1.2, mat=GEMM, caps=(False, False))
+    b.side = 1
+
+# ------------------------------------------------------------------ legs
+HIP, ANK = V((0, 0.135, 1.17)), V((-0.03, 0.20, 0.13))
+L1, L2 = 0.50, 0.56
+KNEE, _ = ik2(HIP, ANK, L1, L2, V((1, 0, 0)))
+TOE = ANK + V((0.30, 0, -0.10))
+
+def build_leg(b, s):
+    b.side = s
+    sfx = '.L' if s > 0 else '.R'
+    th_, shn, ft = 'thigh' + sfx, 'shin' + sfx, 'foot' + sfx
+    bone(th_, HIP, KNEE, 'pelvis', s); bone(shn, KNEE, ANK, th_, s); bone(ft, ANK, TOE, shn, s)
+    td = (KNEE - HIP).normalized()
+    b.blob(HIP + V((0, 0.01, -0.02)), td * 0.07, 0.10, 0.108, th_, SUIT, up=X, mat=SUITM, n=14)
+    # thigh: grey skin-tight suit (the keyframe's thighs are bare grey), darker inside
+    def tcol(t, th, co):
+        return mix(SKIN_D, SKIN, ss(-0.5, 0.4, sin(th) * 0.7 + cos(th) * 0.7))
+    b.seg(HIP, KNEE, [(0, (0.092, 0.104)), (0.3, (0.098, 0.11)), (0.85, (0.07, 0.078)), (1, (0.064, 0.07))], 12, th_, tcol,
+          up=X, n=18, e=2.2, mat=SKINM)
+    # tasset: a pointed plate hanging from the belt over the outside front of the thigh, with a crystal
+    nrm = V((0.62, 0.78, 0)).normalized()
+    plate(b, [HIP.lerp(KNEE, t) + nrm * o for t, o in ((-0.12, 0.09), (0.22, 0.12), (0.58, 0.108), (0.86, 0.08))],
+          [(0.075, 0.022), (0.108, 0.028), (0.088, 0.024), (0.012, 0.014)], th_, up=nrm, bend=-0.34, k=12, n=14)
+    crystal(b, HIP.lerp(KNEE, 0.26) + nrm * 0.148, nrm, td, 0.04, 0.082, th_)
+    # knee cap: an angular plate with a trim rim
+    plate(b, [KNEE + X * 0.06 + Z * 0.11, KNEE + X * 0.09, KNEE + X * 0.072 - Z * 0.10], [(0.04, 0.03), (0.072, 0.038), (0.038, 0.03)],
+          shn, c=SILVER_L, bend=-0.4, k=8, n=12, e=3.6)
+    b.blob(KNEE, td * 0.05, 0.066, 0.072, shn, SUIT, up=X, mat=SUITM)
+    # greave
+    b.seg(KNEE, ANK, [(0, (0.066, 0.072)), (0.25, (0.082, 0.092)), (0.75, (0.068, 0.074)), (0.92, (0.072, 0.078)), (1, (0.064, 0.068))],
+          12, shn, lambda t, th, co: mix(mix(SILVER, SILVER_D, ss(0.2, -0.6, sin(th))), VIO, max(ss(0.84, 0.93, t), ss(0.1, 0.03, t))),
+          up=X, n=16, e=2.5)
+    plate(b, [KNEE.lerp(ANK, t) + X * o for t, o in ((0.12, 0.08), (0.45, 0.085), (0.85, 0.07))],
+          [(0.045, 0.02), (0.06, 0.025), (0.038, 0.02)], shn, bend=-0.4, k=8, n=12)
+    # boot
+    y = ANK.y
+
+    def bcol(t, th, co):
+        c = mix(SILVER, VIO, max(ss(0.5, 0.58, t) * ss(0.7, 0.62, t), ss(0.2, 0.26, t) * ss(0.36, 0.3, t)))
+        return mix(c, SUIT, ss(-0.55, -0.8, sin(th)))
+    b.tube([(ANK.x - 0.12, y, 0.066), (ANK.x - 0.03, y, 0.088), (ANK.x + 0.12, y, 0.07), (ANK.x + 0.24, y, 0.05), (ANK.x + 0.30, y, 0.042)],
+           [(0.066, 0.062), (0.086, 0.084), (0.096, 0.068), (0.09, 0.05), (0.062, 0.04)], ft, bcol, up=Z, k=14, n=16, e=3.0, capk=0.5)
+    b.blob(ANK + Z * 0.02, (0, 0, 0.05), 0.08, 0.084, ft, VIO_D, up=X, n=12)
+    b.blob(ANK + V((0.0, 0.082, -0.02)), (0, 0.012, 0), 0.028, 0.028, ft, SILVER_L, n=8, k=6, up=X)
+
+def build(b):
+    build_torso(b)
+    build_head(b)
+    build_halo(b)
+    for s in (1, -1):
+        build_arm(b, s)
+        build_leg(b, s)
+    build_glaive(b)
+    b.side = 1
+
+# ------------------------------------------------------------------ clips
+NFRAMES, ATTACK_FRAMES = 24, 24
+STRIDE, DUTY = 0.60, 0.60
+d = radians
+
+def legs():
+    return [dict(bones=tuple(n + sfx for n in ('thigh', 'shin', 'foot')), pole=(1, 0, 0), ph=ph, lift=0.17, s=s, droop=22)
+            for s, sfx, ph in ((1, '.L', 0.0), (-1, '.R', 0.5))]
+
+def halo_pose(fk, w, flare=0.0):
+    """The halo floats: it bobs, the crescents breathe out and in, the shards drift. flare pushes everything outward."""
+    fk['halo'] = (Rx(d(1.5) * sin(w)), (0, 0, 0.022 * sin(2 * w + 0.6)))
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        for i, (name, a0, a1, _) in enumerate(HALO):
+            am = d((a0 + a1) / 2)
+            out = V((0, s * sin(am), cos(am)))
+            fk[name + sfx] = (Rx(s * d(3.0) * sin(w + i * 1.6) + s * d(10) * flare * (1 if i else -1)),
+                              out * (0.016 * sin(2 * w + i * 2.1 + s) + 0.16 * flare))
+        am = d(SHARDS[1][1])
+        fk['shardS' + sfx] = (Rx(s * d(8) * sin(w + 1.0)), V((0, s * sin(am), cos(am))) * (0.02 * sin(2 * w + 2.5 + s) + 0.22 * flare))
+    fk['shardT'] = (Rx(d(6) * sin(w)), (0, 0, 0.025 * sin(2 * w + 1.4) + 0.22 * flare))
+
+def walk(f):
+    phi = (f % NFRAMES) / NFRAMES
+    w = 2 * pi * phi
+    yaw = -d(5.0) * cos(w)            # the hip of the leading leg goes forward (left leads at phi = 0)
+    fk = {
+        'pelvis': (Rz(yaw) @ Rx(d(2.0) * sin(w)), (0, 0.02 * sin(w), -0.04 + 0.02 * cos(2 * w + 0.5))),
+        'spine': (Rz(-0.8 * yaw) @ Ry(d(2.5)),),
+        'chest': (Rz(-1.0 * yaw) @ Rx(-d(1.5) * sin(w)) @ Ry(d(1.5) * sin(2 * w)),),
+        'neck': (Rz(0.5 * yaw),),
+        'head': (Rz(0.3 * yaw) @ Ry(-d(3.0) + d(1.5) * sin(2 * w - 0.8)),),
+        'tabard': (Ry(-d(9) - d(5) * sin(2 * w + 0.4)),),
+    }
+    # the left arm swings freely; the right one carries the glaive at the ready, blade forward
+    sw = cos(w - 0.25)
+    fk['shoulder.L'] = (Ry(d(4) * sw),)
+    fk['uarm.L'] = (Ry(d(15) * sw) @ Rx(-d(3)),)
+    fk['farm.L'] = (Ry(-d(10) - d(9) * (0.5 - 0.5 * cos(w - 0.7))),)
+    fk['hand.L'] = (Ry(-d(4) * sw),)
+    fk['fingers.L'] = (Rx(d(10)),)
+    fk['uarm.R'] = (Ry(d(4) - d(4) * sw) @ Rx(d(4)),)
+    fk['farm.R'] = (Ry(-d(30) + d(3) * sin(2 * w)),)
+    fk['glaive'] = (Ry(-d(6) + d(2.5) * sin(2 * w + 1.0)),)
+    halo_pose(fk, w)
+
+    def foot(lg):
+        off, sw_ = step(lg, phi, STRIDE, DUTY, 0.02)
+        return off + V((0, -lg['s'] * 0.05, 0)), sw_      # the walk is narrower than the rest stance
+    return fk, foot, {}
+
+CHARGE, LAUNCH = 7.0, 11.0   # pose frames: the glaive is levelled and drawn back; the energy glaive leaves the blade
+
+def attack(f):
+    """Glaive Cannon: the glaive swings up level and is drawn back beside the chest (0-7) while the free hand aims;
+    the blade swells and the halo flares (7-10); a short thrust (10-12) flings the energy glaive off at 11; the body
+    recoils and is back in the rest pose at 24. The feet stay planted."""
+    def c(keys):
+        return curve([(0, 0, 's')] + keys + [(ATTACK_FRAMES, 0, 's')], f)
+    twist = c([(7, -24, 's'), (9.5, -27, 's'), (12, 16, 'i'), (15, 11, 's')])
+    lean = c([(7, -6, 's'), (9.5, -8, 's'), (12, 11, 'i'), (15, 8, 's')])
+    fk = {
+        'pelvis': (Rz(d(twist * 0.2)), (c([(7, -0.06, 's'), (9.5, -0.08, 's'), (12, 0.15, 'i'), (15, 0.12, 's')]), 0,
+                                        c([(7, -0.03, 's'), (12, -0.07, 'i'), (15, -0.06, 's')]))),
+        'spine': (Rz(d(twist * 0.3)) @ Ry(d(lean * 0.5)),),
+        'chest': (Rz(d(twist * 0.5)) @ Ry(d(lean * 0.5)),),
+        'neck': (Rz(-d(twist * 0.45)),),
+        'head': (Rz(-d(twist * 0.4)) @ Ry(d(c([(7, 3, 's'), (12, -7, 'i'), (15, -4, 's')]))),),
+        'tabard': (Ry(d(c([(7, 6, 's'), (12, -16, 'i'), (15, -10, 's')]))),),
+    }
+    # glaive arm: pitch only in the world's XZ plane (the torso's twist is taken out again), so the blade aims forward
+    ua = c([(7, 28, 's'), (9.5, 34, 's'), (12, -72, 'i'), (15, -60, 's')])
+    fa = c([(7, -92, 's'), (9.5, -99, 's'), (12, 6, 'i'), (15, 0, 's')])
+    fk['shoulder.R'] = (Ry(d(ua * 0.12)),)
+    fk['uarm.R'] = (Ry(d(ua * 0.88)) @ Rz(-d(twist)) @ Rx(d(c([(7, 10, 's'), (12, 2, 'i'), (15, 0, 's')]))),)
+    fk['farm.R'] = (Ry(d(fa)),)
+    fk['glaive'] = (Ry(d(c([(7, -2, 's'), (12, -1, 'i'), (13.5, -9, 'o'), (16, 0, 's')]))),)
+    # free arm: the open hand reaches forward to aim, then sweeps back as the glaive arm thrusts
+    ul = c([(7, -62, 's'), (9.5, -66, 's'), (12, 32, 'i'), (15, 26, 's')])
+    fk['uarm.L'] = (Ry(d(ul)) @ Rx(-d(c([(7, 4, 's'), (12, 14, 'i'), (15, 10, 's')]))),)
+    fk['farm.L'] = (Ry(d(c([(7, -24, 's'), (12, -12, 'i'), (15, -14, 's')]))),)
+    fk['hand.L'] = (Ry(d(c([(7, -30, 's'), (9.5, -34, 's'), (12, 0, 'i')]))),)
+    fk['fingers.L'] = (Ry(d(c([(7, -18, 's'), (9.5, -20, 's'), (12, 10, 'i'), (15, 6, 's')]))),)
+    flare = c([(5, 0.0, 's'), (10, 1.0, 'i'), (12.5, -0.25, 'o'), (16, 0.05, 's')])
+    halo_pose(fk, 2 * pi * f / ATTACK_FRAMES, flare)
+    scales = {'blade': 1 + c([(6.5, 0.0, 's'), (10.5, 0.42, 'i'), (12, -0.12, 'o'), (15, 0.0, 's')])}
+    return fk, planted, scales
+
+# ------------------------------------------------------------------ strike effect: the energy glaive flying off
+SPEED = 0.62          # units per frame
+_launch = {}
+
+def _muzzle():
+    """Blade base and tip in world space at the current frame."""
+    pb = bpy.data.objects['astral_vagrantRig'].pose.bones['blade']
+    return pb.head.copy(), pb.tail.copy()
+
+def _origin(f):
+    if 'p' not in _launch:      # the first sample of every projectile trail is taken at the launch frame
+        sc = bpy.context.scene
+        sc.frame_set(int(LAUNCH + 1))
+        h, t = _muzzle()
+        _launch['p'] = h.lerp(t, 0.7)
+        _launch['p'].y = t.y
+        sc.frame_set(int(f), subframe=f - int(f))
+    return _launch['p']
+
+def wing(axis):
+    """One half of the flying glaive: the ribbon swept by a slanted edge from the point back to a barb."""
+    def seg(f):
+        p = _origin(f) + X * SPEED * (f - (LAUNCH + 1))
+        return p + V(axis) - X * 0.42, p + X * 0.36
+    return seg
+
+def petal(a0, r):
+    """One ray of the launch flash: a narrow wedge swept in a frame around the launch point, in the blade's plane."""
+    def seg(f):
+        a = radians(a0 + 26 * ((f - (LAUNCH + 0.5)) / 1.25 * 2 - 1))
+        c = _origin(f) + X * 0.12
+        return c, c + V((cos(a), 0, sin(a))) * r
+    return seg
+
+def charge(f):
+    """The energy glaive forming: the ribbon grows out along the levelled blade and past its tip."""
+    h, t = _muzzle()
+    u = (f - (CHARGE + 1)) / (LAUNCH - CHARGE)
+    return h, h.lerp(t, 0.4 + 1.1 * u) + Z * 0.10 * sin(u * 7)
+
+FX = dict(clip='Attack', color=BLADE, trails=[
+    dict(bone='blade', window=(3.0, 8.0), reach=0.4, sparks=0.08, fade=3.0),
+    dict(seg=charge, window=(CHARGE + 1, LAUNCH + 1), reach=0.9, sparks=0.03, fade=3.0, color=CORE),
+] + [dict(seg=petal(a0, r), window=(LAUNCH + 0.5, LAUNCH + 1.75), reach=0.85, sparks=0.0, fade=3.0, color=CORE)
+     for a0, r in ((0, 0.62), (60, 0.34), (120, 0.46), (180, 0.30), (240, 0.46), (300, 0.34))] + [dict(seg=wing(ax), window=(LAUNCH + 1, LAUNCH + 7.5), reach=1.0, sparks=sp, fade=4.0, spark_size=1.5)
+     for ax, sp in (((0, 0, 0.34), 0.05), ((0, 0, -0.34), 0.05), ((0, 0.26, 0), 0.0), ((0, -0.26, 0), 0.0))])
+
+UNIT = dict(
+    slug='astral_vagrant',
+    keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/astral_vagrant_idle.png',
+    describe='a slender grey alien with a large bald head and black almond eyes, in silver-white plate armour with violet trim and violet crystals, holding a glaive (a staff with a glowing violet crystal blade pointing down and a crystal spike on the upper end) in its right hand, with a floating halo of four curved silver armour segments and violet crystal shards behind its head and shoulders',
+    paint_style='polished silver-white armour plates with violet trim lines and faceted violet crystal insets, dark grey-violet undersuit at the joints, smooth pale grey skin on the head, upper arms and thighs, glossy black eyes, a dark wrapped staff grip, a glowing violet crystal blade.',
+    build=build,
+    materials=MATS,
+    limb_bones=('shoulder', 'uarm', 'farm', 'hand', 'fingers', 'glaive', 'blade'),
+    legs=legs,
+    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+    fx=FX,
+)
+run(UNIT, __file__)

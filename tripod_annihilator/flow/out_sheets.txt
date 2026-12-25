@@ -1,0 +1,4 @@
+done sheet_side 81 (2720, 1530) RGB transparent share 0.00
+done sheet_top 61 (2720, 1530) RGB transparent share 0.00
+done sheet_front 50 (2720, 1530) RGB transparent share 0.00
+ALL_DONE
