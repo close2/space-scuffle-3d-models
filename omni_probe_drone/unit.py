@@ -20,8 +20,9 @@ ARMOR, METAL, GLOWM, COREM, FLAMEM, ARMOR_NP, METAL_NP = range(7)
 MATS = [
     dict(name='Armor', rough=0.5, coat=0.15, metallic=0.35),
     dict(name='Metal', rough=0.45, coat=0.05, metallic=0.5),
-    dict(name='Glow', color=CYAN, emit=1.0, rough=0.3),
-    dict(name='Core', color=PALE, emit=1.7, rough=0.3),
+    # toned down for the painted atlas: at full strength the lenses read as flat neon beside the paint
+    dict(name='Glow', color=L(0.10, 0.52, 0.70), emit=0.55, rough=0.3),
+    dict(name='Core', color=L(0.60, 0.90, 0.96), emit=0.9, rough=0.3),
     dict(name='Flame', color=L(0.30, 0.68, 1.0), emit=2.0, rough=0.3),
     # the left front fin and the right front utility box have no mirror twin: the mirrored side paint-over must
     # not land on them
