@@ -10,8 +10,9 @@ from math import acos, atan2, degrees
 d = radians
 MATS = [
     dict(name='Chitin', tex='carapace', normal=1.6, rough=0.36, coat=0.6, tile=0.55),
-    dict(name='Eye', color=L(0.35, 1.0, 0.2), emit=2.2, rough=0.2),
-    dict(name='Glow', color=LIME, emit=1.3, rough=0.3),
+    dict(name='Eye', color=L(0.30, 0.88, 0.18), emit=0.8, rough=0.2),
+    # toned down for the painted atlas: constant neon looked flat beside the painted slime
+    dict(name='Glow', color=L(0.38, 0.68, 0.12), emit=0.18, rough=0.2, coat=0.7),
     dict(name='Wing', rough=0.42, coat=0.3),
     dict(name='Sac', rough=0.42, coat=0.45),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.3, coat=0.5, tile=0.35),
