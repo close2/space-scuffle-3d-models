@@ -395,7 +395,8 @@ def violet_bloom(path):
     bright = bright * ((a[:, :, 2:3] > a[:, :, 1:2] * 1.22) & (a[:, :, 0:1] > a[:, :, 1:2] * 1.04))
     b = Image.fromarray((bright * 255).astype(np.uint8))
     glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.5), (16, 0.6), (40, 0.5)))
-    Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
+    # 0.4: the painted gems and domes are much brighter than their vertex colours were and washed out to white
+    Image.fromarray((np.clip(a + glow * 0.4, 0, 1) * 255).astype(np.uint8)).save(path)
 
 unitkit.bloom = violet_bloom
 
