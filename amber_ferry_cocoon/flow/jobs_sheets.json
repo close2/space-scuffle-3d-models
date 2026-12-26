@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/amber_ferry_cocoon/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a floating cocoon creature: a large egg-shaped glossy amber-orange husk of bulging lobes laced with a net of bright green veins and brown creepers, a ragged glowing seam along its top, dark teal chitin plates with orange rims and spiked tips over its front and its rear tip, a small teal beetle head with glowing green eyes, pincers and beaded antennae, two pairs of long pale yellow-green veined wings on its flanks, small clawed legs, leaves, and below it a few hanging amber brood sacs with glowing green beads and dripping green slime), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/amber_ferry_cocoon/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a floating cocoon creature: a large egg-shaped glossy amber-orange husk of bulging lobes laced with a net of bright green veins and brown creepers, a ragged glowing seam along its top, dark teal chitin plates with orange rims and spiked tips over its front and its rear tip, a small teal beetle head with glowing green eyes, pincers and beaded antennae, two pairs of long pale yellow-green veined wings on its flanks, small clawed legs, leaves, and below it a few hanging amber brood sacs with glowing green beads and dripping green slime), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/amber_ferry_cocoon/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a floating cocoon creature: a large egg-shaped glossy amber-orange husk of bulging lobes laced with a net of bright green veins and brown creepers, a ragged glowing seam along its top, dark teal chitin plates with orange rims and spiked tips over its front and its rear tip, a small teal beetle head with glowing green eyes, pincers and beaded antennae, two pairs of long pale yellow-green veined wings on its flanks, small clawed legs, leaves, and below it a few hanging amber brood sacs with glowing green beads and dripping green slime), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
