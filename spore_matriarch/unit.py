@@ -18,9 +18,12 @@ VEIN = L(0.06, 0.19, 0.15); LIMEV = L(0.66, 1.0, 0.20)
 AMB_C = L(1.0, 0.72, 0.10); AMB_E = L(0.95, 0.42, 0.02); AMB_B = L(0.50, 0.25, 0.07)  # spore pods
 BELLYC = L(0.44, 0.42, 0.24); CREAM = L(0.90, 0.82, 0.68); PINK = L(0.88, 0.62, 0.56)
 STRAND = L(0.50, 0.58, 0.22); BLACK = L(0.03, 0.03, 0.03)
-MATS = list(MATERIALS) + [dict(name='Pod', rough=0.22, coat=1.0, emit=0.5),
+# Paint pass: the pods are matt and glow less (glossy, they washed out to white under the bloom), and the gems and
+# slime drops ('Glow') have no constant colour any more, so they take the paint instead of showing flat neon.
+MATS = list(MATERIALS) + [dict(name='Pod', rough=0.45, coat=0.3, emit=0.30),
                           dict(name='Membrane', rough=0.42, coat=0.4, emit=0.30),
                           dict(name='Skin', rough=0.5, coat=0.2)]
+MATS[GLOW] = dict(name='Glow', emit=0.55, rough=0.3, coat=0.5)
 POD, MEMB, SKIN = 6, 7, 8
 
 def lin(keys, t):
@@ -538,6 +541,21 @@ def trails():
             out.append(dict(seg=splash(sfx, k), window=(F1, F1 + 4.0), reach=1.0, sparks=0.08 if k % 2 else 0, fade=3.0,
                             color=FXA if k % 2 else FXG))
     return out
+
+def soft_bloom(path):
+    """The kit's bloom, at full strength only for green-dominant pixels (the strike effect, the gems); the amber pods
+    get a quarter of it, because the stock bloom washed them out to yellow-white in the attack clip."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
+    bright = a * np.clip((a.max(2, keepdims=True) - 0.82) / 0.18, 0, 1) * (a.min(2, keepdims=True) < 0.75)
+    bright = bright * np.where(a[:, :, 1:2] > a[:, :, 0:1] * 1.08, 1.0, 0.25)
+    b = Image.fromarray((bright * 255).astype(np.uint8))
+    glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.5), (16, 0.6), (40, 0.5)))
+    Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
+
+import unitkit
+unitkit.bloom = soft_bloom
 
 UNIT = dict(
     slug='spore_matriarch',
