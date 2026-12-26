@@ -16,8 +16,8 @@ d = radians
 I4 = Matrix.Identity(4)
 MATS = [
     dict(name='Chitin', tex='carapace', normal=1.6, rough=0.36, coat=0.6, tile=0.55),
-    dict(name='Eye', color=L(0.35, 1.0, 0.2), emit=2.2, rough=0.2),
-    dict(name='Glow', color=LIME, emit=1.3, rough=0.3),
+    dict(name='Eye', emit=0.9, rough=0.2),
+    dict(name='Glow', emit=0.7, rough=0.3),
     dict(name='Wing', rough=0.35, coat=0.5),
     dict(name='Sac', rough=0.30, coat=0.7),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.3, coat=0.5, tile=0.35),
@@ -27,7 +27,8 @@ CHITIN, EYE, GLOW, WING, SAC, HORN, PLATE = range(7)
 
 AMB = L(1.0, 0.68, 0.16); AMB_L = L(1.0, 0.88, 0.46); AMB_D = L(0.92, 0.46, 0.08); UNDER = L(0.90, 0.50, 0.12)
 VEIN_G = L(0.56, 0.78, 0.24); VEIN_D = L(0.36, 0.50, 0.14)
-INNER = L(0.96, 0.90, 0.52); INNER_D = L(0.80, 0.62, 0.24)
+INNER = L(0.78, 0.60, 0.28); INNER_D = L(0.52, 0.33, 0.12)
+CORE = L(0.80, 0.46, 0.11); CORE_L = L(0.93, 0.66, 0.24); CORE_D = L(0.52, 0.25, 0.07)
 WEB = L(0.40, 0.28, 0.26); HUSK = L(0.40, 0.32, 0.20); HUSK_L = L(0.60, 0.50, 0.28)
 PUR = L(0.30, 0.34, 0.46); PTEAL = L(0.24, 0.56, 0.50); PDARK = L(0.22, 0.24, 0.27)
 RIM = L(0.92, 0.56, 0.18); RIM_L = L(1.0, 0.76, 0.38)
@@ -216,7 +217,7 @@ def build_husk(b):
 def build_core(b):
     """What stays after the hatch: the new balloon (amber sacs in a dark web) and, in front, the thorax."""
     P0, P1 = d(3), d(177)
-    m = 40
+    m = 72      # dense enough for the vertex-coloured web, which no paint view reaches
     phis = [P0 + (P1 - P0) * i / (m - 1) for i in range(m)]
     kf = lambda phi: 0.87 + 0.13 * ss(d(108), d(128), phi)       # full size under the thorax plates
 
@@ -224,15 +225,18 @@ def build_core(b):
         phi = P0 + (P1 - P0) * t
         u = udir(phi, th)
         dn, edge, idx = cell(u)
-        c = mix(mix(AMB_D, WEB, 0.3), mix(AMB, AMB_L, 0.35), ss(0.0, 0.2, edge))
-        c = mix(c, AMB_L, 0.6 * ss(0.8, 0.1, dn) * ss(-0.5, 0.5, u.z))
-        c = mix(c, UNDER, 0.5 * ss(-0.5, -0.95, u.z))
-        c = mix(WEB, c, ss(0.0, 0.05, edge))
+        # no paint view sees the new balloon: its colours follow the painted husk (deep amber, dark green web)
+        c = mix(CORE_D, CORE, ss(0.0, 0.25, edge))
+        c = mix(c, CORE_L, 0.45 * ss(0.8, 0.1, dn) * ss(-0.5, 0.5, u.z))
+        fine = abs(sin(11 * co.x + 2.2 * sin(7 * co.z + 3 * co.y))) * abs(sin(10 * co.z + 2.0 * sin(8 * co.x)))
+        c = mix(c, mix(CORE_D, VEIN_D, 0.5), 0.6 * ss(0.10, 0.02, fine) * ss(0.03, 0.12, edge))
+        c = mix(c, CORE_D, 0.6 * ss(-0.5, -0.95, u.z))
+        c = mix(mix(VEIN_D, WEB, 0.35), c, ss(0.015, 0.075, edge))
         thx = mix(THX, mix(HB, PUR, 0.4), ss(-0.6, 0.6, u.z))
         thx = mix(thx, WEB, 0.5 * sin(phi * 30) ** 2)
         return mix(c, thx, ss(d(112), d(124), phi))
     b.tube([C + V((-RX * cos(p) * kf(p), 0, 0)) for p in phis], [(RY * sin(p) * kf(p), RZ * sin(p) * kf(p)) for p in phis],
-           'body', col, n=28, up=Z, mat=SAC, capk=0.5, mod=lambda t, th: groove(P0 + (P1 - P0) * t, th))
+           'body', col, n=44, up=Z, mat=SAC, capk=0.5, mod=lambda t, th: groove(P0 + (P1 - P0) * t, th))
     # the light inside, under the seam
     ph = [PS0 + d(4) + (PS1 - PS0 - d(8)) * i / 15 for i in range(16)]
     b.tube([surf(p, d(90), -0.05)[0] for p in ph], [(0.10, 0.035)] * 16, 'glow', L(0.80, 1.0, 0.35), n=8, up=Z,
@@ -383,8 +387,8 @@ def build_pods(b):
         c = top - Z * (0.10 + h)
 
         def col(t, th, co, i=i):
-            cc = mix(mix(AMB, VEIN_G, 0.45), AMB, ss(0.0, 0.5, t))
-            cc = mix(cc, AMB_L, 0.6 * ss(0.4, 0.7, t) * ss(0.2, 0.9, sin(th + i)))
+            cc = mix(L(0.40, 0.40, 0.14), L(0.62, 0.42, 0.13), ss(0.0, 0.5, t))
+            cc = mix(cc, L(0.78, 0.54, 0.16), 0.5 * ss(0.4, 0.7, t) * ss(0.2, 0.9, sin(th + i)))
             web = min(abs(sin(th * 3 + t * 5 + i)), abs(sin(th * 3 - t * 5)))
             cc = mix(mix(TENDON, cc, 0.35), cc, ss(0.06, 0.2, web))
             return mix(cc, TENDON, 0.9 * ss(0.86, 0.97, t))
@@ -394,10 +398,10 @@ def build_pods(b):
         for j in range(3):          # glowing grubs showing through, and slime dripping
             a = d(120 * j + 50 * i - 60)
             q = c + V((cos(a) * r * 0.86, sin(a) * r * 0.86, -h * (0.15 + 0.2 * (j % 2))))
-            b.blob(q, (0, 0, 0.075), 0.06, 0.06, 'pods', L(0.55, 1.0, 0.25), n=6, k=5, mat=GLOW)
+            b.blob(q, (0, 0, 0.075), 0.06, 0.06, 'pods', L(0.28, 0.58, 0.12), n=6, k=5, mat=GLOW)
         q = c - Z * h * 0.92
         ln = 0.16 + 0.05 * (i % 2)
-        b.tube([q, q - Z * ln * 0.6, q - Z * ln], [0.035, 0.014, 0.03], 'pods', LIME, n=6, k=6, mat=GLOW, capk=1.0)
+        b.tube([q, q - Z * ln * 0.6, q - Z * ln], [0.035, 0.014, 0.03], 'pods', L(0.42, 0.78, 0.14), n=6, k=6, mat=GLOW, capk=1.0)
 
 def build(b):
     bone('root', (0, 0, 0), (0, 0, 0.3), None)
