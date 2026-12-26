@@ -12,11 +12,11 @@ WBONE = L(0.36, 0.24, 0.31); CLAW = L(0.78, 0.66, 0.44); BONEC = L(0.90, 0.82, 0
 METAL = L(0.40, 0.41, 0.45); METAL_L = L(0.66, 0.67, 0.70); METAL_D = L(0.16, 0.16, 0.19)
 REDL = L(0.52, 0.12, 0.13); CLOTH = L(0.36, 0.26, 0.17); CLOTH_D = L(0.22, 0.15, 0.10)
 PINK = L(0.78, 0.45, 0.46); FANG = L(0.96, 0.93, 0.84); MOUTH = L(0.42, 0.06, 0.07); HORNC = L(0.20, 0.17, 0.17)
-GLOWC = L(1.0, 0.10, 0.06)
+GLOWC = L(0.95, 0.16, 0.10)
 MATS = [
     dict(name='Hide', rough=0.75, coat=0.0),
     dict(name='Membrane', rough=0.6, coat=0.1),
-    dict(name='Glow', color=GLOWC, emit=3.0, rough=0.3),
+    dict(name='Glow', color=GLOWC, emit=1.4, rough=0.3),
     dict(name='Leather', rough=0.7, coat=0.05),
     dict(name='Metal', rough=0.4, coat=0.2, metallic=0.75),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.35, coat=0.4, tile=0.35),
