@@ -1,0 +1,16 @@
+== nopaint stills
+UNIT verts 8142 faces 7603 bones 12
+UNIT bounds [-1.37, -0.81, 0.28] [1.37, 0.87, 3.04]
+FX objects 452
+== nopaint clip=Idle fast
+UNIT verts 8142 faces 7603 bones 12
+UNIT bounds [-1.37, -0.81, 0.28] [1.37, 0.87, 3.04]
+FX objects 452
+== nopaint clip=Hatch fast
+UNIT verts 8142 faces 7603 bones 12
+UNIT bounds [-1.37, -0.81, 0.28] [1.37, 0.87, 3.04]
+FX objects 452
+== nopaint refviews
+UNIT verts 8142 faces 7603 bones 12
+UNIT bounds [-1.37, -0.81, 0.28] [1.37, 0.87, 3.04]
+DONE
