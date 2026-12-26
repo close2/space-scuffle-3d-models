@@ -16,13 +16,16 @@ SILVER = L(0.80, 0.83, 0.88); SILVER_L = L(0.95, 0.96, 1.0); SILVER_D = L(0.56, 
 PURPLE = L(0.42, 0.19, 0.68); PURPLE_D = L(0.27, 0.12, 0.45); PURPLE_L = L(0.58, 0.36, 0.84)
 GUNM = L(0.30, 0.31, 0.37); DARK = L(0.12, 0.12, 0.16)
 VIOLET = L(0.66, 0.30, 0.96); VCORE = L(0.92, 0.74, 1.0)
-CRY = [L(0.22, 0.03, 0.50), L(0.38, 0.06, 0.72), L(0.56, 0.12, 0.90), L(0.74, 0.30, 0.98)]
+CRY = [L(0.16, 0.03, 0.40), L(0.27, 0.06, 0.58), L(0.40, 0.12, 0.74), L(0.55, 0.26, 0.86)]
+GEMV = L(0.48, 0.19, 0.82); GEMC = L(0.78, 0.60, 0.97)   # set gems: dimmer than the jets, to sit beside the paint
 HULL, JOINT, GLOW, CORE, CRY0 = range(5)
 MATS = [dict(name='Hull', rough=0.32, coat=0.5, metallic=0.1),
         dict(name='Joint', rough=0.5, coat=0.15, metallic=0.5),
         dict(name='Glow', color=VIOLET, emit=1.0, rough=0.25),
         dict(name='GlowCore', color=VCORE, emit=1.2, rough=0.25)] + \
-       [dict(name='Crystal%d' % i, color=c, emit=0.16 + 0.12 * i, rough=0.5, coat=0.08) for i, c in enumerate(CRY)]
+       [dict(name='Crystal%d' % i, color=c, emit=0.06 + 0.05 * i, rough=0.5, coat=0.08) for i, c in enumerate(CRY)] + \
+       [dict(name='Gem', color=GEMV, emit=0.35, rough=0.25), dict(name='GemCore', color=GEMC, emit=0.45, rough=0.25)]
+GEM, GEMCORE = 8, 9
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 ZC = 1.75           # height of the hull's deck line: the lowest parts hover about 1.2 above the ground
 
@@ -42,8 +45,8 @@ def gem(b, c, nrm, axis, ln, wd, bone_, frame_bone=None, R=None):
         b.tube([m - axis * ln * k, m, m + axis * ln * k], [tiny, (w, sag + top), tiny], bn, color, up=nrm, e=1.0, n=8,
                capk=0.3, mat=mat)
     pyr(1.30, h * 0.35, lambda t, th_, co: mix(PURPLE, PURPLE_D, ss(0.3, 0.9, abs(2 * t - 1))), HULL, frame_bone or bone_)
-    pyr(1.0, h * 0.8, VIOLET, GLOW, bone_)
-    pyr(0.5, h * 1.0, VCORE, CORE, bone_)
+    pyr(1.0, h * 0.8, GEMV, GEM, bone_)
+    pyr(0.5, h * 1.0, GEMC, GEMCORE, bone_)
 
 def facets(b, polys, bone_, matf):
     """Flat facets, each with its own vertices so the smooth shading of the kit cannot round them off.
