@@ -62,6 +62,29 @@ MATS = [
     dict(name='Glow', color=WHITE, emit=4.0, rough=0.3),
     dict(name='Flame', rough=0.6, coat=0.0, emit=0.75),
 ]
+
+# painted look: plasma, flame and crystals are self-lit, so most of the sun's share is taken out of their base colour
+# (otherwise the pale painted faces and hair burn out to white); name -> (base colour factor, emission strength)
+SELF_LIT = {'Energy': (0.40, 0.62), 'Flame': (0.40, 0.62), 'Crystal': (0.55, 0.55)}
+_use_atlas = K.use_atlas
+
+def use_atlas(ob):
+    _use_atlas(ob)
+    for m in ob.data.materials:
+        if m.name not in SELF_LIT:
+            continue
+        k, e = SELF_LIT[m.name]
+        nt = m.node_tree
+        p = nt.nodes['Principled BSDF']
+        src = p.inputs['Base Color'].links[0].from_socket
+        mul = nt.nodes.new('ShaderNodeMix'); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'
+        mul.inputs['Factor'].default_value = 1.0
+        mul.inputs['B'].default_value = (k, k, k, 1)
+        nt.links.new(src, mul.inputs['A'])
+        nt.links.new(mul.outputs['Result'], p.inputs['Base Color'])
+        p.inputs['Emission Strength'].default_value = e
+K.use_atlas = use_atlas
+
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 d = radians
 HEART = V((0.24, 0, 2.20))     # the bright core behind the chest crystal
