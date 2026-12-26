@@ -17,7 +17,9 @@ HTAN = L(0.82, 0.70, 0.48)                                                      
 MEM = L(0.19, 0.36, 0.17); MEM_L = L(0.33, 0.54, 0.25); MEM_D = L(0.25, 0.22, 0.13)    # wing membrane
 SUCK = L(0.66, 0.55, 0.32)                                                             # tentacle undersides
 AMB = L(1.0, 0.55, 0.08)
-MATS = list(MATERIALS) + [dict(name='Amber', color=AMB, emit=2.2, rough=0.3)]
+MATS = list(MATERIALS) + [dict(name='Amber', color=AMB, emit=1.4, rough=0.3)]
+# paint pass: the stock neon lime flares beside the painted plates, so the pustules, eyes and slime glow softer and darker
+MATS[GLOW] = dict(name='Glow', color=L(0.20, 0.74, 0.16), emit=0.7, rough=0.3)
 AMBM = 6
 
 # ------------------------------------------------------------------ body
@@ -285,6 +287,8 @@ def membrane(b, A0, A1, B0, B1, wfn, k=9, m=8, scallop=0.14, t0=0.04, th=0.007):
             q1 = (q + 1) % N
             vs = (rings[i][q], rings[i][q1], rings[i + 1][q1], rings[i + 1][q])
             ms = (meta[i][q], meta[i][q1], meta[i + 1][q1], meta[i + 1][q])
+            if q1 == 0:     # the closing quad: its atlas chart ends at the full width instead of wrapping back over the chart
+                ms = tuple((m_[0], (wid, m_[1][1])) if j_ in (1, 2) else m_ for j_, m_ in enumerate(ms))
             b.face(vs, [x[0] for x in ms], LEAF, [x[1] for x in ms])
 
 def build_wing(b, s):
