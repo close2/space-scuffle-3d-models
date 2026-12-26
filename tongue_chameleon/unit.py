@@ -22,6 +22,9 @@ MATS = MATERIALS + [
     dict(name='Pupil', color=L(0.06, 0.03, 0.02), rough=0.2),
 ]
 MEMBM, WET, PUPIL = 6, 7, 8
+# paint pass: the constant lime of the buds read as flat neon beside the painted skin, so it is darker and glows less
+MATS[GLOW] = dict(name='Glow', color=L(0.42, 0.86, 0.22), emit=0.75, rough=0.3)
+UNDER = L(0.30, 0.47, 0.29)      # wing undersides: no paint view sees them, so they take the paint's dull leaf green
 YV = V((0, 1, 0))
 
 # Framing: the kit frames on the largest extent, which is the wing span; the game camera sees the span at about
@@ -285,6 +288,8 @@ def panel(b, P, W, col, nu, nv, size, th=0.005):
     wd, ht = size
     for sd in (1, -1):
         b.charts.append([wd, ht, []])
+        if sd < 0:
+            PANELS.append((b.charts[-2], b.charts[-1]))
         for i in range(nu):
             for j in range(nv):
                 q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
@@ -295,6 +300,23 @@ def panel(b, P, W, col, nu, nv, size, th=0.005):
                     continue
                 auv = [(c / nv * wd, a / nu * ht) for a, c in q]
                 b.face(vs, [(x / 0.5, y / 0.5) for x, y in auv], MEMBM, auv)
+
+PANELS = []     # (upper chart, lower chart) of every membrane
+
+_pack_atlas = unitkit.Builder.pack_atlas
+
+def _pack_atlas_outward(self):
+    """The kit's normal recalculation cannot tell the inside of a paper-thin shell and turned two of the three
+    membranes of each wing inside out (upper layer facing down), so the top paint view never reached them. This
+    turns such panels back before the atlas is packed."""
+    import bmesh
+    self.bm.normal_update()
+    for top, bot in PANELS:
+        if sum(f.normal.z * f.calc_area() for f in top[2]) < 0:
+            bmesh.ops.reverse_faces(self.bm, faces=top[2] + bot[2])
+    self.bm.normal_update()
+    return _pack_atlas(self)
+unitkit.Builder.pack_atlas = _pack_atlas_outward
 
 def mcol(edge, spar, vein):
     """Membrane colour from 0..1 measures: edge (toward the trailing edge), spar (near a finger), vein (0 on a vein)."""
@@ -338,7 +360,7 @@ def build_wing(b, s):
     def WA(u, v):
         return [(f1, u * u * v + (1 - v) * u ** 6), (arm, (1 - v) * (1 - u ** 6)), ('body', v * (1 - u * u))]
     panel(b, PA, WA, lambda u, v, top: mix(mcol(v * (0.6 + 0.4 * sin(pi * u)), max(1 - v * 3, ss(0.8, 1, u)),
-                                                abs(((u * 3 + 0.5) % 1) - 0.5)), SKIN_D, 0.0 if top else 0.25),
+                                                abs(((u * 3 + 0.5) % 1) - 0.5)), UNDER, 0.0 if top else 0.7),
           9, 8, (0.8, 0.8))
     U0 = 0.05
 
@@ -349,7 +371,7 @@ def build_wing(b, s):
 
         def col(u, v, top):
             c = mcol(u ** 1.5 * (0.45 + 0.55 * sin(pi * v)), abs(2 * v - 1) ** 2, abs(((v * 4 + 0.5) % 1) - 0.5))
-            return c if top else mix(c, SKIN_D, 0.25)
+            return c if top else mix(c, UNDER, 0.7)
         panel(b, P, lambda u, v: wfn(U0 + (1 - U0) * u, v), col, nu, 12, size)
     fan(lambda u: WR.lerp(F1T, u), lambda u: WR.lerp(F2T, u), 0.16, lambda u, v: [(f1, 1 - v), (f2, v)], 10, (0.9, 1.0))
 
