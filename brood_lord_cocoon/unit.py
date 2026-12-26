@@ -13,14 +13,16 @@ d = radians
 I4 = Matrix.Identity(4)
 MATS = [
     dict(name='Chitin', tex='carapace', normal=1.4, rough=0.34, coat=0.7, tile=0.5),
-    dict(name='Eye', color=L(0.30, 1.0, 0.16), emit=0.6, rough=0.15, coat=1.0),
-    dict(name='Glow', color=LIME, emit=0.8, rough=0.3),
+    # pustules and slime take the paint (a constant colour looked flat neon beside it) and glow moderately
+    dict(name='Eye', emit=0.45, rough=0.15, coat=1.0),
+    dict(name='Glow', emit=0.45, rough=0.3),
     dict(name='Wing', rough=0.3, coat=0.6),
     dict(name='Sac', rough=0.25, coat=0.8, emit=0.22),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.3, coat=0.5, tile=0.35),
     dict(name='Body', rough=0.4, coat=0.4),
+    dict(name='Core', emit=0.12, rough=0.45, coat=0.3, paint=False),   # hidden in every paint view: vertex colours
 ]
-CHITIN, EYE, GLOW, WING, SAC, HORN, BODY = range(7)
+CHITIN, EYE, GLOW, WING, SAC, HORN, BODY, CORE = range(8)
 
 AMB = L(1.0, 0.56, 0.05); AMB_L = L(1.0, 0.88, 0.42); AMB_D = L(0.78, 0.34, 0.04)
 BAND = L(0.50, 0.27, 0.08)
@@ -28,6 +30,7 @@ PL_G = L(0.34, 0.64, 0.34); PL_T = L(0.26, 0.58, 0.46); PL_O = L(0.50, 0.62, 0.3
 PL_HI = L(0.66, 0.86, 0.62); PL_RIM = L(0.42, 0.30, 0.16); PL_DK = L(0.14, 0.26, 0.20)
 CRACK = L(0.30, 0.80, 0.14)
 SLIME_RING = L(0.20, 0.34, 0.12)
+SLIME = L(0.30, 0.78, 0.12); SLIME_D = L(0.16, 0.46, 0.10); SLIME_L = L(0.70, 1.0, 0.45)
 WG = L(0.45, 0.88, 0.48); WG_T = L(0.38, 0.84, 0.62); WY = L(1.0, 0.82, 0.25); WCELL = L(0.78, 1.0, 0.70)
 VEIN = L(0.40, 0.28, 0.12)
 VINE = L(0.44, 0.32, 0.14); VINE_G = L(0.42, 0.62, 0.20)
@@ -75,7 +78,7 @@ def build_egg(b):
         phi = P0 + (P1 - P0) * t
         q = spiral_q(phi, pi / 2 - th)
         if phi > PLID:
-            return mix(CRACK, LIME, 0.5)
+            return mix(SLIME_D, SLIME, 0.6)
         if q < QA:      # the bed of the amber sacs
             return mix(BAND, AMB_D, 0.5 * ss(0.0, 0.5, sin(pi * q / QA)))
         return mix(PL_DK, CRACK, 0.55)      # slime glows in the cracks between the plates
@@ -162,7 +165,12 @@ PTOP = 3.02
 def build_bud(b):
     b.side = 1
     bone('core', (0, 0, CZ + 0.05), (0, 0, CZ + 0.55), 'pod')
-    b.blob((0, 0, CZ + 0.40), (0, 0, 0.36), 0.34, 0.32, 'core', mix(LIME, AMB_L, 0.25), up=(1, 0, 0), n=12, k=8, mat=GLOW)
+    def core_col(t, th, co):     # a veined green bud, darker at its foot, pale at the tip
+        c = mix(SLIME_D, SLIME, ss(0.0, 0.6, t))
+        c = mix(c, PL_DK, 0.55 * ss(0.72, 1.0, abs(sin(4 * th + 7 * t))))
+        c = mix(c, AMB, 0.35 * ss(0.5, 1.0, sin(3 * th - 5 * t)) * ss(0.9, 0.3, t))
+        return mix(mix(c, SLIME_L, 0.3 * ss(0.72, 1.0, t)), (0, 0, 0), 0.3)
+    b.blob((0, 0, CZ + 0.40), (0, 0, 0.36), 0.34, 0.32, 'core', core_col, up=(1, 0, 0), n=12, k=8, mat=CORE)
     for s in (1, -1):
         b.side = s
         sfx = '.L' if s > 0 else '.R'
@@ -201,13 +209,17 @@ def build_goo(b):
     b.side = 1
     for phi, az, r in SPOTS:
         p, n = surf(phi, d(az), 0.085)
-        b.spot(p, n, r, 'pod', ring=SLIME_RING, mat=EYE)
+        pc = p + n * r * 0.12
+        b.spot(p, n, r, 'pod', ring=SLIME_RING, mat=EYE,
+               color=lambda t, th, co, pc=pc, r=r: mix(mix(SLIME_L, SLIME, ss(0.15, 0.6, (V(co) - pc).length / r)),
+                                                        SLIME_D, ss(0.6, 1.0, (V(co) - pc).length / r)))
     for i, (phi, az, ln) in enumerate(DRIPS):
         pts = [surf(phi, d(az), 0.085)[0]]
         for j in (1, 2, 3):
             pj = phi - ln * j / 3
             pts.append(surf(pj, d(az), 0.085)[0] if pj >= 1.3 else pts[-1] - Z * ln / 3)
-        b.tube(pts, [0.020, 0.012, 0.012, 0.028], 'pod', LIME, n=6, k=6, mat=GLOW, capk=1.0,
+        b.tube(pts, [0.020, 0.012, 0.012, 0.028], 'pod', lambda t, th, co: mix(SLIME_D, SLIME, ss(0.0, 0.8, t)),
+               n=6, k=6, mat=GLOW, capk=1.0,
                up=surf(phi, d(az))[1])
 
 def vine(b, phi, az, offs, r, bone_='pod', leaf=None):
@@ -396,6 +408,20 @@ def mote(i):
 FX = dict(clip='Hatch', color=BEAM,
           trails=[ray(i) for i in range(8)] + [ring(i, F0, CZ + 0.55, 1.5, 6.0) for i in range(16)]
           + [ring(i, F0 + 4, CZ + 0.65, 1.0, 5.0) for i in range(16)] + [mote(i) for i in range(8)])
+
+def green_bloom(path):
+    """The kit's bloom at 60 %, limited to green-dominant pixels: the stock one also blooms the painted amber sacs and
+    the pale tip of the core and washes them out to yellow-white in the Hatch clip."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
+    bright = a * np.clip((a.max(2, keepdims=True) - 0.82) / 0.18, 0, 1) * (a.min(2, keepdims=True) < 0.75)
+    bright = bright * (a[:, :, 1:2] > a[:, :, 0:1] * 1.08)
+    b = Image.fromarray((bright * 255).astype(np.uint8))
+    glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.3), (16, 0.36), (40, 0.3)))
+    Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
+
+unitkit.bloom = green_bloom
 
 UNIT = dict(
     slug='brood_lord_cocoon',
