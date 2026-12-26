@@ -8,11 +8,11 @@ from unitkit import *
 import unitkit
 
 # ------------------------------------------------------------------ materials and colours
-GLOWC = L(1.0, 0.10, 0.06)
+GLOWC = L(0.95, 0.09, 0.05)
 MATS = [
     dict(name='Iron', rough=0.48, coat=0.12, metallic=0.45),
     dict(name='Bone', rough=0.55, coat=0.1),
-    dict(name='Glow', color=GLOWC, emit=2.6, rough=0.3),
+    dict(name='Glow', color=GLOWC, emit=1.4, rough=0.3),   # constant, takes no paint: kept low so it does not read as flat neon on the painted model
     dict(name='Membrane', rough=0.72, coat=0.05),
     dict(name='Cloth', rough=0.85, coat=0.0),
     dict(name='Glass', rough=0.25, coat=0.4, emit=0.32),
@@ -24,8 +24,8 @@ IRONM, BONEM, GLOWM, MEMBM, CLOTHM, GLASSM, FIREM, WBONEM = range(8)
 IRON = L(0.40, 0.39, 0.41); IRON_D = L(0.27, 0.26, 0.28); STEEL = L(0.78, 0.77, 0.76); SOOT = L(0.13, 0.12, 0.13)
 BONE = L(0.93, 0.87, 0.68); BONE_D = L(0.62, 0.54, 0.38); SOCKET = L(0.16, 0.05, 0.05)
 HORNC = L(0.86, 0.76, 0.55); HORN_D = L(0.45, 0.36, 0.26)
-MEMB = L(0.68, 0.22, 0.22); MEMB_D = L(0.44, 0.12, 0.13); MEMB_L = L(0.82, 0.36, 0.32)
-WBONE = L(0.33, 0.27, 0.28); WBONE_L = L(0.56, 0.48, 0.48)
+MEMB = L(0.68, 0.22, 0.22); MEMB_D = L(0.44, 0.12, 0.13); MEMB_L = L(0.82, 0.36, 0.32); MEMB_B = L(0.33, 0.09, 0.10)
+WBONE = L(0.27, 0.18, 0.20); WBONE_L = L(0.45, 0.34, 0.36)   # the backs no paint view sees: matched to the painted bones
 CLOTH = L(0.62, 0.14, 0.15); CLOTH_D = L(0.38, 0.08, 0.09)
 GLASS = L(0.66, 0.03, 0.03); GLASS_L = L(0.85, 0.07, 0.04); GLASS_D = L(0.42, 0.02, 0.03)
 FIRE_W = L(1.0, 0.86, 0.45); FIRE_O = L(1.0, 0.46, 0.08); FIRE_R = L(0.96, 0.13, 0.04)
@@ -347,7 +347,7 @@ def build_wing(b, s):
     def mcol(u, t, face):
         c = mix(MEMB, MEMB_D, 0.70 * abs(cos(pi * u)) ** 3 + 0.22 * sin(t * 11 + u * 4) ** 2)
         c = mix(c, MEMB_L, 0.55 * sin(pi * u) ** 2 * ss(0.15, 0.8, t))
-        return mix(c, MEMB_D, 0.25) if face < 0 else c
+        return mix(c, MEMB_B, 0.72 if face < 0 else 0.6)   # darkened to the painted look: the rear faces are seen by no paint view
 
     def mw(i):
         def f(u, t):
