@@ -222,7 +222,7 @@ def build_head(b):
         en = V((0.86, 0.44, 0.10)).normalized()
         ec = hsurf((0.86, 0.42, 0.07), 0.955)
         ax = V((0, 0, 1)) - en * en.z
-        b.blob(ec - en * 0.02, ax.normalized() * 0.155, 0.15, 0.05, 'head', mix(FUR_D, MOUTH, 0.55), up=en, n=12, k=7, mat=FURM)
+        b.blob(ec - en * 0.02, ax.normalized() * 0.155, 0.15, 0.05, 'head', mix(FUR_D, MOUTH, 0.22), up=en, n=12, k=7, mat=FURM)
         b.blob(ec + en * 0.01, ax.normalized() * 0.125, 0.118, 0.07, 'head', GLOWC, up=en, n=14, k=8, mat=GLOWM)
         hp = ec + en * 0.068 + V((0.0, -0.035, 0.045))
         b.blob(hp, ax.normalized() * 0.03, 0.028, 0.014, 'head', WHITE, up=en, n=8, k=5, mat=SHINEM)
@@ -471,7 +471,7 @@ UNIT = dict(
     slug='blood_batling',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/blood_batling_idle.png',
     describe='a small chubby bat of red fur with huge pink-lined ears, glowing red eyes, two white fangs, spread crimson wings and a spiked dark red harness with a bone skull',
-    paint_style='fluffy crimson red fur with a paler belly and muzzle, huge ears pink inside with steel rings, big glowing red eyes, pink nose, two white fangs, dark red armour plates with worn steel rims and bone spikes, a bone skull and glowing red runes on the chest plate, brown leather straps, salmon-red leathery wing membranes on crimson jointed wing fingers with bone claws.',
+    paint_style='thick fluffy matte crimson red fur painted as many short soft brush-stroked tufts and strands with darker gaps between them, never smooth or glossy, with a paler belly and muzzle, the fur running right up to the eyes with only a thin dark lid line and no dark rings or goggles around them, huge ears pink inside with steel rings, big glowing red eyes, pink nose, two white fangs, dark red armour plates with worn steel rims and bone spikes, a bone skull and glowing red runes on the chest plate, brown leather straps, salmon-red leathery wing membranes on crimson jointed wing fingers with bone claws.',
     build=build,
     materials=MATS,
     limb_bones=('uarm', 'farm', 'wing'),
