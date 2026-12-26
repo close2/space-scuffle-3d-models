@@ -21,13 +21,13 @@ GLOWC = L(1.0, 0.09, 0.07)
 MATS = [
     dict(name='Cloth', rough=0.9, coat=0.0),
     dict(name='Bone', rough=0.5, coat=0.15),
-    dict(name='Glow', color=GLOWC, emit=4.0, rough=0.3),
+    dict(name='Glow', color=GLOWC, emit=2.0, rough=0.3),
     dict(name='Armour', rough=0.42, coat=0.2, metallic=0.6),
     dict(name='Gold', rough=0.36, coat=0.25, metallic=0.75),
     dict(name='Membrane', rough=0.6, coat=0.1),
     dict(name='Tendril', rough=0.28, coat=0.7, emit=0.22),
     dict(name='Void', color=(0.002, 0.001, 0.002), rough=1.0, coat=0.0),
-    dict(name='Vein', color=L(1.0, 0.16, 0.12), emit=1.6, rough=0.4),
+    dict(name='Vein', color=L(0.95, 0.14, 0.11), emit=0.8, rough=0.4),
 ]
 CLOTH, BONEM, GLOWM, ARMM, GOLDM, MEMBM, TENM, VOIDM, VEINM = range(9)
 X, Y = V((1, 0, 0)), V((0, 1, 0))
@@ -492,7 +492,7 @@ def build_wing(b, s):
         c = mix(MEMB, MEMB_D, 0.7 * abs(cos(pi * u)) ** 4)
         c = mix(c, MEMB_L, 0.35 * sin(pi * u) ** 2 * ss(0.1, 0.5, t) * ss(1.0, 0.6, t))
         c = mix(c, MEMB_E, ss(0.72, 1.0, t) * 0.85)                         # purple toward the torn edge
-        return mix(c, MEMB_D, 0.35) if face < 0 else c
+        return mix(c, L(0.36, 0.08, 0.13), 0.7) if face < 0 else c       # the back gets no paint: match the painted front
 
     def vein(P, keys, wf, r=0.009):
         pts = [P(u, t) for u, t in keys]
