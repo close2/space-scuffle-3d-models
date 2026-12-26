@@ -16,13 +16,13 @@ BLUE = L(0.27, 0.38, 0.55); BLUE_D = L(0.19, 0.27, 0.40)
 YEL = L(0.88, 0.66, 0.20); YEL_D = L(0.66, 0.46, 0.12)
 GLASS = L(0.15, 0.25, 0.32); GLASS_L = L(0.30, 0.44, 0.52)
 OLIVE = L(0.30, 0.32, 0.25); OLIVE_D = L(0.18, 0.19, 0.15)
-CYAN = L(0.25, 0.90, 1.0); CCORE = L(0.75, 1.0, 1.0)
+CYAN = L(0.36, 0.80, 0.90); CCORE = L(0.74, 0.95, 0.97)
 ARMOUR, DARKM, GLASSM, GLOW, CORE = range(5)
 MATS = [dict(name='Armour', rough=0.45, coat=0.2, metallic=0.45),
         dict(name='Dark', rough=0.55, coat=0.1, metallic=0.6),
         dict(name='Glass', rough=0.12, coat=1.0, metallic=0.3),
-        dict(name='Glow', color=CYAN, emit=1.6, rough=0.3),
-        dict(name='GlowCore', color=CCORE, emit=2.2, rough=0.3)]
+        dict(name='Glow', color=CYAN, emit=1.15, rough=0.3),
+        dict(name='GlowCore', color=CCORE, emit=1.7, rough=0.3)]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 ZC = 1.9            # height of the fuselage axis: the rocket pods hover about 1.3 above the ground
 
