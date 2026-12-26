@@ -26,8 +26,8 @@ MATS = [dict(name='Hull', rough=0.32, coat=0.5, metallic=0.05),
         dict(name='Lights', rough=0.4, coat=0.1, emit=0.75),
         dict(name='Glow', color=PURPLE, emit=0.38, rough=0.25),
         dict(name='GlowCore', color=VCORE, emit=0.5, rough=0.25),
-        dict(name='Cyan', color=CYAN, emit=1.0, rough=0.25),
-        dict(name='CyanCore', color=CYAN_L, emit=1.2, rough=0.25)]
+        dict(name='Cyan', color=CYAN, emit=0.5, rough=0.25),
+        dict(name='CyanCore', color=CYAN_L, emit=0.6, rough=0.25)]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 ZC = 2.0            # height of the rim plane: the thrusters hover about 1.35 above the ground
 NSEC = 8
@@ -141,8 +141,8 @@ def floor_col(t, th, co):
     """Bay floor: light deck plates with amber guide marks in front of the doors."""
     r, da, i = spoke_of(co)
     m = abs(abs(da) - 14.0)                # the doors are 14 degrees either side of a spoke
-    c = mix(DECK_L, DECK, ss(3.5, 5.5, m))
-    return mix(c, AMBER, 0.75 * ss(1.6, 0.6, abs(m - 3.4)))
+    c = mix(DECK, DECK_D, 0.6 * ss(3.5, 5.5, m))     # painted look: dark grey plates, faint amber marks
+    return mix(c, AMBER, 0.30 * ss(1.6, 0.6, abs(m - 3.4)))
 
 def under_col(t, th, co):
     r, da, i = spoke_of(co)
