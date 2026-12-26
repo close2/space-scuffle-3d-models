@@ -5,11 +5,23 @@ import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
 from math import exp, atan2
+import unitkit
+
+_set_views = unitkit.set_views
+def _views_unmirrored(ob, limb_bones):
+    """The kit mirrors the side paint onto the far half. This bundle is not symmetric (seam, bones and badges sit
+    on the camera side only), so the mirror would paint ghost bones and a second seam on the back."""
+    _set_views(ob, limb_bones)
+    v = unitkit.VIEWS['side']
+    unitkit.VIEWS['side'] = (*v[:5], False, v[6])
+unitkit.set_views = _views_unmirrored
 
 MATS = [
     dict(name='Cloth', rough=0.9, coat=0.0),
-    dict(name='Flesh', rough=0.45, coat=0.4),
-    dict(name='Glow', color=L(1.0, 0.16, 0.10), emit=2.2, rough=0.4),
+    # the grub keeps its vertex colours (paint=False): the paint views see only slivers of it through the tears,
+    # and those slivers would smear over the body that the Hatch clip bares
+    dict(name='Flesh', rough=0.45, coat=0.4, paint=False),
+    dict(name='Glow', emit=0.3, rough=0.4, paint=False),   # the grub's creases, lit from inside
     dict(name='Rope', rough=0.8, coat=0.0),
     dict(name='Leather', rough=0.6, coat=0.1),
     dict(name='Bone', rough=0.4, coat=0.3),
@@ -121,19 +133,22 @@ def cloth(th, z, edge=1.0):
 def build_shell(b):
     def hz(v):
         return Z_BASE + (Z_HOOD - Z_BASE) * v
+    def inner(u, v, co):   # inside of the cloth: blood-soaked linen, darker in the folds and toward the ground
+        return mix(mix(C_INNER, L(0.20, 0.08, 0.08), 0.5 + 0.5 * sin(9 * u * pi + 5 * v)), L(0.52, 0.30, 0.24),
+                   0.35 * ss(0.3, 1.0, v) * (0.5 + 0.5 * sin(31 * u + 13 * v)))
     for name, sg in (('shellA', 1), ('shellB', -1)):
         def th(u, z):
             return seam(z) + sg * (gap(z) + u * (pi - gap(z)))
         patch(b, lambda u, v: S(th(u, hz(v)), hz(v)), 22, 40,
               lambda u, v, co: cloth(th(u, hz(v)), hz(v), u * pi), wt(name), CLOTH, size=(1.8, 1.4))
-        patch(b, lambda u, v: S(th(u, hz(v)), hz(v), -0.03), 12, 12, lambda u, v, co: C_INNER, wt(name), CLOTH,
+        patch(b, lambda u, v: S(th(u, hz(v)), hz(v), -0.03), 12, 12, inner, wt(name), CLOTH,
               size=(0.5, 0.4))
     def cz(v):
         return Z_HOOD - 0.07 + (TOP - Z_HOOD + 0.07) * sin(v * pi / 2)
     patch(b, lambda u, v: S(2 * pi * u, min(cz(v), TOP), 0.014 * ss(Z_HOOD + 0.12, Z_HOOD - 0.03, cz(v))), 40, 9,
           lambda u, v, co: cloth(2 * pi * u, cz(v), abs((2 * pi * u - seam(cz(v)) + pi) % (2 * pi) - pi) * 2.5 + 0.2),
           'hood', CLOTH, ring=True, size=(3.0, 0.6))
-    patch(b, lambda u, v: S(2 * pi * u, min(cz(v), TOP - 0.004), -min(0.03, 0.5 * prof(min(cz(v), TOP - 0.004)))), 14, 5, lambda u, v, co: C_INNER, 'hood',
+    patch(b, lambda u, v: S(2 * pi * u, min(cz(v), TOP - 0.004), -min(0.03, 0.5 * prof(min(cz(v), TOP - 0.004)))), 14, 5, inner, 'hood',
           CLOTH, ring=True, size=(0.6, 0.2))
     patch(b, lambda u, v: S(2 * pi * u, Z_BASE * v), 40, 8, lambda u, v, co: cloth(2 * pi * u, Z_BASE * v), 'base',
           CLOTH, ring=True, size=(2.6, 0.5))
@@ -150,6 +165,7 @@ def build_core(b):
     bone('core', (0, 0, 0.08), (0, 0, 1.1), 'root')
     bone('core2', (0, 0, 1.1), (0, 0, 2.1), 'core')
     k = 37
+    GLOW_AT = -0.8   # only the bottom of each crease glows: thin ember lines, not bands
 
     def g(t):   # segment phase: +1 on the swell of a segment, -1 in the glowing crease between two
         return sin(t * 30 + 1.5 * sin(t * 9))
@@ -158,9 +174,17 @@ def build_core(b):
     def w(t, co):
         f = ss(0.85, 1.35, co.z)
         return [('core', 1 - f), ('core2', f)]
+    def flesh(t, th, co):
+        # painted look: dark wet maroon segments with a paler crown and blotches, ember creases that are
+        # hottest in the middle and broken up around the body instead of one flat neon band
+        m = 0.5 + 0.5 * sin(5 * th + 40 * t) * sin(3 * th - 17 * t + 1)
+        if g(t) < GLOW_AT:
+            return mix(L(0.50, 0.06, 0.05), L(0.92, 0.20, 0.09), ss(GLOW_AT, -1.0, g(t)) * (0.4 + 0.6 * m))
+        c = mix(L(0.27, 0.06, 0.08), L(0.66, 0.25, 0.20), ss(GLOW_AT, 0.9, g(t)))
+        return mix(c, L(0.40, 0.10, 0.11), 0.45 * m)
     b.tube([(0.03 * sin(2 * z), 0, z) for z in zs], [0.80 * prof(z) - 0.03 for z in zs], w,
-           lambda t, th, co: mix(L(0.46, 0.09, 0.09), L(0.86, 0.36, 0.26), 0.5 + 0.5 * g(t)),
-           n=16, up=(1, 0, 0), mat=lambda t, th: GLOWM if g(t) < -0.5 else FLESH,
+           flesh,
+           n=16, up=(1, 0, 0), mat=lambda t, th: GLOWM if g(t) < GLOW_AT else FLESH,
            mod=lambda t, th: 1 + 0.045 * g(t), capk=0.25)
 
 def build_bindings(b):
