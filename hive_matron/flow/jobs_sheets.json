@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/hive_matron/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a regal six-legged insect matron with an upright armoured torso, two long scythe talon arms, a crest of four orange leaf wings on its head and a big abdomen covered in glowing amber bio-tumor sacs), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/hive_matron/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a regal six-legged insect matron with an upright armoured torso, two long scythe talon arms, a crest of four orange leaf wings on its head and a big abdomen covered in glowing amber bio-tumor sacs), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/hive_matron/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a regal six-legged insect matron with an upright armoured torso, two long scythe talon arms, a crest of four orange leaf wings on its head and a big abdomen covered in glowing amber bio-tumor sacs), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}

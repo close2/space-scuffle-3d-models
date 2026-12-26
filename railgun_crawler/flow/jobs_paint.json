@@ -1,0 +1,23 @@
+{
+ "paint_side": {
+  "ref": [
+   "/home/cl/scratch/blender/railgun_crawler/paint/ref_side.png",
+   "/home/cl/scratch/blender/railgun_crawler/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view) and a painted illustration of the same subject in three-quarter view (a heavy armoured assault tank on four separate track units (two front, two rear) with a faceted rotating turret carrying two long parallel railgun barrels and two exhaust stacks at the rear). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: worn riveted steel armour plates in yellow, navy blue and grey with black-and-yellow hazard stripes, scratches and rust, dark steel tracks and road wheels, dark gunmetal railgun rails with glowing cyan coils, lenses and vents. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_top": {
+  "ref": [
+   "/home/cl/scratch/blender/railgun_crawler/paint/ref_top.png",
+   "/home/cl/scratch/blender/railgun_crawler/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact top-down view) and a painted illustration of the same subject in three-quarter view (a heavy armoured assault tank on four separate track units (two front, two rear) with a faceted rotating turret carrying two long parallel railgun barrels and two exhaust stacks at the rear). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: worn riveted steel armour plates in yellow, navy blue and grey with black-and-yellow hazard stripes, scratches and rust, dark steel tracks and road wheels, dark gunmetal railgun rails with glowing cyan coils, lenses and vents. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_front": {
+  "ref": [
+   "/home/cl/scratch/blender/railgun_crawler/paint/ref_front.png",
+   "/home/cl/scratch/blender/railgun_crawler/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact front view) and a painted illustration of the same subject in three-quarter view (a heavy armoured assault tank on four separate track units (two front, two rear) with a faceted rotating turret carrying two long parallel railgun barrels and two exhaust stacks at the rear). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: worn riveted steel armour plates in yellow, navy blue and grey with black-and-yellow hazard stripes, scratches and rust, dark steel tracks and road wheels, dark gunmetal railgun rails with glowing cyan coils, lenses and vents. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ }
+}

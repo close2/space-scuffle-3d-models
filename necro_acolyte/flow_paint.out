@@ -1,0 +1,5 @@
+done paint_side 90 (2720, 1530) RGB transparent share 0.00
+done paint_side_body 67 (2720, 1530) RGB transparent share 0.00
+done paint_top 77 (2720, 1530) RGB transparent share 0.00
+FAIL paint_front RuntimeError('download equals an earlier picture')
+ALL_DONE

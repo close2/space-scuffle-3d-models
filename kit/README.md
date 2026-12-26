@@ -74,3 +74,21 @@ the glowing strike effect in the attack, `<slug>.glb`, `<slug>.blend`.
   body, the attack needs a readable wind-up, a fast strike and a settle that returns exactly to the rest pose.
 - Do not edit `unitkit.py` for one unit's needs: other units are being built on it at the same time. Put unit
   specific helpers in `unit.py`. A real bug in the kit: fix it minimally and say so in your report.
+
+## Units that do not walk, or do not attack
+
+The movement clip is always named `Walk` and loops; `travel` is the ground distance per loop.
+- **Flyers and hoverers:** `legs=[]`, animate by FK. Model the unit at its hover height (z = 0 stays the ground;
+  small hoverers about 0.5 up, aircraft 1.2 to 1.8 up) so its shadow falls on the scrolling ground. Winged
+  creatures flap (wing bones with a lagging outer joint, body rising on the downstroke); craft tilt into the
+  motion, bob, and turn rotors, rings or fans a whole number of symmetric steps per loop. Examples:
+  `../welder_drone`, `../flying_saucer`, `../cerebral_elder`.
+- **Wheels and tracks:** `legs=[]`; wheels and tread parts on their own bones, moving in step with `travel`
+  (`../railgun_crawler`). **Slitherers and crawlers:** a bone chain with a travelling wave (`../thorn_viper`).
+- **No weapon:** if the unit has an ability instead, the `Attack` clip shows that ability (cast, heal beam,
+  launch, tractor beam) with its glow as the effect. If it has neither, make an `Idle` clip instead (looping,
+  about 2 seconds: breathing, scanning, pulsing) and no `Attack`; say so in the report.
+- **Immobile units (cocoons, eggs, shrouds):** no `Walk`. One looping `Idle` clip (slow pulsing, something
+  stirring inside, by bone scales and small rotations) and, where the brief says so, a non-looping `Hatch` clip.
+  Keep these models small: 4k to 10k vertices, 5 to 12 bones.
+The kit renders any clip name: `clip=Idle`. 

@@ -493,7 +493,7 @@ def stage():
     sc.cycles.device = 'CPU'
     sc.cycles.samples = 64
     sc.cycles.use_denoising = True
-    sc.cycles.transparent_max_bounces = 48   # stacked effect ribbons would otherwise render black
+    sc.cycles.transparent_max_bounces = 256   # stacked effect ribbons would otherwise render black
     sc.render.threads_mode = 'FIXED'
     sc.render.threads = 4   # several units are built at the same time on a shared machine
     sc.render.fps = FPS
