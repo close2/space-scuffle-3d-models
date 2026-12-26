@@ -1,0 +1,23 @@
+{
+ "paint_side": {
+  "ref": [
+   "/home/cl/scratch/blender/stealth_eye_orb/paint/ref_side.png",
+   "/home/cl/scratch/blender/stealth_eye_orb/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view) and a painted illustration of the same subject in three-quarter view (a small hovering alien reconnaissance probe: a glass sphere with a violet crystal inside, a silver eye housing with a glowing violet lens on the front, silver bands with purple borders and violet diamond crystals, a silver and purple halo ring round its back, two silver horn antennae and three small grey thruster nozzles underneath). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: clear pale blue faceted glass shell over a glowing violet crystal and grey machinery, polished silver-white armour bands and eye housing with fine panel lines, violet-purple trim borders, a dark geared ring round the eye, glowing violet diamond crystals and lens, gunmetal thruster nozzles. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_top": {
+  "ref": [
+   "/home/cl/scratch/blender/stealth_eye_orb/paint/ref_top.png",
+   "/home/cl/scratch/blender/stealth_eye_orb/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact top-down view) and a painted illustration of the same subject in three-quarter view (a small hovering alien reconnaissance probe: a glass sphere with a violet crystal inside, a silver eye housing with a glowing violet lens on the front, silver bands with purple borders and violet diamond crystals, a silver and purple halo ring round its back, two silver horn antennae and three small grey thruster nozzles underneath). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: clear pale blue faceted glass shell over a glowing violet crystal and grey machinery, polished silver-white armour bands and eye housing with fine panel lines, violet-purple trim borders, a dark geared ring round the eye, glowing violet diamond crystals and lens, gunmetal thruster nozzles. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_front": {
+  "ref": [
+   "/home/cl/scratch/blender/stealth_eye_orb/paint/ref_front.png",
+   "/home/cl/scratch/blender/stealth_eye_orb/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact front view) and a painted illustration of the same subject in three-quarter view (a small hovering alien reconnaissance probe: a glass sphere with a violet crystal inside, a silver eye housing with a glowing violet lens on the front, silver bands with purple borders and violet diamond crystals, a silver and purple halo ring round its back, two silver horn antennae and three small grey thruster nozzles underneath). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: clear pale blue faceted glass shell over a glowing violet crystal and grey machinery, polished silver-white armour bands and eye housing with fine panel lines, violet-purple trim borders, a dark geared ring round the eye, glowing violet diamond crystals and lens, gunmetal thruster nozzles. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ }
+}
