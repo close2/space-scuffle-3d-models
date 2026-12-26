@@ -14,7 +14,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 from unitkit import *
 
 # ------------------------------------------------------------------ colours and materials
-J_DEEP = L(0.22, 0.52, 0.14); J_MID = L(0.50, 0.80, 0.18); J_LIGHT = L(0.82, 0.96, 0.40); J_PALE = L(0.90, 1.0, 0.66)
+# darker than the keyframe's jelly: these show only where no paint view reaches (under the membrane, inside the bowl)
+J_DEEP = L(0.20, 0.38, 0.10); J_MID = L(0.40, 0.60, 0.14); J_LIGHT = L(0.64, 0.80, 0.28); J_PALE = L(0.80, 0.92, 0.52)
 E_DARK = L(0.16, 0.36, 0.16); E_MID = L(0.30, 0.52, 0.20); E_LIGHT = L(0.52, 0.72, 0.26)
 SLATE = L(0.22, 0.40, 0.40); SLATE_L = L(0.44, 0.66, 0.58); SLATE_D = L(0.13, 0.24, 0.27); PLUM = L(0.42, 0.32, 0.36)
 RIMO = L(0.86, 0.52, 0.20)
@@ -26,12 +27,12 @@ LEAF_D = L(0.20, 0.46, 0.22); LEAF_L = L(0.46, 0.70, 0.30)
 MATS = [
     dict(name='Jelly', rough=0.14, coat=1.0, emit=0.30),
     dict(name='Glowskin', rough=0.30, coat=0.5, emit=0.55),
-    dict(name='Glow', color=L(0.62, 1.0, 0.32), emit=1.5, rough=0.3),
+    dict(name='Glow', rough=0.3, coat=0.5, emit=0.60),          # painted: a constant colour reads as flat neon
     dict(name='Leaf', tex='leaf', normal=1.5, rough=0.5, coat=0.15),
     dict(name='Bark', rough=0.65, coat=0.1),
     dict(name='Horn', rough=0.30, coat=0.5),
     dict(name='Chitin', rough=0.26, coat=0.8, emit=0.10),
-    dict(name='Amber', color=L(1.0, 0.60, 0.10), emit=0.9, rough=0.2),
+    dict(name='Amber', rough=0.2, coat=1.0, emit=0.30),         # painted resin drops
 ]
 JELLY, GLOWSKIN, GLOW, LEAF, BARKM, HORNM, CHITIN, AMBERM = range(8)
 
@@ -84,8 +85,7 @@ def jelly(p):
     h = d.dot(HL)
     c = mix(J_DEEP, J_MID, ss(-0.7, 0.45, h))
     c = mix(c, J_LIGHT, 0.85 * ss(0.45, 0.97, h))
-    if sin(23 * d.x + 3) * sin(19 * d.y + 1) * sin(21 * d.z) > 0.72:      # bubbles
-        c = mix(c, J_PALE, 0.55)
+    c = mix(c, J_DEEP, 0.35 * (0.5 + 0.5 * sin(6 * d.x + 2) * sin(5 * d.y + 1) * sin(7 * d.z)))     # soft mottling
     web = ss(0.10, 0.0, abs(sin(7 * d.y + 5 * d.z + 2 * sin(6 * d.x)))) * ss(0.05, -0.35, d.x)   # webbing under the hood
     c = mix(c, J_PALE, 0.6 * web)
     return mix(c, J_DEEP, 0.7 * ss(0.62, 0.42, p.z))
@@ -195,21 +195,24 @@ def beetle(b):
     rad = [(0.13, 0.20), (0.24, 0.36), (0.27, 0.42), (0.24, 0.36), (0.18, 0.27), (0.12, 0.18)]
 
     def col(t, th, co):
-        back = ss(0.2, -0.5, 0.0) * 0 + ss(-0.2, 0.5, sin(th))
-        c = mix(L(0.62, 0.86, 0.30), mix(L(0.26, 0.50, 0.30), L(0.40, 0.66, 0.36), 0.5 + 0.5 * sin(t * 44)), back)
-        return mix(c, J_PALE, 0.5 * ss(0.75, 1.0, sin(t * 44)) * (1 - back))
-    b.tube(pts, rad, 'core', col, n=10, k=16, up=(0, 1, 0), mat=GLOWSKIN, capk=0.7,
+        back = ss(0.30, 0.48, sqrt(co.x ** 2 + (co.z - 1.04) ** 2))     # outside of the curl
+        # no paint view sees the beetle: dark segmented greens like the painted embryo, not a pale glowing blob
+        c = mix(L(0.40, 0.58, 0.16), mix(L(0.09, 0.22, 0.15), L(0.20, 0.40, 0.22), 0.5 + 0.5 * sin(t * 44)), back)
+        return mix(c, E_LIGHT, 0.5 * ss(0.75, 1.0, sin(t * 44)) * (1 - back))
+    b.tube(pts, rad, 'core', col, n=10, k=16, up=(0, 1, 0), mat=CHITIN, capk=0.7,
            mod=lambda t, th: 1 + 0.06 * sin(t * 44))
-    b.blob((0.20, 0, 0.72), (-0.16, 0, -0.03), 0.17, 0.15, 'core', L(0.30, 0.54, 0.34), n=10, k=7, mat=CHITIN)
+    b.blob((0.20, 0, 0.72), (-0.16, 0, -0.03), 0.17, 0.15, 'core', L(0.16, 0.32, 0.25), n=10, k=7, mat=CHITIN)
     for s in (1, -1):
         b.side = s
         b.blob((0.08, 0.13, 0.74), (0.05, 0, 0), 0.05, 0.05, 'core', L(1.0, 0.7, 0.2), n=6, k=5, mat=AMBERM)
         b.spine((0.06, 0.07, 0.66), (-0.10, 0.03, 0.56), 0.04, 'core', c0=HORN_M, c1=HORN_L)
         for x, z, dx in ((-0.22, 0.92, 0.16), (-0.02, 1.02, 0.10), (0.18, 0.98, -0.02)):       # folded legs
             b.tube([(x, 0.20, z), (x + dx, 0.34, z - 0.14), (x + dx + 0.04, 0.24, z - 0.30)], [0.05, 0.045, 0.015], 'core',
-                   L(0.30, 0.52, 0.36), n=5, k=6, mat=CHITIN)
+                   L(0.15, 0.30, 0.25), n=5, k=6, mat=CHITIN)
         for x, z, r in ((-0.36, 1.20, 0.11), (-0.10, 1.47, 0.13), (0.24, 1.42, 0.10)):         # acid sacs on its back
-            b.blob((x, 0.20, z), (r, 0, 0), r, r, 'core', GLOW_C, n=8, k=6, mat=GLOW)
+            b.blob((x, 0.20, z), (r, 0, 0), r, r, 'core',
+                   lambda t, th, co, z=z, r=r: mix(L(0.24, 0.60, 0.10), L(0.78, 0.98, 0.42), ss(z - r, z + r * 0.8, co.z)),
+                   n=8, k=6, mat=GLOW)
     b.side = 1
 
 # ------------------------------------------------------------------ husk: hood, bowl, head, pincers, legs
@@ -507,7 +510,7 @@ UNIT = dict(
     slug='baneling_cocoon',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/baneling_cocoon_idle.png',
     describe='the husk of a beetle lying on its belly whose back is one big dome of translucent acid-green jelly with a curled insect embryo inside, a hood of dark teal carapace plates over the rear, brown vines with glowing green orbs on the flanks, an armoured head with glowing green eyes and two pincers in front, six folded legs, brown horn claws on the dome, green slime, roots and leaves',
-    paint_style='glossy translucent acid-green jelly dome with bubbles and a darker curled insect embryo inside, iridescent dark teal and plum carapace plates with pale rims and amber resin drops, brown woody vines with moss, glowing lime orbs and eyes, teal segmented legs with orange joints and brown claws, brown horn spikes with pale tips, dripping green slime, roots and green leaves.',
+    paint_style='glossy translucent acid-green jelly dome with bubbles and a darker curled insect embryo inside, iridescent dark teal and plum carapace plates with pale rims and amber resin drops, brown woody vines with moss, glowing lime orbs and eyes, teal segmented legs with orange joints and brown claws, brown horn spikes with pale tips, dripping green slime, roots and green leaves. The embryo is seen in one place only: through the round window where the render shows the darker green curled shape on the dome; paint it there, at that position and size. Everywhere else the dome is clear green jelly with bubbles and pale webbing, with no embryo, no insect and no second shape in the middle of the dome.',
     materials=MATS,
     build=build,
     limb_bones=('pin',),
