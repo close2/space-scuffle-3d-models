@@ -96,3 +96,7 @@ The kit renders any clip name: `clip=Idle`.
 **Wide wings or long tails** make the kit frame the whole span, so the body ends up small and unreadable. Set
 `UNIT['frame'] = ((x, y, z), size)`: the point the cameras look at and the width they show. Pick it so the body
 fills about two thirds of the still; wing tips may leave the picture. 
+
+**Every clip keys every animated bone.** A bone that a clip does not key keeps the value the previously played
+clip left, in renders and in the `.glb`. If `Attack` launches a part (drone, larva, shard), make `Walk` return
+that bone to rest explicitly, and the other way round.
