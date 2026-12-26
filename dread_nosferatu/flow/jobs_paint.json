@@ -1,0 +1,30 @@
+{
+ "paint_side": {
+  "ref": [
+   "/home/cl/scratch/blender/dread_nosferatu/paint/ref_side.png",
+   "/home/cl/scratch/blender/dread_nosferatu/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view) and a painted illustration of the same subject in three-quarter view (a tall gaunt bald vampire lord with pale skin, pointed ears and glowing red eyes, floating upright in a long black and crimson coat with a bone ribcage and skull plates on the chest, spiked dark steel pauldrons, a high collar and large drooping dark red bat wings). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: pale grey-white skin, glowing red eyes, black coat with crimson lining and borders, dark worn steel armour plates, cream bone ribs and skulls, crimson tabard with a bone border, glowing red runes on the bracers, dark red leathery bat wings with black jointed finger bones and claws. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_side_body": {
+  "ref": [
+   "/home/cl/scratch/blender/dread_nosferatu/paint/ref_side_body.png",
+   "/home/cl/scratch/blender/dread_nosferatu/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view of the body alone, with the limbs deliberately left out) and a painted illustration of the same subject in three-quarter view (a tall gaunt bald vampire lord with pale skin, pointed ears and glowing red eyes, floating upright in a long black and crimson coat with a bone ribcage and skull plates on the chest, spiked dark steel pauldrons, a high collar and large drooping dark red bat wings). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: pale grey-white skin, glowing red eyes, black coat with crimson lining and borders, dark worn steel armour plates, cream bone ribs and skulls, crimson tabard with a bone border, glowing red runes on the bracers, dark red leathery bat wings with black jointed finger bones and claws. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Do not add the missing limbs: the body stays without them, exactly as rendered. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_top": {
+  "ref": [
+   "/home/cl/scratch/blender/dread_nosferatu/paint/ref_top.png",
+   "/home/cl/scratch/blender/dread_nosferatu/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact top-down view) and a painted illustration of the same subject in three-quarter view (a tall gaunt bald vampire lord with pale skin, pointed ears and glowing red eyes, floating upright in a long black and crimson coat with a bone ribcage and skull plates on the chest, spiked dark steel pauldrons, a high collar and large drooping dark red bat wings). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: pale grey-white skin, glowing red eyes, black coat with crimson lining and borders, dark worn steel armour plates, cream bone ribs and skulls, crimson tabard with a bone border, glowing red runes on the bracers, dark red leathery bat wings with black jointed finger bones and claws. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_front": {
+  "ref": [
+   "/home/cl/scratch/blender/dread_nosferatu/paint/ref_front.png",
+   "/home/cl/scratch/blender/dread_nosferatu/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact front view) and a painted illustration of the same subject in three-quarter view (a tall gaunt bald vampire lord with pale skin, pointed ears and glowing red eyes, floating upright in a long black and crimson coat with a bone ribcage and skull plates on the chest, spiked dark steel pauldrons, a high collar and large drooping dark red bat wings). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: pale grey-white skin, glowing red eyes, black coat with crimson lining and borders, dark worn steel armour plates, cream bone ribs and skulls, crimson tabard with a bone border, glowing red runes on the bracers, dark red leathery bat wings with black jointed finger bones and claws. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ }
+}
