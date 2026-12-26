@@ -1,0 +1,4 @@
+done sheet_side 91 (2720, 1530) RGB transparent share 0.00
+done sheet_top 73 (2720, 1530) RGB transparent share 0.00
+FAIL sheet_front RuntimeError('download equals an earlier picture')
+ALL_DONE

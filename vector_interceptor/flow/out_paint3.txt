@@ -1,0 +1,4 @@
+done paint_side 327 (2720, 1530) RGB transparent share 0.00
+FAIL paint_top RuntimeError('no new image after 400 s')
+done paint_front 189 (2720, 1530) RGB transparent share 0.00
+ALL_DONE

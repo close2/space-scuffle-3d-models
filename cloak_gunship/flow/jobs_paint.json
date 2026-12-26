@@ -1,0 +1,30 @@
+{
+ "paint_side": {
+  "ref": [
+   "/home/cl/scratch/blender/cloak_gunship/paint/ref_side.png",
+   "/home/cl/scratch/blender/cloak_gunship/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view) and a painted illustration of the same subject in three-quarter view (a low-altitude VTOL stealth attack aircraft of dark gunmetal armour plates with slate-blue panels and yellow hazard trim, a faceted dark glass canopy, two big engine nacelles with cyan glowing intakes on short wings, a twin-fin tail and a seven-tube rocket pod under each wing). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: weathered dark gunmetal armour plates with rivets and panel lines, slate-blue panels, yellow trim bands and black-yellow hazard stripes, dark blue-grey glass canopy with a metal frame, olive rocket pods, small cyan lights. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_side_body": {
+  "ref": [
+   "/home/cl/scratch/blender/cloak_gunship/paint/ref_side_body.png",
+   "/home/cl/scratch/blender/cloak_gunship/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view of the body alone, with the limbs deliberately left out) and a painted illustration of the same subject in three-quarter view (a low-altitude VTOL stealth attack aircraft of dark gunmetal armour plates with slate-blue panels and yellow hazard trim, a faceted dark glass canopy, two big engine nacelles with cyan glowing intakes on short wings, a twin-fin tail and a seven-tube rocket pod under each wing). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: weathered dark gunmetal armour plates with rivets and panel lines, slate-blue panels, yellow trim bands and black-yellow hazard stripes, dark blue-grey glass canopy with a metal frame, olive rocket pods, small cyan lights. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Do not add the missing limbs: the body stays without them, exactly as rendered. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_top": {
+  "ref": [
+   "/home/cl/scratch/blender/cloak_gunship/paint/ref_top.png",
+   "/home/cl/scratch/blender/cloak_gunship/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact top-down view) and a painted illustration of the same subject in three-quarter view (a low-altitude VTOL stealth attack aircraft of dark gunmetal armour plates with slate-blue panels and yellow hazard trim, a faceted dark glass canopy, two big engine nacelles with cyan glowing intakes on short wings, a twin-fin tail and a seven-tube rocket pod under each wing). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: weathered dark gunmetal armour plates with rivets and panel lines, slate-blue panels, yellow trim bands and black-yellow hazard stripes, dark blue-grey glass canopy with a metal frame, olive rocket pods, small cyan lights. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_front": {
+  "ref": [
+   "/home/cl/scratch/blender/cloak_gunship/paint/ref_front.png",
+   "/home/cl/scratch/blender/cloak_gunship/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact front view) and a painted illustration of the same subject in three-quarter view (a low-altitude VTOL stealth attack aircraft of dark gunmetal armour plates with slate-blue panels and yellow hazard trim, a faceted dark glass canopy, two big engine nacelles with cyan glowing intakes on short wings, a twin-fin tail and a seven-tube rocket pod under each wing). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: weathered dark gunmetal armour plates with rivets and panel lines, slate-blue panels, yellow trim bands and black-yellow hazard stripes, dark blue-grey glass canopy with a metal frame, olive rocket pods, small cyan lights. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ }
+}

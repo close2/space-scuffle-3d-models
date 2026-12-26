@@ -1,0 +1,23 @@
+{
+ "paint_side": {
+  "ref": [
+   "/home/cl/scratch/blender/vector_interceptor/paint/ref_side.png",
+   "/home/cl/scratch/blender/vector_interceptor/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view) and a painted illustration of the same subject in three-quarter view (a twin-engine robotic fighter aircraft drone in yellow and blue armour: a central fuselage with a blunt nose carrying round glowing cyan sensor lights, two long engine nacelles beside it with square louvred intakes in front and round ribbed exhaust nozzles behind, swept wings with yellow winglet tips and hazard stripes, two canted tail fins, two small tailplanes, and a dark torpedo under each wing). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: worn yellow and blue armour plates with chipped edges and rivets, dark grey gunmetal panels, yellow and black hazard stripes, glowing cyan lights. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_top": {
+  "ref": [
+   "/home/cl/scratch/blender/vector_interceptor/paint/ref_top.png",
+   "/home/cl/scratch/blender/vector_interceptor/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact top-down view) and a painted illustration of the same subject in three-quarter view (a twin-engine robotic fighter aircraft drone in yellow and blue armour: a central fuselage with a blunt nose carrying round glowing cyan sensor lights, two long engine nacelles beside it with square louvred intakes in front and round ribbed exhaust nozzles behind, swept wings with yellow winglet tips and hazard stripes, two canted tail fins, two small tailplanes, and a dark torpedo under each wing). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: worn yellow and blue armour plates with chipped edges and rivets, dark grey gunmetal panels, yellow and black hazard stripes, glowing cyan lights. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_front": {
+  "ref": [
+   "/home/cl/scratch/blender/vector_interceptor/paint/ref_front.png",
+   "/home/cl/scratch/blender/vector_interceptor/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact front view) and a painted illustration of the same subject in three-quarter view (a twin-engine robotic fighter aircraft drone in yellow and blue armour: a central fuselage with a blunt nose carrying round glowing cyan sensor lights, two long engine nacelles beside it with square louvred intakes in front and round ribbed exhaust nozzles behind, swept wings with yellow winglet tips and hazard stripes, two canted tail fins, two small tailplanes, and a dark torpedo under each wing). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: worn yellow and blue armour plates with chipped edges and rivets, dark grey gunmetal panels, yellow and black hazard stripes, glowing cyan lights. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ }
+}

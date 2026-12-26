@@ -1,0 +1,4 @@
+FAIL paint_side RuntimeError('no new image after 400 s')
+FAIL paint_top RuntimeError('no new image after 400 s')
+FAIL paint_front RuntimeError('no new image after 400 s')
+ALL_DONE
