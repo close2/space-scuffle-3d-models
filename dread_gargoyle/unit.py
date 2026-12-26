@@ -6,11 +6,11 @@ from unitkit import *
 import unitkit
 
 # ------------------------------------------------------------------ materials and colours
-GLOWC = L(1.0, 0.06, 0.05)
+GLOWC = L(0.92, 0.10, 0.07)
 MATS = [
     dict(name='Stone', rough=0.62, coat=0.08),
     dict(name='Cloth', rough=0.85, coat=0.0),
-    dict(name='Glow', color=GLOWC, emit=2.4, rough=0.3),
+    dict(name='Glow', color=GLOWC, emit=1.2, rough=0.3),
     dict(name='Membrane', rough=0.72, coat=0.05),
     dict(name='Armour', rough=0.45, coat=0.15, metallic=0.5),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.4, coat=0.3, tile=0.35),
@@ -19,12 +19,12 @@ MATS = [
 STONEM, CLOTHM, GLOWM, MEMBM, ARMM, HORNM, BONEM = range(7)
 
 STONE = L(0.34, 0.34, 0.37); STONE_L = L(0.54, 0.54, 0.57); STONE_D = L(0.185, 0.185, 0.21); CRACK = L(0.09, 0.09, 0.11)
-ARM = L(0.21, 0.20, 0.21); ARM_D = L(0.12, 0.115, 0.12); STEEL = L(0.74, 0.73, 0.71)
-RED = L(0.72, 0.12, 0.11); RED_D = L(0.40, 0.07, 0.07)
+ARM = L(0.21, 0.20, 0.21); ARM_D = L(0.12, 0.115, 0.12); STEEL = L(0.56, 0.55, 0.54)
+RED = L(0.50, 0.10, 0.10); RED_D = L(0.28, 0.05, 0.06)
 LEATH = L(0.40, 0.24, 0.15); LEATH_D = L(0.22, 0.13, 0.09)
 BONE = L(0.90, 0.83, 0.62); BONE_D = L(0.55, 0.47, 0.32)
 HORNC = L(0.74, 0.66, 0.50); HORN_D = L(0.22, 0.19, 0.17)
-MEMB = L(0.44, 0.39, 0.40); MEMB_D = L(0.25, 0.215, 0.23); MEMB_R = L(0.50, 0.28, 0.26)
+MEMB = L(0.27, 0.25, 0.26); MEMB_D = L(0.15, 0.14, 0.15); MEMB_R = L(0.31, 0.22, 0.21)   # charcoal, as the paint
 WBONE = L(0.19, 0.19, 0.215); WBONE_L = L(0.38, 0.38, 0.42)
 MOUTH = L(0.30, 0.03, 0.04)
 X, Y = V((1, 0, 0)), V((0, 1, 0))
@@ -64,6 +64,25 @@ def _frame_bounds(ob):
         lo, hi = c - h, c + h
     return lo, hi
 unitkit.bounds = _frame_bounds
+
+# Paint reference without wings (`unit.sh dread_gargoyle refviews sidenowing`): from the side the wings are an edge-on
+# streak that makes Flow redraw the whole view, so the 'side' reference alone is rendered again with them masked out.
+# The view framing and all other references stay as the normal `refviews` run made them.
+_refviews = unitkit.render_refviews
+
+def _refviews_side_nowing(ob, cam):
+    if 'sidenowing' not in unitkit.ARGS:
+        return _refviews(ob, cam)
+    keep = dict(unitkit.VIEWS)
+    vg = ob.vertex_groups.new(name='paint_wings')
+    idx = {g.index for g in ob.vertex_groups if g.name.startswith('wing')}
+    vg.add([v.index for v in ob.data.vertices if any(g.group in idx for g in v.groups)], 1.0, 'REPLACE')
+    m = ob.modifiers.new('HideWings', 'MASK')
+    m.vertex_group, m.invert_vertex_group = 'paint_wings', True
+    unitkit.VIEWS.clear(); unitkit.VIEWS['side'] = keep['side']
+    _refviews(ob, cam)
+    unitkit.VIEWS.clear(); unitkit.VIEWS.update(keep)
+unitkit.render_refviews = _refviews_side_nowing
 
 def perp(v, a):
     v, a = V(v), V(a).normalized()
