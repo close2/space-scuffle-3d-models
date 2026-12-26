@@ -16,15 +16,15 @@ import unitkit
 from unitkit import *
 
 # ------------------------------------------------------------------ colours and materials
-CLOTH = L(0.66, 0.61, 0.49); CLOTH_L = L(0.80, 0.76, 0.62); CLOTH_D = L(0.42, 0.37, 0.30); DIRT = L(0.40, 0.32, 0.24)
+CLOTH = L(0.66, 0.61, 0.49); CLOTH_L = L(0.70, 0.66, 0.55); CLOTH_D = L(0.42, 0.37, 0.30); DIRT = L(0.40, 0.32, 0.24)
 SEAMC = L(0.30, 0.20, 0.14); THREAD = L(0.66, 0.44, 0.22); BLOODY = L(0.74, 0.28, 0.22)
-LEATHER = L(0.68, 0.19, 0.16); LEATHER_D = L(0.38, 0.08, 0.08)
+LEATHER = L(0.52, 0.16, 0.14); LEATHER_D = L(0.38, 0.08, 0.08)
 BONE = L(0.94, 0.86, 0.62); BONE_L = L(1.0, 0.96, 0.80); BONE_D = L(0.66, 0.52, 0.34)
 IRON = L(0.50, 0.50, 0.58); IRON_L = L(0.72, 0.72, 0.80); IRON_D = L(0.28, 0.27, 0.33)
 PUS_HOT = L(1.0, 0.66, 0.52); PUS_RED = L(1.0, 0.16, 0.12); PUS_DEEP = L(0.56, 0.04, 0.06)
 TORN = L(0.34, 0.10, 0.09); CAVE = L(0.20, 0.06, 0.06)
 PINK = L(0.90, 0.60, 0.60); PINK_D = L(0.66, 0.36, 0.40)
-FLESH = L(0.84, 0.56, 0.50); FLESH_D = L(0.58, 0.24, 0.24)
+FLESH = L(0.50, 0.25, 0.22); FLESH_D = L(0.24, 0.08, 0.09)
 
 MATS = [
     dict(name='Cloth', rough=0.9, coat=0.0, emit=0.06),
@@ -33,7 +33,7 @@ MATS = [
     dict(name='Bone', rough=0.5, coat=0.2, emit=0.12),
     dict(name='Leather', rough=0.6, coat=0.15, emit=0.10),
     dict(name='Iron', rough=0.35, coat=0.3, metallic=0.55, emit=0.06),
-    dict(name='Flesh', rough=0.35, coat=0.5, emit=0.16),
+    dict(name='Flesh', rough=0.6, coat=0.15, emit=0.10),
 ]
 CLOTHM, GLOWSKIN, GLOW, BONEM, LEATHERM, IRONM, FLESHM = range(7)
 
@@ -135,10 +135,24 @@ def cloth(d):
     return mix(SEAMC, c, ss(0.0, 0.085, seam_dist(d)))
 
 # ------------------------------------------------------------------ the sack and what is tied onto it
+SHELL = []
+_pack = Builder.pack_atlas
+def pack_atlas(self):
+    """The sack's pieces are open shells, and the kit's normal recalculation turned the lower cup inside out (no
+    paint view could reach it): turn every sack face outward again before the atlas is packed."""
+    for faces in SHELL:
+        for f in faces:
+            f.normal_update()
+            if f.normal.dot(f.calc_center_median() - C) < 0:
+                f.normal_flip()
+    _pack(self)
+Builder.pack_atlas = pack_atlas
+
 def shell(b):
     """The sack: a grid whose faces go to the piece they lie on (vertices doubled on the seams)."""
     circ, hgt = 2 * pi * RX, pi * RZ
     b.charts.append([circ, hgt, []])
+    SHELL.append(b.charts[-1][2])
     dirs = {(i, j): D(360 * i / NU, EL0 + (EL1 - EL0) * j / NV) for i in range(NU) for j in range(NV + 1)}
     data = {k: (sack_pt(d), cloth(d)) for k, d in dirs.items()}
     made = {}
@@ -419,16 +433,16 @@ def core(b):
     def col(t, th, co):
         sore = ss(0.55, 0.9, sin(5 * th + 9 * t) * sin(3 * th - 13 * t + 1))
         vein = ss(0.75, 1.0, 0.5 + 0.5 * sin(8 * th + 6 * sin(9 * t)))
-        c = mix(mix(FLESH_D, FLESH, ss(0.1, 0.8, t)), L(0.70, 0.10, 0.10), 0.8 * vein)
-        return mix(c, PUS_RED, 0.8 * sore)
-    b.tube(pts, rad, 'core', col, n=18, mat=FLESHM, capk=0.3, mod=lambda t, th: 1 + 0.05 * sin(3 * th + 7 * t) * sin(pi * t))
+        c = mix(mix(FLESH_D, FLESH, ss(0.1, 0.8, t)), L(0.42, 0.05, 0.06), 0.8 * vein)
+        return mix(c, L(0.72, 0.10, 0.08), 0.7 * sore)
+    b.tube(pts, rad, 'core', col, n=28, k=24, mat=FLESHM, capk=0.3, mod=lambda t, th: 1 + 0.05 * sin(3 * th + 7 * t) * sin(pi * t))
     for i in range(7):                                    # glowing sores on its upper side
         d = D(i * 137.5 - 60, 68 - i * 9)
         r = 0.20 - 0.012 * i
         p = C + V((d.x * RX, d.y * RX, d.z * RZ)) * 0.82
         ea, ee = basis(d)
         hl = p + d * r * 0.5 + ee * r * 0.3
-        b.blob(p, ea * r, r, r * 0.6, 'core', (lambda hl, r: lambda t, th, co: mix(PUS_HOT, PUS_RED, ss(0.1, 0.8, (co - hl).length / r)))(hl, r),
+        b.blob(p, ea * r, r, r * 0.6, 'core', (lambda hl, r: lambda t, th, co: mix(L(1.0, 0.45, 0.32), L(0.66, 0.07, 0.07), ss(0.05, 0.6, (co - hl).length / r)))(hl, r),
                up=d, n=8, k=5, mat=GLOWSKIN)
 
 FLAP_AZ = [FA0 + 60 + 120 * i for i in range(3)]
@@ -597,7 +611,7 @@ def red_bloom(path):
     bright = a * np.clip((a.max(2, keepdims=True) - 0.82) / 0.18, 0, 1) * (a.min(2, keepdims=True) < 0.75)
     bright = bright * (a[:, :, 0:1] > a[:, :, 1:2] * 1.3)
     b = Image.fromarray((bright * 255).astype(np.uint8))
-    glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.5), (16, 0.6), (40, 0.5)))
+    glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.35), (16, 0.4), (40, 0.3)))
     Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
 
 unitkit.bloom = red_bloom
