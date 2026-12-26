@@ -1,0 +1,23 @@
+{
+ "paint_side": {
+  "ref": [
+   "/home/cl/scratch/blender/saucer_interceptor/paint/ref_side.png",
+   "/home/cl/scratch/blender/saucer_interceptor/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view) and a painted illustration of the same subject in three-quarter view (a small golden flying saucer drone: a flat golden disc with four silver-white panels framed in purple, a low dome with a glowing amber core, purple diamond crystals, small amber rim lights, a nose intake grille and two small guns under the front rim). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: warm polished gold hull, spokes and rim, silver-white plates with fine panel lines framed in violet-purple, faceted purple diamond crystals in gold settings, glowing amber core and rim lights, gunmetal guns, grille and underside pod. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_top": {
+  "ref": [
+   "/home/cl/scratch/blender/saucer_interceptor/paint/ref_top.png",
+   "/home/cl/scratch/blender/saucer_interceptor/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact top-down view) and a painted illustration of the same subject in three-quarter view (a small golden flying saucer drone: a flat golden disc with four silver-white panels framed in purple, a low dome with a glowing amber core, purple diamond crystals, small amber rim lights, a nose intake grille and two small guns under the front rim). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: warm polished gold hull, spokes and rim, silver-white plates with fine panel lines framed in violet-purple, faceted purple diamond crystals in gold settings, glowing amber core and rim lights, gunmetal guns, grille and underside pod. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_front": {
+  "ref": [
+   "/home/cl/scratch/blender/saucer_interceptor/paint/ref_front.png",
+   "/home/cl/scratch/blender/saucer_interceptor/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact front view) and a painted illustration of the same subject in three-quarter view (a small golden flying saucer drone: a flat golden disc with four silver-white panels framed in purple, a low dome with a glowing amber core, purple diamond crystals, small amber rim lights, a nose intake grille and two small guns under the front rim). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: warm polished gold hull, spokes and rim, silver-white plates with fine panel lines framed in violet-purple, faceted purple diamond crystals in gold settings, glowing amber core and rim lights, gunmetal guns, grille and underside pod. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ }
+}
