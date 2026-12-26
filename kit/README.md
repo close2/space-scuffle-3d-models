@@ -91,4 +91,8 @@ The movement clip is always named `Walk` and loops; `travel` is the ground dista
 - **Immobile units (cocoons, eggs, shrouds):** no `Walk`. One looping `Idle` clip (slow pulsing, something
   stirring inside, by bone scales and small rotations) and, where the brief says so, a non-looping `Hatch` clip.
   Keep these models small: 4k to 10k vertices, 5 to 12 bones.
-The kit renders any clip name: `clip=Idle`. 
+The kit renders any clip name: `clip=Idle`.
+
+**Wide wings or long tails** make the kit frame the whole span, so the body ends up small and unreadable. Set
+`UNIT['frame'] = ((x, y, z), size)`: the point the cameras look at and the width they show. Pick it so the body
+fills about two thirds of the still; wing tips may leave the picture. 

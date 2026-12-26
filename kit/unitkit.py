@@ -1004,6 +1004,8 @@ def run(unit, file):
     set_views(ob, unit.get('limb_bones', ()))
     lo, hi = bounds(ob)
     centre, size = (lo + hi) / 2, max(hi - lo)
+    if unit.get('frame'):   # optional (centre, size): frame the body when wide wings would shrink the unit in every picture
+        centre, size = V(unit['frame'][0]), unit['frame'][1]
     print('UNIT bounds', [round(x, 2) for x in lo], [round(x, 2) for x in hi], flush=True)
     if 'jobs' in ARGS or 'refviews' in ARGS:
         if 'refviews' in ARGS:
