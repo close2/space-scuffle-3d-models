@@ -17,6 +17,7 @@ VEIN = L(0.55, 0.30, 0.10)
 STING = L(0.16, 0.20, 0.10)
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 MATS = MATERIALS + [dict(name='Wing', rough=0.22, coat=0.7)]     # membranes: plain colour, the paint supplies the veins
+MATS[GLOW] = dict(name='Glow', color=L(0.20, 0.80, 0.16), emit=0.6, rough=0.3)     # softer than the kit's: flat neon beside the paint
 WINGM = 6
 
 # ------------------------------------------------------------------ body axis (side view, y = 0)
