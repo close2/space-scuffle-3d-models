@@ -13,10 +13,11 @@ CREAM = L(0.88, 0.82, 0.62); CREAM_D = L(0.62, 0.52, 0.34); PL_D = L(0.17, 0.14,
 PL_G = L(0.32, 0.42, 0.17); CLAW = L(0.20, 0.25, 0.17); CLAW_L = L(0.45, 0.50, 0.33); TWIG = L(0.36, 0.25, 0.13)
 TWIG_L = L(0.55, 0.42, 0.22); VINE = L(0.30, 0.48, 0.14); SLIMEC = L(0.50, 0.74, 0.10); AMB = L(1.0, 0.62, 0.10)
 IRON = L(0.16, 0.20, 0.12); WHITE = L(0.95, 0.95, 0.9)
-MATS = MATERIALS + [
+# paint pass: the constant glow parts take no paint, so they are darker and emit less than the kit default
+MATS = [dict(m, color=L(0.20, 0.72, 0.14), emit=0.3) if m['name'] == 'Glow' else m for m in MATERIALS] + [
     dict(name='Cap', rough=0.5, coat=0.25),                              # mushrooms, warts, grubs: plain vertex colour
     dict(name='Slime', color=SLIMEC, emit=0.22, rough=0.08, coat=1.0),
-    dict(name='AmberGlow', color=AMB, emit=1.5, rough=0.3),
+    dict(name='AmberGlow', color=L(0.92, 0.52, 0.10), emit=0.45, rough=0.3),
     dict(name='EyeBlack', color=L(0.02, 0.02, 0.02), rough=0.04, coat=1.0),
     dict(name='Plate', rough=0.38, coat=0.6, metallic=0.1),              # iridescent leg armour
     dict(name='Skin', tex='belly', normal=1.0, rough=0.55, coat=0.15),
