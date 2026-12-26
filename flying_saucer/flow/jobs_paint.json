@@ -1,0 +1,23 @@
+{
+ "paint_side": {
+  "ref": [
+   "/home/cl/scratch/blender/flying_saucer/paint/ref_side.png",
+   "/home/cl/scratch/blender/flying_saucer/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view) and a painted illustration of the same subject in three-quarter view (a hovering alien flying saucer of polished silver hull panels with purple trim ribs, glowing violet diamond crystals, a ring of rim lights, two small underside guns and three glowing violet thrusters). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: polished silver-white hull panels with fine panel lines, violet-purple trim ribs, collar and rim band, dark gunmetal underside, pods and guns, glowing violet diamond crystals and rim lights. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_top": {
+  "ref": [
+   "/home/cl/scratch/blender/flying_saucer/paint/ref_top.png",
+   "/home/cl/scratch/blender/flying_saucer/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact top-down view) and a painted illustration of the same subject in three-quarter view (a hovering alien flying saucer of polished silver hull panels with purple trim ribs, glowing violet diamond crystals, a ring of rim lights, two small underside guns and three glowing violet thrusters). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: polished silver-white hull panels with fine panel lines, violet-purple trim ribs, collar and rim band, dark gunmetal underside, pods and guns, glowing violet diamond crystals and rim lights. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_front": {
+  "ref": [
+   "/home/cl/scratch/blender/flying_saucer/paint/ref_front.png",
+   "/home/cl/scratch/blender/flying_saucer/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact front view) and a painted illustration of the same subject in three-quarter view (a hovering alien flying saucer of polished silver hull panels with purple trim ribs, glowing violet diamond crystals, a ring of rim lights, two small underside guns and three glowing violet thrusters). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: polished silver-white hull panels with fine panel lines, violet-purple trim ribs, collar and rim band, dark gunmetal underside, pods and guns, glowing violet diamond crystals and rim lights. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ }
+}
