@@ -1,0 +1,550 @@
+"""Grave Wyrm Shroud (crimson coven morph stage): a gargoyle fiend lengthening into a wyrm, reared in an S and
+bound in burial bandages, chains, spiked collars, red belts and bones. Immobile: clips are Idle (loop) and
+Hatch (the bandages of the reared part split along both flanks and peel away from the horned skull-headed wyrm).
+Run: ../kit/unit.sh grave_burrower_shroud nopaint stills quick"""
+import sys, os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
+from unitkit import *
+from math import exp, atan2, floor
+
+MATS = [
+    dict(name='Cloth', rough=0.9, coat=0.0),
+    dict(name='Scale', rough=0.4, coat=0.5),
+    dict(name='Glow', color=L(1.0, 0.13, 0.07), emit=2.6, rough=0.4),
+    dict(name='Leather', rough=0.6, coat=0.1),
+    dict(name='Bone', rough=0.4, coat=0.3),
+    dict(name='Metal', rough=0.38, coat=0.3, metallic=0.5),
+]
+CLOTH, SCALE, GLOWM, LEATHER, BONEM, METAL = range(6)
+
+C_LIGHT, C_SHADE, C_DARK = L(0.90, 0.82, 0.60), L(0.55, 0.48, 0.35), L(0.17, 0.13, 0.11)
+C_MID = L(0.40, 0.34, 0.26)
+C_WARM, C_STAIN, C_INNER = L(0.78, 0.64, 0.42), L(0.70, 0.20, 0.13), L(0.40, 0.21, 0.16)
+RED, RED_D = L(0.80, 0.16, 0.13), L(0.50, 0.09, 0.09)
+STEEL, STEEL_L, STEEL_D = L(0.42, 0.44, 0.52), L(0.78, 0.80, 0.88), L(0.27, 0.28, 0.34)
+IVORY, IVORY_D = L(0.97, 0.91, 0.72), L(0.74, 0.62, 0.42)
+SCALE_D, SCALE_V, PLATE = L(0.20, 0.13, 0.22), L(0.46, 0.14, 0.18), L(0.80, 0.74, 0.62)
+
+# ------------------------------------------------------------------ the body's centre line
+# (x, y, z, radius): tail tip front right, a loop on the ground (right, behind, left, front), then the reared
+# column leaning left, the arch to the right and the head hanging down. q = index into this list.
+CTRL = [
+    (1.05, -0.85, 0.06, 0.03), (1.38, -0.40, 0.15, 0.13), (1.34, 0.25, 0.25, 0.23), (0.85, 0.76, 0.32, 0.30),
+    (0.05, 0.95, 0.37, 0.35), (-0.78, 0.66, 0.40, 0.38), (-1.18, -0.05, 0.42, 0.40), (-0.90, -0.76, 0.43, 0.41),
+    (-0.15, -0.98, 0.45, 0.42), (0.40, -0.56, 0.66, 0.42), (0.38, -0.16, 1.05, 0.41), (0.10, -0.02, 1.50, 0.40),
+    (-0.16, 0.00, 1.98, 0.39), (-0.04, -0.05, 2.44, 0.37), (0.42, -0.15, 2.70, 0.36), (0.95, -0.25, 2.52, 0.36),
+    (1.36, -0.33, 2.32, 0.39), (1.68, -0.38, 2.08, 0.34), (1.79, -0.40, 1.99, 0.12),
+]
+SUB, QMAX = 10, len(CTRL) - 1
+Q_SPLIT, Q_BODY, Q_NECK, Q_HEAD = 8.6, 9.0, 12.5, 15.3   # where the wraps split; the pivots of body, neck, head
+CAMV = V(GAME_VIEW).normalized()
+DV = V((0.26, 0.97, 0.0)).normalized()                  # the wraps split into a far (+DV) and a near half
+AZ_F = atan2(DV.y, DV.x)
+
+def _table():
+    d = cr([V(c) for c in CTRL], QMAX * SUB + 1)
+    P, R = [V(p[:3]) for p in d], [max(p[3], 0.012) for p in d]
+    T = [(P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized() for i in range(len(P))]
+    N, n = [], V((0, 0, 1))
+    for t in T:   # parallel transport, so the frame never flips
+        n = (n - t * n.dot(t)).normalized()
+        N.append(n)
+    A = [0.0]
+    for p0, p1 in zip(P, P[1:]):
+        A.append(A[-1] + (p1 - p0).length)
+    S0, prev = [], 0.0
+    for t, n in zip(T, N):   # seam angle: where the surface normal is perpendicular to DV, unwrapped
+        bn = t.cross(n)
+        a = atan2(-n.dot(DV), bn.dot(DV))
+        a += 2 * pi * round((prev - a) / (2 * pi))
+        S0.append(a)
+        prev = a
+    return P, R, T, N, A, S0
+TP, TR, TT, TN, TA, TS = _table()
+
+def _at(tab, q):
+    x = max(0.0, min(QMAX, q)) * SUB
+    i = min(int(x), len(tab) - 2)
+    return tab[i] + (tab[i + 1] - tab[i]) * (x - i)
+
+def C(q):
+    """Centre, tangent, normal, binormal and radius at q."""
+    t, n = _at(TT, q).normalized(), _at(TN, q)
+    n = (n - t * n.dot(t)).normalized()
+    return _at(TP, q), t, n, t.cross(n), _at(TR, q)
+
+def arc(q):
+    return _at(TA, q)
+
+def th0(q):
+    return _at(TS, q)
+
+def th_of(q, v):
+    """Ring angle at q whose surface normal points most toward v."""
+    _, _, n, bn, _ = C(q)
+    return atan2(bn.dot(V(v)), n.dot(V(v)))
+
+def nrm(q, th):
+    _, _, n, bn, _ = C(q)
+    return n * cos(th) + bn * sin(th)
+
+def side_of(q, th):
+    return 1 if sin(th - th0(q)) > 0 else -1
+
+PITCH = 0.42   # width of one bandage turn
+
+def band_phase(q, th):
+    ph = arc(q) / PITCH + 3 * th / (2 * pi)
+    return ph - floor(ph), floor(ph)
+
+def SP(q, th, off=0.0):
+    """Point on the bandages at q and ring angle th, pushed `off` outward."""
+    p, t, n, bn, r = C(q)
+    f, _ = band_phase(q, th)
+    R = r * (1 + 0.06 * (0.5 - f) + 0.015 * sin(5 * th + 3 * arc(q))) + off
+    return p + (n * cos(th) + bn * sin(th)) * R
+
+def gaps(q):
+    """Half-widths (radians) of the open tears along the two seams: seam 1 faces the camera on the column,
+    seam 2 (opposite) on the arch and the head."""
+    rag = 0.45 + 0.55 * sin(q * 5.3) ** 2
+    g1 = 0.015 + 0.24 * ss(9.5, 10.1, q) * ss(12.5, 11.9, q) * rag
+    g2 = 0.015 + 0.22 * ss(13.3, 13.9, q) * ss(16.9, 16.2, q) * rag
+    return g1, g2
+
+def W(q, side):
+    """Skin weights of the wraps and everything tied onto them."""
+    a, n, tl = ss(8.6, 9.4, q), ss(12.0, 13.0, q), ss(3.2, 1.8, q)
+    s = 'F' if side > 0 else 'N'
+    return [('tail', tl), ('coil', (1 - a) * (1 - tl)), ('shBody' + s, a * (1 - n)), ('shNeck' + s, a * n)]
+
+def WC(q):
+    """Skin weights of the wyrm inside."""
+    a, n, h = ss(8.6, 9.4, q), ss(12.0, 13.0, q), ss(15.0, 15.6, q)
+    return [('coil', 1 - a), ('body', a * (1 - n)), ('neck', a * n * (1 - h)), ('head', a * n * h)]
+
+def rigid(q, th):
+    w = W(q, side_of(q, th))
+    return lambda t, co: w
+
+def patch(b, P, nu, nv, color, bone, mat, ring=False, size=(1.0, 1.0)):
+    """A grid surface P(u, v) -> point, u and v in 0..1; ring=True closes it in u. mat: index or fn(u, v)."""
+    b.charts.append([size[0], size[1], []])
+    mf = mat if callable(mat) else (lambda u, v: mat)
+    cols = nu if ring else nu + 1
+    vs = []
+    for j in range(nv + 1):
+        for i in range(cols):
+            u, v = i / nu, j / nv
+            co = P(u, v)
+            vs.append(b.vert(co, color(u, v, co), bone, v))
+    for j in range(nv):
+        for i in range(nu):
+            i1 = (i + 1) % cols
+            q = [(i, j), (i1, j), (i1, j + 1), (i, j + 1)]
+            uv = [((i + di) / nu, (j + dj) / nv) for di, dj in ((0, 0), (1, 0), (1, 1), (0, 1))]
+            b.face([vs[jj * cols + ii] for ii, jj in q], [(u * size[0] / 0.5, v * size[1] / 0.5) for u, v in uv],
+                   mf((i + 0.5) / nu, (j + 0.5) / nv), [(u * size[0], v * size[1]) for u, v in uv])
+
+def cone(b, base, tip, r, w, c0, c1, mat, n=5, bulge=None):
+    base, tip = V(base), V(tip)
+    mid = base.lerp(tip, 0.5) if bulge is None else V(bulge)
+    b.tube([base, mid, tip], [r, r * 0.62, r * 0.08], w, lambda t, th, co: mix(c0, c1, t), n=n, capk=1.5, mat=mat)
+
+# ------------------------------------------------------------------ bandages
+# glowing slits: (q, angle from the side facing the camera, length, slant)
+TEARS = [(1.5 + 0.63 * i + 0.2 * sin(i * 1.7), 0.95 * sin(i * 2.4 + 0.5), 0.07 + 0.03 * sin(i * 3.1), 0.9 * sin(i * 1.3))
+         for i in range(24)]
+TEAR_P = []
+
+def cloth(q, th, co, edge=1.0):
+    """Bandage colour: each turn light on its upper edge and shaded where the next overlaps it, darker
+    underneath, blood-stained beside the open seams and the glowing slits."""
+    f, n = band_phase(q, th)
+    c = mix(C_LIGHT, C_MID, (n % 2) + 0.2 * f)
+    c = mix(c, C_WARM, 0.15 + 0.15 * sin(3 * n + 1))
+    c = mix(c, C_DARK, 0.9 * ss(0.62, 0.85, f))
+    c = mix(c, C_DARK, 0.4 * ss(-0.15, -0.9, nrm(q, th).z))
+    c = mix(c, C_STAIN, 0.8 * ss(0.14, 0.0, edge))
+    d = min((V(co) - p).length for p in TEAR_P)
+    return mix(c, C_STAIN, 0.85 * ss(0.15, 0.04, d))
+
+def build_wraps(b):
+    for q, dth, ln, sl in TEARS:
+        TEAR_P.append(SP(q, th_of(q, CAMV) + dth))
+    patch(b, lambda u, v: SP(v * Q_SPLIT, 2 * pi * u), 14, 84, lambda u, v, co: cloth(v * Q_SPLIT, 2 * pi * u, co),
+          lambda t, co: W(t * Q_SPLIT, 1), CLOTH, ring=True, size=(1.8, 5.6))
+    p0, t0 = C(0.0)[0], C(0.0)[1]
+    b.tube([p0 + t0 * 0.02, p0 - t0 * 0.07], [0.026, 0.004], 'tail', C_SHADE, n=6, mat=CLOTH)
+
+    def qv(v):
+        return Q_SPLIT + (QMAX - Q_SPLIT) * v
+    for s in (1, -1):
+        def th(u, q, s=s):
+            g1, g2 = gaps(q)
+            return th0(q) + (g1 if s > 0 else pi + g2) + u * (pi - g1 - g2)
+
+        def col(u, v, co, s=s):
+            q = qv(v)
+            g1, g2 = gaps(q)
+            ga, gb = (g1, g2) if s > 0 else (g2, g1)
+            e = min(u * pi * 0.3 + (0.3 - ga), (1 - u) * pi * 0.3 + (0.3 - gb))
+            return cloth(q, th(u, q), co, e)
+        w = (lambda t, co, s=s: W(qv(t), s))
+        patch(b, lambda u, v: SP(qv(v), th(u, qv(v))), 9, 76, col, w, CLOTH, size=(0.9, 4.4))
+        patch(b, lambda u, v: SP(qv(v), th(u, qv(v)), -0.022), 4, 30, lambda u, v, co: C_INNER, w, CLOTH,
+              size=(0.45, 2.2))
+    for (q, dth, ln, sl), c in zip(TEARS, TEAR_P):
+        th = th_of(q, CAMV) + dth
+        n, t = nrm(q, th), C(q)[1]
+        d = (t * cos(sl) + t.cross(n) * sin(sl)).normalized()
+        b.blob(c + n * 0.004, d * ln * 1.5, 0.026, 0.012, rigid(q, th), L(1.0, 0.25, 0.12), up=n, n=4, k=3, mat=GLOWM)
+    # frayed ends hanging from the muzzle and from the torn seams
+    for q, v, ln, wd in ((17.25, (1, 0.2, 0), 0.34, 0.05), (17.35, (0.2, -1, 0), 0.42, 0.045), (17.1, (-1, -0.3, 0), 0.28, 0.04),
+                         (11.6, (1, -0.4, 0), 0.30, 0.05), (9.9, (-0.6, -1, 0), 0.26, 0.045), (14.2, (0, -1, -0.6), 0.24, 0.04)):
+        th = th_of(q, v)
+        p, n = SP(q, th), nrm(q, th)
+        b.tube([p, p + n * 0.035 - Z * ln * 0.5, p + n * 0.02 - Z * ln], [(wd * 1.5, 0.006), (wd * 1.3, 0.006), (wd * 0.6, 0.004)],
+               rigid(q, th), lambda t, th_, co: mix(C_MID, C_DARK, 0.2 + 0.6 * t), up=n, n=6, k=5, capk=2.0, mat=CLOTH)
+
+# ------------------------------------------------------------------ the wyrm inside
+def dorsal(q):
+    return nrm(q, th0(q) + pi)
+
+def build_wyrm(b):
+    """Black-scaled serpent with bone plates down its back and glowing creases between its segments, a horned
+    skull with red eyes and a fanged jaw. Seen through the torn seams; bared by the Hatch clip."""
+    q0, q1 = 8.7, 15.55
+
+    def qv(v):
+        return q0 + (q1 - q0) * v
+
+    def g(q):   # +1 on the swell of a segment, -1 in the crease
+        return sin(arc(q) * 2 * pi / 0.31)
+
+    def P(u, v):
+        q = qv(v)
+        p, _, _, _, r = C(q)
+        th = th0(q) + pi + 2 * pi * u
+        plate = ss(1.25, 0.95, abs(2 * pi * u - (2 * pi if u > 0.5 else 0)))
+        return p + nrm(q, th) * r * 0.84 * (1 + 0.05 * g(q) + 0.05 * plate * max(0.0, g(q)))
+
+    def col(u, v, co):
+        q = qv(v)
+        plate = ss(1.25, 0.95, abs(2 * pi * u - (2 * pi if u > 0.5 else 0)))
+        c = mix(mix(SCALE_V, SCALE_D, 0.5 + 0.5 * g(q)), mix(IVORY_D, PLATE, 0.5 + 0.5 * g(q)), plate)
+        return mix(c, L(1.0, 0.25, 0.12), ss(-0.6, -0.9, g(q)))
+    patch(b, P, 10, 64, col, lambda t, co: WC(qv(t)), lambda u, v: GLOWM if g(qv(v)) < -0.9 else SCALE,
+          ring=True, size=(1.5, 3.6))
+    for i in range(13):   # short spines down the back
+        q = 9.6 + i * 0.47
+        p, t, _, _, r = C(q)
+        d = dorsal(q)
+        w = WC(q)
+        cone(b, p + d * r * 0.8, p + d * (r * 0.8 + 0.10) - t * 0.07, 0.035, lambda t_, co, w=w: w, IVORY, IVORY_D, BONEM)
+    # skull, jaw and throat, in the head's own section frame: d = dorsal (the front of the hanging head)
+    def sect(q, off, a, bb, ph):
+        p, t, _, _, r = C(q)
+        d = dorsal(q)
+        lat = t.cross(d)
+        return p + d * r * off + lat * r * a * cos(ph) + d * r * bb * sin(ph)
+
+    def prof(q, qa, qb, sharp=0.55):
+        return max(0.03, sin(pi * max(0.0, min(1.0, (q - qa) / (qb - qa))) ** 0.8)) ** sharp
+    sa, sb = 15.25, 17.92
+    patch(b, lambda u, v: sect(sa + (sb - sa) * v, 0.30, 0.74 * prof(sa + (sb - sa) * v, sa, sb), 0.50 * prof(sa + (sb - sa) * v, sa, sb), 2 * pi * u),
+          12, 14, lambda u, v, co: mix(mix(IVORY, IVORY_D, ss(0.1, -0.8, sin(2 * pi * u))), SCALE_D,
+                                       0.85 * exp(-(((v - 0.40) / 0.09) ** 2 + ((abs(cos(2 * pi * u)) - 0.85) / 0.3) ** 2))),
+          'head', BONEM, ring=True, size=(1.2, 0.8))
+    ja, jb = 16.0, 17.8
+    patch(b, lambda u, v: sect(ja + (jb - ja) * v, -0.50, 0.58 * prof(ja + (jb - ja) * v, ja - 0.5, jb), 0.20 * prof(ja + (jb - ja) * v, ja - 0.5, jb), 2 * pi * u),
+          10, 8, lambda u, v, co: mix(IVORY, IVORY_D, ss(0.3, -0.8, sin(2 * pi * u))), 'jaw', BONEM, ring=True, size=(0.8, 0.5))
+    patch(b, lambda u, v: sect(16.0 + 1.5 * v, -0.18, 0.5 * prof(16.0 + 1.5 * v, 15.5, 17.6), 0.15, 2 * pi * u),
+          8, 5, lambda u, v, co: L(1.0, 0.2, 0.1), 'head', GLOWM, ring=True, size=(0.6, 0.4))
+    r = C(16.3)[4]
+    for sg in (1, -1):
+        p, t, _, _, _ = C(16.3)
+        d = dorsal(16.3)
+        lat = t.cross(d) * sg
+        b.blob(p + d * r * 0.45 + lat * r * 0.60, t * 0.07, 0.05, 0.05, 'head', L(1.0, 0.3, 0.15), up=lat, n=6, k=4, mat=GLOWM)
+        for q, ln in ((17.15, 0.15), (17.5, 0.11)):   # fangs
+            p, t, _, _, rr = C(q)
+            base = p + dorsal(q) * rr * 0.05 + t.cross(dorsal(q)) * sg * rr * 0.42
+            cone(b, base, base - dorsal(q) * ln + t * 0.02, 0.032, 'head', IVORY, IVORY_D, BONEM)
+        for q in (16.9, 17.3):   # lower teeth
+            p, t, _, _, rr = C(q)
+            base = p - dorsal(q) * rr * 0.38 + t.cross(dorsal(q)) * sg * rr * 0.36
+            cone(b, base, base + dorsal(q) * 0.08, 0.026, 'jaw', IVORY, IVORY_D, BONEM)
+        # horns swept back along the neck; their tips lift the bandages behind the head
+        pts = []
+        for q, o, a in ((15.75, 0.55, 0.50), (15.2, 0.74, 0.60), (14.75, 0.80, 0.56), (14.45, 0.84, 0.48)):
+            p, t, _, _, rr = C(q)
+            pts.append(p + dorsal(q) * rr * o + t.cross(dorsal(q)) * sg * rr * a)
+        b.tube(pts, [0.065, 0.055, 0.035, 0.008], 'head', lambda t_, th, co: mix(IVORY_D, SCALE_D, 0.25 + 0.5 * (sin(t_ * 22) > 0)),
+               n=6, k=7, capk=1.5, mat=BONEM)
+
+# ------------------------------------------------------------------ bindings and trophies
+def band(b, q, c0, c1, mat, w=0.06, thick=0.016, spikes=0, studs=0, tilt=0.0, ph=0.0, slen=0.17):
+    """A belt or collar around the body at q; on the split part it is two arcs, one per wrap half."""
+    T = C(q)[1]
+
+    def run(a0, a1, wts):
+        m = max(5, round(abs(a1 - a0) / 0.3) + 1)
+        ths = [a0 + (a1 - a0) * i / (m - 1) for i in range(m)]
+        b.tube([SP(q + tilt * cos(t - ph), t, thick * 0.8) for t in ths], [(thick, w)] * m, lambda t, co: wts,
+               lambda t, th, co: mix(c0, c1, ss(0.45, 1.0, abs(sin(th)))), n=6, e=4.0, up=T, mat=mat, capk=0.1)
+    t0 = th0(q)
+    if q < Q_SPLIT:
+        run(0, 2 * pi, W(q, 1))
+    else:
+        run(t0, t0 + pi, W(q, 1))
+        run(t0 + pi, t0 + 2 * pi, W(q, -1))
+    for i in range(spikes):
+        th = t0 + 2 * pi * (i + 0.5) / spikes
+        qq = q + tilt * cos(th - ph)
+        c, n = SP(qq, th, thick), nrm(qq, th)
+        if q < Q_SPLIT and n.z < -0.3:   # none under the coil
+            continue
+        cone(b, c, c + n * slen, 0.055, rigid(q, th), STEEL, STEEL_L, METAL, n=5)
+    for i in range(studs):
+        th = t0 + 2 * pi * (i + 0.5) / studs
+        qq = q + tilt * cos(th - ph)
+        b.blob(SP(qq, th, thick * 1.8), nrm(qq, th) * 0.012, 0.024, 0.024, rigid(q, th), STEEL_L, n=4, k=2, mat=METAL)
+
+def chain(b, qa, qb, tha, turns, r=0.048, off=0.04):
+    """A chain wound around the body from qa to qb: links alternately flattened; cut where it crosses a seam."""
+    m = max(4, int(abs(turns) * 24) + 1)
+    pts = [(qa + (qb - qa) * i / (m - 1), tha + 2 * pi * turns * i / (m - 1)) for i in range(m)]
+    key = [side_of(q, th) if q > Q_SPLIT else 0 for q, th in pts]
+    i = 0
+    while i < m - 1:
+        j = i + 1
+        while j < m - 1 and key[j] == key[i]:
+            j += 1
+        seg = pts[i:j + (1 if key[j] == key[i] else 0)]
+        if len(seg) >= 2:
+            s, qs = (key[i] or 1), [p[0] for p in seg]
+            n = len(seg)
+            b.tube([SP(q, th, off) for q, th in seg], [(r, r * 0.42) if k % 2 else (r * 0.42, r) for k in range(n)],
+                   lambda t, co: W(qs[0] + (qs[-1] - qs[0]) * t, s),
+                   lambda t, th, co: mix(STEEL_D, STEEL, 0.15 + 0.7 * (round(t * (n - 1)) % 2) + 0.15 * cos(th)),
+                   n=4, up=nrm(*seg[len(seg) // 2]), mat=METAL, capk=0.5)
+        i = j
+
+def vertebrae(b, qa, tha, qb, thb, n, size):
+    """A length of spine with ribs lashed along the bandages."""
+    for i in range(n):
+        f = i / (n - 1)
+        q, th = qa + (qb - qa) * f, tha + (thb - tha) * f
+        c, nr = SP(q, th, size * 0.3), nrm(q, th)
+        d = (SP(qa + (qb - qa) * (f + 0.05), tha + (thb - tha) * (f + 0.05)) - SP(q, th)).normalized()
+        lat = d.cross(nr)
+        w = rigid(q, th)
+        k = size * (1 - 0.35 * abs(2 * f - 1))
+        b.blob(c, d * k * 0.45, k * 0.55, k * 0.45, w, IVORY, up=nr, n=5, k=3, mat=BONEM)
+        cone(b, c + nr * k * 0.2, c + nr * k * 1.05 - d * k * 0.4, k * 0.3, w, IVORY, IVORY_D, BONEM, n=4)
+        for sg in (1, -1):
+            base = c + lat * sg * k * 0.4
+            cone(b, base, c + lat * sg * k * 1.9 - nr * k * 0.45 - d * k * 0.5, k * 0.27, w, IVORY, IVORY_D, BONEM, n=3,
+                 bulge=c + lat * sg * k * 1.25 + nr * k * 0.12 - d * k * 0.1)
+
+def bat(b, q, th, sc=1.0):
+    """The coven's steel bat badge."""
+    seglen = arc(q + 0.5) - arc(q - 0.5)
+    rr = C(q)[4]
+
+    def at(dx, dy, off=0.04):
+        return SP(q + dy * sc / seglen, th + dx * sc / rr, off)
+    n, w = nrm(q, th), rigid(q, th)
+    T = C(q)[1]
+    b.blob(at(0, 0), T * 0.075 * sc, 0.05 * sc, 0.028, w, STEEL, up=n, n=8, k=5, mat=METAL)
+    for sg in (1, -1):
+        b.tube([at(0, 0.01), at(sg * 0.11, 0.05), at(sg * 0.25, 0.07)], [(0.05 * sc, 0.013), (0.09 * sc, 0.013), (0.016, 0.006)], w,
+               lambda t_, th_, co: mix(STEEL, STEEL_L, ss(0.4, 1.0, abs(cos(th_)))), up=n, n=6, k=6, capk=2.5, mat=METAL)
+        for dx, dy in ((0.085, -0.06), (0.165, -0.04)):
+            cone(b, at(sg * dx, 0.02), at(sg * (dx + 0.01), dy), 0.03 * sc, w, STEEL, STEEL_L, METAL, n=4)
+        e = at(sg * 0.025, 0.065)
+        cone(b, e, e + T * 0.06 * sc + n * 0.01, 0.018 * sc, w, STEEL, STEEL_L, METAL, n=4)
+
+def build_bindings(b):
+    cam = lambda q: th_of(q, CAMV)
+    # the coil on the ground
+    band(b, 1.9, STEEL, STEEL_D, METAL, w=0.05, spikes=7, slen=0.14)
+    band(b, 3.3, RED, RED_D, LEATHER, w=0.05, studs=6)
+    band(b, 5.3, RED, RED_D, LEATHER, w=0.055, tilt=0.12, ph=1.0)
+    band(b, 6.2, STEEL, STEEL_D, METAL, w=0.065, spikes=9)
+    band(b, 8.05, RED, RED_D, LEATHER, w=0.06, studs=8, tilt=0.15, ph=cam(8.05))
+    chain(b, 7.05, 7.75, cam(7.4) - 2.0, 1.6)
+    vertebrae(b, 6.5, cam(6.5) + 0.8, 7.6, cam(7.6) - 0.6, 8, 0.13)
+    # the reared column
+    band(b, 9.25, RED, RED_D, LEATHER, w=0.06, studs=8, tilt=0.10, ph=cam(9.25) + 1.5)
+    chain(b, 9.5, 10.25, cam(9.8) - 1.5, 1.5)
+    band(b, 10.55, STEEL_D, STEEL, METAL, w=0.07, studs=10, tilt=0.10, ph=cam(10.55) - 1.6)
+    bat(b, 10.62, cam(10.6) + 0.25, 1.9)
+    chain(b, 10.85, 11.75, cam(11.3) - 1.9, 1.25)
+    chain(b, 11.75, 10.85, cam(11.3) - 1.9, 1.25)
+    band(b, 12.05, RED, RED_D, LEATHER, w=0.06, tilt=0.06, ph=cam(12.05))
+    # spiked shoulder plate on the outside of the bend
+    q = 12.45
+    th = th_of(q, (-0.75, -0.65, 0.1))
+    c, n, T = SP(q, th, 0.03), nrm(q, th), C(q)[1]
+    w = rigid(q, th)
+    b.blob(c, T * 0.32, 0.30, 0.07, w, lambda t_, th_, co: mix(STEEL, STEEL_D, ss(0.3, 1.0, abs(cos(th_)))), up=n, n=10, k=6,
+           e=3.0, mat=METAL)
+    cone(b, c + n * 0.04, c + n * 0.20, 0.05, w, STEEL_L, STEEL_L, METAL, n=6)
+    for i in range(6):
+        a = 2 * pi * i / 6
+        e = T * cos(a) * 0.29 + T.cross(n) * sin(a) * 0.27
+        cone(b, c + e * 0.8, c + e * 1.5 + n * 0.07, 0.045, w, STEEL, STEEL_L, METAL, n=5)
+    # the arch and the head
+    chain(b, 12.7, 13.2, cam(13.0) - 1.6, 1.3)
+    band(b, 13.05, RED, RED_D, LEATHER, w=0.055, tilt=0.22, ph=cam(13.05) + 2.2)
+    bat(b, 13.0, cam(13.0) + 0.35, 1.6)
+    band(b, 13.55, STEEL, STEEL_D, METAL, w=0.06, spikes=8)
+    vertebrae(b, 13.95, cam(13.95) + 0.5, 15.0, cam(15.0) - 0.4, 7, 0.12)
+    chain(b, 15.0, 15.5, cam(15.2) - 1.2, 1.4)
+    th = th_of(15.25, (0.2, -0.3, -1))   # a loose end of chain hanging from the neck
+    p = SP(15.25, th, 0.03)
+    b.tube([p - Z * 0.09 * i for i in range(7)], [(0.045, 0.02) if i % 2 else (0.02, 0.045) for i in range(7)], rigid(15.25, th),
+           lambda t, th_, co: mix(STEEL_D, STEEL_L, 0.35 + 0.45 * (round(t * 6) % 2)), n=4, up=(1, 0.3, 0), mat=METAL)
+    for sg in (1, -1):   # the eyes burn through the bandages
+        q = 16.3
+        th = th0(q) + pi + sg * 0.95
+        b.blob(SP(q, th, 0.004), C(q)[1] * 0.075, 0.05, 0.012, rigid(q, th), L(1.0, 0.3, 0.15), up=nrm(q, th), n=6, k=4, mat=GLOWM)
+
+def build(b):
+    b.side = 1
+    bone('root', (0, 0, 0), (0, 0, 0.3), None)
+    bone('coil', (0, 0, 0.05), (-0.5, 0, 0.3), 'root')
+    bone('tail', C(2.6)[0], C(0.3)[0], 'coil')
+    bone('body', C(Q_BODY)[0], C(12.0)[0], 'coil')
+    bone('neck', C(Q_NECK)[0], C(14.5)[0], 'body')
+    bone('head', C(Q_HEAD)[0], C(17.5)[0], 'neck')
+    rj = C(16.0)[4]
+    bone('jaw', C(16.0)[0] - dorsal(16.0) * rj * 0.45, C(17.8)[0] - dorsal(17.8) * 0.1, 'head')
+    for s in 'FN':
+        bone('shBody' + s, C(Q_BODY)[0], C(12.0)[0], 'body')
+        bone('shNeck' + s, C(Q_NECK)[0], C(14.5)[0], 'shBody' + s)
+    build_wraps(b)
+    build_wyrm(b)
+    build_bindings(b)
+
+# ------------------------------------------------------------------ clips
+NI, NH, BURST = 48, 24, 9
+ANIM = ('coil', 'tail', 'body', 'neck', 'head', 'jaw', 'shBodyF', 'shBodyN', 'shNeckF', 'shNeckN')
+
+def rest():
+    """Every animated bone keyed with rotation and location in every clip."""
+    return {n: (Rz(0), V((0, 0, 0))) for n in ANIM}
+
+def tip(az, ang):
+    """Rotation that tips an upright piece outward toward azimuth az."""
+    return Rz(az) @ Ry(ang) @ Rz(-az)
+
+def out(az, r, z=0.0):
+    return V((r * cos(az), r * sin(az), z))
+
+def idle(f):
+    """The bound wyrm breathes: the wrap halves ease apart so the seams open on the glow, the reared neck
+    sways and strains a little, the tail tip twitches."""
+    w = 2 * pi * (f % NI) / NI
+    br = 0.5 - 0.5 * cos(w)
+    d = radians
+    fk = rest()
+    Rn = Ry(d(3.5) * sin(w - 0.9) + d(1.2) * sin(3 * w)) @ Rx(d(2.5) * sin(w + 0.5))
+    fk['body'] = (Ry(d(1.6) * sin(w)) @ Rx(d(1.0) * sin(w + 1.6)), V((0, 0, 0)))
+    fk['neck'] = (Rn, V((0, 0, 0)))
+    fk['tail'] = (Rz(d(8) * sin(w + 1.2) + d(4) * sin(2 * w)), V((0, 0, 0)))
+    for s, n in ((1, 'F'), (-1, 'N')):
+        fk['shBody' + n] = (Rz(0), DV * s * 0.035 * br)
+        fk['shNeck' + n] = (Rn, DV * s * 0.02 * br)
+    return fk, planted, {}
+
+def hatch(f):
+    """Swell and shudder (0-9); the seams rip and both wrap halves peel down off the reared wyrm like a rind,
+    hinged where they stay bound to the coil (9-19); the bared wyrm rears back, lifts its skull and opens its
+    jaws (10-24). Does not return to the rest pose."""
+    d = radians
+    sw = curve([(0, 0, 's'), (8, 1, 's')], f)
+    shake = sin(f * 2.6) * sw * (1 if f < 10 else 0)
+    peel = curve([(BURST, 0, 's'), (12, 0.3, 'i'), (17, 1, 'i'), (19, 0.94, 'o'), (21, 1, 'i'), (24, 1, 's')], f)
+    curl = curve([(BURST + 1, 0, 's'), (19, 1, 's'), (24, 1, 's')], f)
+    rise = curve([(BURST + 1, 0, 's'), (15, 1, 'o'), (20, 0.75, 's'), (24, 0.82, 's')], f)
+    gape = curve([(11, 0, 's'), (15, 1, 'o'), (21, 0.5, 's'), (24, 0.6, 's')], f)
+    fk = rest()
+    Rpre = Ry(d(7) * sw * (1 - ss(9, 11, f)) + d(4) * shake)   # the neck strains against the wraps
+    fk['body'] = (Ry(d(3) * shake - d(4) * rise) @ Rx(d(2.5) * sin(f * 2.6 + 1.5) * sw * (1 if f < 10 else 0)), V((0, 0, 0)))
+    fk['neck'] = (Ry(-d(20) * rise) @ Rpre, V((0, 0, 0)))
+    fk['head'] = (Ry(-d(50) * rise), V((0, 0, 0)))
+    fk['jaw'] = (Ry(d(32) * gape), V((0, 0, 0)))
+    fk['tail'] = (Rz(d(14) * sin(f * 0.9) * sw), V((0, 0, 0)))
+    hop = 0.12 * sin(pi * min(1.0, max(0.0, (f - BURST) / 6)))
+    for s, n, az, A in ((1, 'F', AZ_F, PEEL_F), (-1, 'N', AZ_F + pi, PEEL_N)):
+        fk['shBody' + n] = (tip(az, d(A) * peel + d(3) * sw), out(az, (0.085 + 0.02 * sin(f * 2.1)) * sw * (1 - peel) + 0.20 * peel, hop + 0.10 * peel))
+        fk['shNeck' + n] = (tip(az, d(CURL) * curl) @ Rpre, DV * s * 0.03 * sw * (1 - curl))
+    return fk, planted, {}
+PEEL_F, PEEL_N, CURL = 78, 82, 55
+
+# ------------------------------------------------------------------ burst effect
+FXC, HOT = (1.0, 0.05, 0.04), (1.0, 0.32, 0.16)
+FB0 = BURST + 1.0
+CEN = C(11.6)[0]
+E_R = V((0.866, 0.5, 0.0))   # the game camera's right
+
+def fx_trails():
+    trails = []
+    for s in (0, 1):   # before the burst, glow runs up the two seams
+        def seep(fr, s=s):
+            q = (9.6 if s == 0 else 13.2) + 3.0 * max(0.0, min(1.0, (fr - 3.0) / 7.0))
+            n, r = nrm(q, th0(q) + pi * s), C(q)[4]
+            return C(q)[0] + n * (r + 0.0), C(q)[0] + n * (r + 0.07)
+        trails.append(dict(seg=seep, window=(3.0, FB0), reach=1.0, sparks=0.07, fade=3.0, color=HOT))
+    for i in range(10):   # rays fanned in the plane that faces the camera
+        a = radians(i * 36 + 14)
+        dirv = (E_R * cos(a) + Z * sin(a) + V((0.5, -0.866, 0)) * 0.4).normalized()
+        ln = 1.25 if i % 2 else 0.8
+
+        def ray(fr, dirv=dirv, ln=ln):
+            u = max(0.0, (fr - FB0) / 3.5)
+            return CEN + dirv * (0.15 + 0.5 * u), CEN + dirv * (0.30 + ln * u ** 0.7)
+        trails.append(dict(seg=ray, window=(FB0, FB0 + 3.5), reach=0.9, sparks=0.09, fade=4.5, color=HOT, spark_size=1.5))
+    for i in range(14):   # a ring of light spreading from the column
+        def ring(fr, i=i):
+            u = max(0.0, min(1.0, (fr - FB0) / 6.0))
+            r = 0.35 + 1.15 * (1 - (1 - u) ** 2.2)
+            a0, a1 = radians(i * 360 / 14 - 13.5), radians(i * 360 / 14 + 13.5)
+            c = V((CEN.x, CEN.y, 1.0 + 0.2 * u))
+            return c + V((cos(a0) * r, sin(a0) * r, 0)), c + V((cos(a1) * r, sin(a1) * r, 0))
+        trails.append(dict(seg=ring, window=(FB0, FB0 + 6.0), reach=1.0, sparks=0.22, fade=4.5))
+    for i in range(8):   # embers thrown up, hanging in the air
+        a = radians(i * 67 + 10)
+        r = 0.3 + 0.5 * ((i * 37) % 10) / 10
+        f0 = FB0 + 0.5 + (i % 4)
+
+        def mote(fr, a=a, r=r, f0=f0):
+            u = max(0.0, min(1.0, (fr - f0) / 5.0))
+            p = CEN + V((cos(a) * r * u, sin(a) * r * u, 0.2 + 0.9 * u - 0.45 * u * u))
+            return p - Z * 0.05, p + Z * 0.05
+        trails.append(dict(seg=mote, window=(f0, f0 + 5.0), reach=1.0, sparks=0.06, fade=4.0))
+    return trails
+
+
+UNIT = dict(
+    slug='grave_burrower_shroud',
+    keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/grave_burrower_shroud_idle.png',
+    describe='a thick serpent reared in an S shape and wrapped head to tail in grey-beige burial bandages, bound with '
+             'dark iron chains, spiked iron collars, red leather belts with steel bat badges and lengths of ivory spine, '
+             'red glow in the tears of the bandages and behind the eye slit',
+    paint_style='coarse grey-beige burial bandages in overlapping diagonal turns with frayed edges, glowing red slits and '
+                'blood stains, dark iron chains and spiked collars, red leather belts with steel studs, steel bat badges, '
+                'ivory vertebrae and ribs.',
+    build=build,
+    materials=MATS,
+    limb_bones=(),
+    legs=[],
+    clips={'Idle': dict(frames=NI, pose=idle, loop=True),
+           'Hatch': dict(frames=NH, pose=hatch)},
+    frame=((0.12, -0.05, 1.45), 3.15),
+    fx=dict(clip='Hatch', color=FXC, trails=fx_trails()),
+)
+run(UNIT, __file__)

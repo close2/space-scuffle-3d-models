@@ -1,0 +1,23 @@
+{
+ "paint_side": {
+  "ref": [
+   "/home/cl/scratch/blender/grave_burrower_shroud/paint/ref_side.png",
+   "/home/cl/scratch/blender/grave_burrower_shroud/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view) and a painted illustration of the same subject in three-quarter view (a thick serpent reared in an S shape and wrapped head to tail in grey-beige burial bandages, bound with dark iron chains, spiked iron collars, red leather belts with steel bat badges and lengths of ivory spine, red glow in the tears of the bandages and behind the eye slit). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: coarse grey-beige burial bandages in overlapping diagonal turns with frayed edges, glowing red slits and blood stains, dark iron chains and spiked collars, red leather belts with steel studs, steel bat badges, ivory vertebrae and ribs. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_top": {
+  "ref": [
+   "/home/cl/scratch/blender/grave_burrower_shroud/paint/ref_top.png",
+   "/home/cl/scratch/blender/grave_burrower_shroud/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact top-down view) and a painted illustration of the same subject in three-quarter view (a thick serpent reared in an S shape and wrapped head to tail in grey-beige burial bandages, bound with dark iron chains, spiked iron collars, red leather belts with steel bat badges and lengths of ivory spine, red glow in the tears of the bandages and behind the eye slit). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: coarse grey-beige burial bandages in overlapping diagonal turns with frayed edges, glowing red slits and blood stains, dark iron chains and spiked collars, red leather belts with steel studs, steel bat badges, ivory vertebrae and ribs. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_front": {
+  "ref": [
+   "/home/cl/scratch/blender/grave_burrower_shroud/paint/ref_front.png",
+   "/home/cl/scratch/blender/grave_burrower_shroud/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact front view) and a painted illustration of the same subject in three-quarter view (a thick serpent reared in an S shape and wrapped head to tail in grey-beige burial bandages, bound with dark iron chains, spiked iron collars, red leather belts with steel bat badges and lengths of ivory spine, red glow in the tears of the bandages and behind the eye slit). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: coarse grey-beige burial bandages in overlapping diagonal turns with frayed edges, glowing red slits and blood stains, dark iron chains and spiked collars, red leather belts with steel studs, steel bat badges, ivory vertebrae and ribs. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ }
+}
