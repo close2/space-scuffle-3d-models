@@ -478,7 +478,7 @@ def build_wing(b, s):
         c = mix(MEMB, MEMB_D, 0.6 * abs(cos(pi * u)) ** 3 + 0.15 * sin(t * 9 + u * 5) ** 2)
         c = mix(c, RED_L, 0.3 * sin(pi * u) * ss(0.2, 0.9, t))
         c = mix(c, MEMB_D, 0.5 * ss(0.85, 1.0, t))
-        return mix(c, MEMB_D, 0.45) if face > 0 else c       # the rear face is darker
+        return mix(L(0.33, 0.05, 0.07), L(0.17, 0.03, 0.05), 0.7 * abs(cos(pi * u)) ** 2 + 0.3 * ss(0.8, 1.0, t))       # no paint view sees the rear face: match the painted dark crimson front
 
     def mw(u, t):
         f = ss(0.30, 0.72, t)
