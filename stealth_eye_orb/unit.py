@@ -17,7 +17,7 @@ PURPLE = L(0.52, 0.36, 0.72); PURPLE_D = L(0.33, 0.22, 0.50); PURPLE_L = L(0.70,
 GUNM = L(0.36, 0.37, 0.42); DARK = L(0.12, 0.11, 0.15); BRASS = L(0.62, 0.58, 0.50)
 VIOLET = L(0.70, 0.30, 0.96); VCORE = L(0.93, 0.78, 1.0); CYAN = L(0.35, 0.70, 0.95)
 GLASS_C = L(0.88, 0.94, 1.0); GLASS_V = L(0.86, 0.76, 1.0)
-HULL, JOINT, GLOW, CORE, GLASS, RING, CRYSTAL = range(7)
+HULL, JOINT, GLOW, CORE, GLASS, RING, CRYSTAL, GEM = range(8)
 MATS = [dict(name='Hull', rough=0.3, coat=0.5, metallic=0.1),
         dict(name='Joint', rough=0.5, coat=0.15, metallic=0.5),
         dict(name='Glow', color=VIOLET, emit=0.8, rough=0.25),
@@ -26,7 +26,9 @@ MATS = [dict(name='Hull', rough=0.3, coat=0.5, metallic=0.1),
         dict(name='Glass', rough=0.03, coat=0.25, emit=0.08, paint=False),
         # the turning iris and gear keep their exactly periodic vertex colours
         dict(name='Ring', rough=0.45, coat=0.2, metallic=0.3, paint=False),
-        dict(name='Crystal', color=L(0.50, 0.15, 0.86), emit=1.3, rough=0.2)]
+        dict(name='Crystal', color=L(0.50, 0.15, 0.86), emit=0.6, rough=0.2),
+        # the lens and the diamond crystals take the paint (their painted facets) and glow with it
+        dict(name='Gem', rough=0.2, coat=0.6, emit=0.4)]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 ZC = 1.2            # height of the sphere's centre: the nozzles end about 0.55 above the ground
 R = 0.58            # radius of the glass sphere
@@ -41,6 +43,13 @@ def materials():
     p.inputs['IOR'].default_value = 1.06
     return out
 unitkit.materials = materials
+
+_use_atlas = unitkit.use_atlas
+def use_atlas(ob):
+    """The kit shows a share of the atlas unlit; on the unpainted glass shell that turns it milky, so undo it there."""
+    _use_atlas(ob)
+    ob.data.materials[GLASS].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0.08
+unitkit.use_atlas = use_atlas
 
 def P(a, psi, r=R):
     """Point at polar angle a (degrees from +X, the eye's axis), psi degrees round that axis from +Y toward +Z."""
@@ -80,8 +89,8 @@ def gem(b, c, nrm, axis, ln, wd, bone_, frame_bone):
         b.tube([m - axis * ln * k, m, m + axis * ln * k], [tiny, (wd * k, 0.004 + top), tiny], bn, color, up=nrm, e=1.0, n=8,
                capk=0.3, mat=mat)
     pyr(1.36, h * 0.35, lambda t, th_, co: mix(PURPLE, PURPLE_D, ss(0.3, 0.9, abs(2 * t - 1))), HULL, frame_bone)
-    pyr(1.0, h * 0.8, VIOLET, GLOW, bone_)
-    pyr(0.5, h * 1.0, VCORE, CORE, bone_)
+    pyr(1.0, h * 0.8, VIOLET, GEM, bone_)
+    pyr(0.5, h * 1.0, mix(VIOLET, VCORE, 0.6), GEM, bone_)
 
 # ------------------------------------------------------------------ shell and core
 def glass_col(t, th, co):
@@ -141,9 +150,9 @@ def build_eye(b):
          lambda t, th, co: mix(mix(SILVER_D, PURPLE, 0.35 + 0.5 * t), DARK, ss(0.90, 0.99, abs(cos(th * NIRIS / 2)))), n=96, mat=RING)
     # lens: a faceted glowing dome with a pale heart
     lx = 1.055 * R * cos(radians(17)); lr = 1.055 * R * sin(radians(17))
-    revx(b, [(lx - 0.01, lr), (lx + 0.035, lr * 0.86), (lx + 0.06, lr * 0.62)], 'lens', VIOLET, n=10, mat=CRYSTAL)
-    revx(b, [(lx + 0.06, lr * 0.62), (lx + 0.075, lr * 0.36)], 'lens', VIOLET, n=10, mat=GLOW, caps=(False, True), capk=0.15)
-    revx(b, [(lx + 0.074, lr * 0.30), (lx + 0.084, lr * 0.16)], 'lens', VCORE, n=10, mat=CORE, caps=(False, True), capk=0.2)
+    revx(b, [(lx - 0.01, lr), (lx + 0.035, lr * 0.86), (lx + 0.06, lr * 0.62)], 'lens', VIOLET, n=10, mat=GEM)
+    revx(b, [(lx + 0.06, lr * 0.62), (lx + 0.075, lr * 0.36)], 'lens', VIOLET, n=10, mat=GEM, caps=(False, True), capk=0.15)
+    revx(b, [(lx + 0.074, lr * 0.30), (lx + 0.084, lr * 0.16)], 'lens', mix(VIOLET, VCORE, 0.6), n=10, mat=GEM, caps=(False, True), capk=0.2)
 
 CLAMPS = (42.0, -42.0)   # round the eye's axis, on the left side; the mirror gives the other two
 CLAMP_OPEN = {}          # bone -> hinge axis
@@ -440,15 +449,16 @@ def fx_trails():
 
 def violet_bloom(path):
     """The kit's bloom, limited to very bright saturated violet pixels (the lens, the scan pulses, the crystals):
-    the stock one also blooms the sun's highlights on the pale silver and the glass."""
+    the stock one also blooms the sun's highlights on the pale silver and the glass. Kept weak: at the stock strength
+    the crystal inside the shell and the painted lens washed out to pink-white in every Attack frame."""
     import numpy as np
     from PIL import Image, ImageFilter
     a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
     mx, mn = a.max(2, keepdims=True), a.min(2, keepdims=True)
-    bright = a * np.clip((mx - 0.84) / 0.16, 0, 1) * np.clip(((mx - mn) / np.maximum(mx, 1e-3) - 0.22) / 0.2, 0, 1)
+    bright = a * np.clip((mx - 0.90) / 0.10, 0, 1) * np.clip(((mx - mn) / np.maximum(mx, 1e-3) - 0.22) / 0.2, 0, 1)
     bright = bright * ((a[:, :, 2:3] > a[:, :, 1:2] * 1.18) & (a[:, :, 0:1] > a[:, :, 1:2] * 1.04))
     b = Image.fromarray((bright * 255).astype(np.uint8))
-    glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.5), (16, 0.6), (40, 0.5)))
+    glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.30), (16, 0.25), (40, 0.15)))
     Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
 
 unitkit.bloom = violet_bloom
