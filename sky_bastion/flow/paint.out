@@ -1,5 +1,5 @@
-FAIL paint_side RuntimeError('no new image after 400 s')
-FAIL paint_side_body RuntimeError('no new image after 400 s')
-FAIL paint_top RuntimeError('no new image after 400 s')
-FAIL paint_front RuntimeError('no new image after 400 s')
+done paint_side 100 (2720, 1530) RGB transparent share 0.00
+done paint_side_body 108 (2720, 1530) RGB transparent share 0.00
+done paint_top 94 (2720, 1530) RGB transparent share 0.00
+done paint_front 96 (2720, 1530) RGB transparent share 0.00
 ALL_DONE

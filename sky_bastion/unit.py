@@ -26,7 +26,7 @@ PLATE, DARK, GLOWM, ROTOR, CORE = range(5)
 MATS = [
     dict(name='Plate', rough=0.5, coat=0.1, metallic=0.45),
     dict(name='Gunmetal', rough=0.38, coat=0.1, metallic=0.85),
-    dict(name='Glow', color=CYAN, emit=3.0, rough=0.3),
+    dict(name='Glow', color=L(0.22, 0.74, 0.86), emit=2.0, rough=0.3),     # dimmed: flat neon beside the painted plates
     dict(name='Rotor', rough=0.4, coat=0.1, metallic=0.8, paint=False),
     dict(name='GlowCore', color=CYAN_L, emit=3.5, rough=0.3),
 ]
@@ -306,7 +306,7 @@ def build_fan(b, s):
             rivet(b, C + u * (R_OUT + 0.045) + Z * dz, u, fan)
     # rotor: hub with a pointed spinner, twelve overlapping pitched blades (exactly twelve-fold symmetric)
     hub = [(0.16, -0.08), (0.165, -0.01), (0.145, 0.035), (0.085, 0.085), (0.035, 0.13)]
-    b.tube([C + Z * z for r, z in hub], [r for r, z in hub], rot, lambda t, th, co: mix(STEEL_D, STEEL_L, ss(0.2, 1.0, t)), n=24, up=X, mat=ROTOR,
+    b.tube([C + Z * z for r, z in hub], [r for r, z in hub], rot, lambda t, th, co: mix(GUN, STEEL, ss(0.2, 1.0, t)), n=24, up=X, mat=ROTOR,
            capk=0.3)
     for i in range(NBLADE):
         a = 2 * pi * i / NBLADE
@@ -315,7 +315,7 @@ def build_fan(b, s):
         base = C - Z * 0.02
         b.tube([base + u * 0.12, base + u * 0.23, base + u * (R_IN - 0.06), base + u * (R_IN - 0.014)],
                [(0.05, 0.008), (0.08, 0.008), (0.138, 0.007), (0.13, 0.006)], rot,
-               lambda t, th, co: mix(GUN, STEEL_L, 0.5 + 0.5 * cos(th)), up=up, e=2.5, n=8, mat=ROTOR, capk=0.2)
+               lambda t, th, co: mix(GUN, STEEL, 0.5 + 0.5 * cos(th)), up=up, e=2.5, n=8, mat=ROTOR, capk=0.2)
     b.side = 1
 
 def build(b):
