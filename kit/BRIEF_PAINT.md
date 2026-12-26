@@ -23,7 +23,9 @@ Steps
    <slug> glb`.
 
 If Flow fails
-- "usage limit", signed out, or no picture after the driver's wait: stop using Flow at once and do not retry.
+- A single `no new image after 400 s` or a picture of another unit (the known name shift) is an ordinary Flow
+  hiccup: delete the wrong picture and rerun that one view (at most 3 attempts per picture).
+- `Flow usage limit reached`, signed out, or two timeouts in a row: stop using Flow at once and do not retry.
 - If fewer than two usable paint views exist, leave the unit exactly as it was: do not bake, and restore the
   unpainted outputs with `nopaint stills` and `nopaint glb` if you changed them. Say so in the report.
 
