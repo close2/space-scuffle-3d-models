@@ -20,7 +20,7 @@ EMBER = L(1.0, 0.10, 0.05)
 MATS = [
     dict(name='Bone', rough=0.55, coat=0.15),
     dict(name='Leather', rough=0.7, coat=0.1),
-    dict(name='Glow', color=EMBER, emit=3.0, rough=0.3),
+    dict(name='Glow', color=EMBER, emit=1.7, rough=0.3),
     dict(name='Iron', rough=0.42, coat=0.2, metallic=0.7),
     dict(name='Scale', rough=0.45, coat=0.3),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.3, coat=0.5, tile=0.35),
