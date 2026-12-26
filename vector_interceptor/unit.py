@@ -16,8 +16,9 @@ ARMOR, METAL, GLOWM, FLAME = 0, 1, 2, 3
 MATS = [
     dict(name='Armor', rough=0.5, coat=0.15, metallic=0.4),
     dict(name='Metal', rough=0.45, coat=0.05, metallic=0.5),
-    dict(name='Glow', color=CYAN, emit=2.4, rough=0.3),
-    dict(name='Flame', color=L(0.22, 0.88, 1.0), emit=3.0, rough=0.3),
+    # the lenses and flames take paint (no constant `color`): as constant neon they looked flat beside the painted hull
+    dict(name='Glow', emit=1.6, rough=0.3),
+    dict(name='Flame', emit=2.0, rough=0.3),
 ]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 
@@ -180,7 +181,8 @@ def build_nacelle(b, s):
            mod=lambda t, th: 1 + 0.035 * (cos(th * 6) > 0.6))
     b.tube([NOZ - X * 0.40, NOZ - X * 0.39, NOZ - X * 0.27], [0.155, 0.135, 0.12], nz, BLACK, n=24, mat=METAL, up=Z, caps=(False, True), capk=0.02)
     cy(b, NOZ - X * 0.285, X * 0.008, 0.10, nz, CYAN, up=Z, mat=GLOWM, n=20)
-    b.tube([FL0 + X * 0.21, FL0 + X * 0.10, FL0 - X * 0.10, FL0 - X * 0.34], [0.085, 0.10, 0.075, 0.006], fl, CYAN, n=14, k=10, up=Z,
+    b.tube([FL0 + X * 0.21, FL0 + X * 0.10, FL0 - X * 0.10, FL0 - X * 0.34], [0.085, 0.10, 0.075, 0.006], fl,
+           lambda t, th, co: tuple(V(L(0.78, 0.97, 1.0)).lerp(V(L(0.22, 0.88, 1.0)), min(1.0, t * 1.4))), n=14, k=10, up=Z,
            mat=FLAME, capk=0.3)
 
 # ------------------------------------------------------------------ wings

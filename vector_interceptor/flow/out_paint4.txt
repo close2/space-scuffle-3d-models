@@ -1,0 +1,4 @@
+done paint_side 76 (2720, 1530) RGB transparent share 0.00
+done paint_top 80 (2720, 1530) RGB transparent share 0.00
+done paint_front 79 (2720, 1530) RGB transparent share 0.00
+ALL_DONE
