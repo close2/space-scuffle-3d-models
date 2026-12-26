@@ -1,0 +1,23 @@
+{
+ "paint_side": {
+  "ref": [
+   "/home/cl/scratch/blender/necro_mortar_shroud/paint/ref_side.png",
+   "/home/cl/scratch/blender/necro_mortar_shroud/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view) and a painted illustration of the same subject in three-quarter view (an upright egg-shaped sack of grey shroud cloth with glowing red stitched seams, bound with red leather belts carrying glowing red runes and dark studded iron bands, bristling with cream bone spikes, a spine bone sewn up its front, a small bat-winged skeleton badge on its flank, and a dark iron mortar barrel held by iron clamps rising out of its torn top). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: coarse grey-beige shroud linen with deep folds and frayed torn edges, seams sewn with tan thread over a glowing red line, dark red leather belts with bright glowing red runes, forged dark grey iron bands with pyramid studs and worn pale edges, cream old bone spikes with brown bases, a dark riveted iron cannon barrel with a hollow muzzle. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_top": {
+  "ref": [
+   "/home/cl/scratch/blender/necro_mortar_shroud/paint/ref_top.png",
+   "/home/cl/scratch/blender/necro_mortar_shroud/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact top-down view) and a painted illustration of the same subject in three-quarter view (an upright egg-shaped sack of grey shroud cloth with glowing red stitched seams, bound with red leather belts carrying glowing red runes and dark studded iron bands, bristling with cream bone spikes, a spine bone sewn up its front, a small bat-winged skeleton badge on its flank, and a dark iron mortar barrel held by iron clamps rising out of its torn top). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: coarse grey-beige shroud linen with deep folds and frayed torn edges, seams sewn with tan thread over a glowing red line, dark red leather belts with bright glowing red runes, forged dark grey iron bands with pyramid studs and worn pale edges, cream old bone spikes with brown bases, a dark riveted iron cannon barrel with a hollow muzzle. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_front": {
+  "ref": [
+   "/home/cl/scratch/blender/necro_mortar_shroud/paint/ref_front.png",
+   "/home/cl/scratch/blender/necro_mortar_shroud/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact front view) and a painted illustration of the same subject in three-quarter view (an upright egg-shaped sack of grey shroud cloth with glowing red stitched seams, bound with red leather belts carrying glowing red runes and dark studded iron bands, bristling with cream bone spikes, a spine bone sewn up its front, a small bat-winged skeleton badge on its flank, and a dark iron mortar barrel held by iron clamps rising out of its torn top). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: coarse grey-beige shroud linen with deep folds and frayed torn edges, seams sewn with tan thread over a glowing red line, dark red leather belts with bright glowing red runes, forged dark grey iron bands with pyramid studs and worn pale edges, cream old bone spikes with brown bases, a dark riveted iron cannon barrel with a hollow muzzle. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ }
+}
