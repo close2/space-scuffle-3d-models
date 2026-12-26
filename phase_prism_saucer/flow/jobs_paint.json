@@ -1,0 +1,23 @@
+{
+ "paint_side": {
+  "ref": [
+   "/home/cl/scratch/blender/phase_prism_saucer/paint/ref_side.png",
+   "/home/cl/scratch/blender/phase_prism_saucer/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view) and a painted illustration of the same subject in three-quarter view (a levitating alien crystalline dropship: a long silver hull with purple trim, a huge faceted violet crystal amidships, a shield-shaped nose plate, a fan of pointed fin plates over the stern, a barrel-shaped lift turbine on a swept arm on each side, small guns under the nose and four diamond crystal shards floating around it). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: polished silver-white armour plates with fine panel lines and engraved scrolls, violet-purple trim borders, a large faceted glowing violet crystal, small glowing violet diamond gems set in purple frames, dark gunmetal belly, turbine intakes and guns. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_top": {
+  "ref": [
+   "/home/cl/scratch/blender/phase_prism_saucer/paint/ref_top.png",
+   "/home/cl/scratch/blender/phase_prism_saucer/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact top-down view) and a painted illustration of the same subject in three-quarter view (a levitating alien crystalline dropship: a long silver hull with purple trim, a huge faceted violet crystal amidships, a shield-shaped nose plate, a fan of pointed fin plates over the stern, a barrel-shaped lift turbine on a swept arm on each side, small guns under the nose and four diamond crystal shards floating around it). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: polished silver-white armour plates with fine panel lines and engraved scrolls, violet-purple trim borders, a large faceted glowing violet crystal, small glowing violet diamond gems set in purple frames, dark gunmetal belly, turbine intakes and guns. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_front": {
+  "ref": [
+   "/home/cl/scratch/blender/phase_prism_saucer/paint/ref_front.png",
+   "/home/cl/scratch/blender/phase_prism_saucer/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact front view) and a painted illustration of the same subject in three-quarter view (a levitating alien crystalline dropship: a long silver hull with purple trim, a huge faceted violet crystal amidships, a shield-shaped nose plate, a fan of pointed fin plates over the stern, a barrel-shaped lift turbine on a swept arm on each side, small guns under the nose and four diamond crystal shards floating around it). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: polished silver-white armour plates with fine panel lines and engraved scrolls, violet-purple trim borders, a large faceted glowing violet crystal, small glowing violet diamond gems set in purple frames, dark gunmetal belly, turbine intakes and guns. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ }
+}

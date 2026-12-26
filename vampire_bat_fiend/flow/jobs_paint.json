@@ -1,0 +1,30 @@
+{
+ "paint_side": {
+  "ref": [
+   "/home/cl/scratch/blender/vampire_bat_fiend/paint/ref_side.png",
+   "/home/cl/scratch/blender/vampire_bat_fiend/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view) and a painted illustration of the same subject in three-quarter view (a flying humanoid bat-fiend with wide crimson membrane wings, horns, big ears, glowing red eyes and long fangs, wearing a beast-skull pauldron, leather straps, steel bracers and hip plates with glowing red runes). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: dark purple-brown fur, lighter purplish skin on chest and hands, crimson leathery wing membranes with dark finger bones and tan claws, cream bone skull and charms, grey steel plates with dark red panels and glowing red runes, dark red leather straps, tattered brown loincloth, glowing red eyes, white fangs. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_side_body": {
+  "ref": [
+   "/home/cl/scratch/blender/vampire_bat_fiend/paint/ref_side_body.png",
+   "/home/cl/scratch/blender/vampire_bat_fiend/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view of the body alone, with the limbs deliberately left out) and a painted illustration of the same subject in three-quarter view (a flying humanoid bat-fiend with wide crimson membrane wings, horns, big ears, glowing red eyes and long fangs, wearing a beast-skull pauldron, leather straps, steel bracers and hip plates with glowing red runes). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: dark purple-brown fur, lighter purplish skin on chest and hands, crimson leathery wing membranes with dark finger bones and tan claws, cream bone skull and charms, grey steel plates with dark red panels and glowing red runes, dark red leather straps, tattered brown loincloth, glowing red eyes, white fangs. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Do not add the missing limbs: the body stays without them, exactly as rendered. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_top": {
+  "ref": [
+   "/home/cl/scratch/blender/vampire_bat_fiend/paint/ref_top.png",
+   "/home/cl/scratch/blender/vampire_bat_fiend/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact top-down view) and a painted illustration of the same subject in three-quarter view (a flying humanoid bat-fiend with wide crimson membrane wings, horns, big ears, glowing red eyes and long fangs, wearing a beast-skull pauldron, leather straps, steel bracers and hip plates with glowing red runes). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: dark purple-brown fur, lighter purplish skin on chest and hands, crimson leathery wing membranes with dark finger bones and tan claws, cream bone skull and charms, grey steel plates with dark red panels and glowing red runes, dark red leather straps, tattered brown loincloth, glowing red eyes, white fangs. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_front": {
+  "ref": [
+   "/home/cl/scratch/blender/vampire_bat_fiend/paint/ref_front.png",
+   "/home/cl/scratch/blender/vampire_bat_fiend/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact front view) and a painted illustration of the same subject in three-quarter view (a flying humanoid bat-fiend with wide crimson membrane wings, horns, big ears, glowing red eyes and long fangs, wearing a beast-skull pauldron, leather straps, steel bracers and hip plates with glowing red runes). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: dark purple-brown fur, lighter purplish skin on chest and hands, crimson leathery wing membranes with dark finger bones and tan claws, cream bone skull and charms, grey steel plates with dark red panels and glowing red runes, dark red leather straps, tattered brown loincloth, glowing red eyes, white fangs. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ }
+}

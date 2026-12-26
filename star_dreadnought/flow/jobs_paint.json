@@ -1,0 +1,23 @@
+{
+ "paint_side": {
+  "ref": [
+   "/home/cl/scratch/blender/star_dreadnought/paint/ref_side.png",
+   "/home/cl/scratch/blender/star_dreadnought/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact side view) and a painted illustration of the same subject in three-quarter view (a huge flying battleship: a long boxy hull of chamfered yellow and blue armour plates over grey and rust-brown machinery, a big cannon barrel in the nose between two yellow pods with cyan lamps, a bridge tower with a cyan window strip, two deck cranes, many small twin-barrel gun turrets and engine nozzles at the stern). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: worn industrial yellow and blue armour plates with rivets, chipped edges and black-yellow hazard stripes, grey steel frames, rust-brown machinery, dark gunmetal barrels, glowing cyan lamps and windows, blue-white engine glow. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_top": {
+  "ref": [
+   "/home/cl/scratch/blender/star_dreadnought/paint/ref_top.png",
+   "/home/cl/scratch/blender/star_dreadnought/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact top-down view) and a painted illustration of the same subject in three-quarter view (a huge flying battleship: a long boxy hull of chamfered yellow and blue armour plates over grey and rust-brown machinery, a big cannon barrel in the nose between two yellow pods with cyan lamps, a bridge tower with a cyan window strip, two deck cranes, many small twin-barrel gun turrets and engine nozzles at the stern). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: worn industrial yellow and blue armour plates with rivets, chipped edges and black-yellow hazard stripes, grey steel frames, rust-brown machinery, dark gunmetal barrels, glowing cyan lamps and windows, blue-white engine glow. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ },
+ "paint_front": {
+  "ref": [
+   "/home/cl/scratch/blender/star_dreadnought/paint/ref_front.png",
+   "/home/cl/scratch/blender/star_dreadnought/flow/keyframe_grey.png"
+  ],
+  "prompt": "Two pictures are given: a plain 3D render (an exact front view) and a painted illustration of the same subject in three-quarter view (a huge flying battleship: a long boxy hull of chamfered yellow and blue armour plates over grey and rust-brown machinery, a big cannon barrel in the nose between two yellow pods with cyan lamps, a bridge tower with a cyan window strip, two deck cranes, many small twin-barrel gun turrets and engine nozzles at the stern). Repaint the 3D render as a finished hand-painted game illustration with exactly the painting style, colours, materials and surface detail of the illustration: worn industrial yellow and blue armour plates with rivets, chipped edges and black-yellow hazard stripes, grey steel frames, rust-brown machinery, dark gunmetal barrels, glowing cyan lamps and windows, blue-white engine glow. Thin dark outlines, painted highlights and shading. This is a paint-over: keep the geometry of the 3D render exactly. Every part stays at exactly the same position, size, angle and outline as in the render, the same pose, the same framing, nothing moved, added, removed, enlarged or redrawn in another perspective. Flat even #808080 grey background, no ground, no cast shadow, no text."
+ }
+}
