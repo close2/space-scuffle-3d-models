@@ -19,11 +19,13 @@ GREY = L(0.46, 0.45, 0.44); GREY_L = L(0.62, 0.61, 0.59); GREY_D = L(0.27, 0.26,
 RUST = L(0.42, 0.31, 0.25); DARK = L(0.11, 0.11, 0.12); BLACK = L(0.05, 0.05, 0.055)
 CYAN = L(0.40, 0.92, 1.0); CCORE = L(0.85, 1.0, 1.0); FLAME = L(0.45, 0.75, 1.0); EMBER = L(1.0, 0.62, 0.30)
 PLATE, GUN, GLOW, CORE, FLAMEM, EMBERM = range(6)
+# Glow and GlowCore take the paint (lamps, windows); Flame keeps its vertex colours: a pale root fading to blue
+FLAME_G = lambda t, th, co: mix(L(0.80, 0.95, 1.0), L(0.22, 0.50, 0.95), ss(0.05, 0.9, t))
 MATS = [dict(name='Plate', rough=0.55, coat=0.1, metallic=0.3),
         dict(name='Gunmetal', rough=0.42, coat=0.1, metallic=0.8),
-        dict(name='Glow', color=CYAN, emit=1.3, rough=0.3),
-        dict(name='GlowCore', color=CCORE, emit=1.5, rough=0.3),
-        dict(name='Flame', color=FLAME, emit=1.6, rough=0.3),
+        dict(name='Glow', emit=0.9, rough=0.3),
+        dict(name='GlowCore', emit=1.1, rough=0.3),
+        dict(name='Flame', emit=1.0, rough=0.3, paint=False),
         dict(name='Ember', color=EMBER, emit=2.6, rough=0.3)]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 ZC = 1.75            # height of the hull's axis: the belly guns hang about 1.25 above the ground
@@ -354,7 +356,7 @@ def build_engines(b):
         b.tube([(EX, EY, EZ), (EX + 0.05, EY, EZ)], [0.225, 0.14], 'hull', DARK, n=20, mat=GUN, caps=(False, False))
         b.blob((EX + 0.045, EY, EZ), X * 0.02, 0.15, 0.15, 'hull', FLAME, up=Z, n=16, k=5, mat=FLAMEM)
         b.blob((EX + 0.03, EY, EZ), X * 0.02, 0.08, 0.08, 'hull', CCORE, up=Z, n=12, k=5, mat=CORE)
-        b.tube([(EX + 0.03, EY, EZ), (EX - 0.07, EY, EZ), (EX - 0.16, EY, EZ), (EX - 0.27, EY, EZ)], [0.14, 0.13, 0.08, 0.012], fn, FLAME,
+        b.tube([(EX + 0.03, EY, EZ), (EX - 0.07, EY, EZ), (EX - 0.16, EY, EZ), (EX - 0.27, EY, EZ)], [0.14, 0.13, 0.08, 0.012], fn, FLAME_G,
                n=14, k=9, mat=FLAMEM, capk=1.0)
         b.tube([(EX + 0.03, EY, EZ), (EX - 0.05, EY, EZ), (EX - 0.11, EY, EZ), (EX - 0.18, EY, EZ)], [0.07, 0.07, 0.045, 0.008], fn, CCORE,
                n=10, k=7, mat=CORE, capk=1.0)
@@ -370,7 +372,7 @@ def build_engines(b):
                mod=lambda t, th: OCT(t, th) * (1 + 0.10 * (t > 0.9) * (cos(4 * th) > 0)), mat=GUN)
         b.tube([VB, VB - d * 0.05], [0.16, 0.10], 'hull', DARK, n=16, up=up, mat=GUN, caps=(False, False))
         b.blob(VB - d * 0.045, d * 0.02, 0.105, 0.105, 'hull', FLAME, up=up, n=12, k=5, mat=FLAMEM)
-        b.tube([VB - d * 0.03, VB + d * 0.05, VB + d * 0.11, VB + d * 0.19], [0.095, 0.09, 0.055, 0.01], vn, FLAME, n=12, k=8, mat=FLAMEM,
+        b.tube([VB - d * 0.03, VB + d * 0.05, VB + d * 0.11, VB + d * 0.19], [0.095, 0.09, 0.055, 0.01], vn, FLAME_G, n=12, k=8, mat=FLAMEM,
                capk=1.0, up=up)
         b.tube([VB - d * 0.03, VB + d * 0.04, VB + d * 0.08, VB + d * 0.13], [0.045, 0.045, 0.03, 0.008], vn, EMBER, n=8, k=6, mat=EMBERM,
                capk=1.0, up=up)
