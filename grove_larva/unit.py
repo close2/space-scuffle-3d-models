@@ -13,17 +13,18 @@ SKIN = L(0.66, 0.78, 0.50); SKIN_L = L(0.83, 0.89, 0.62); SKIN_D = L(0.40, 0.55,
 SKIN_T = L(0.50, 0.70, 0.60); BELLY_C = L(0.74, 0.80, 0.56)
 FACE = L(0.80, 0.86, 0.60); BLUSH = L(0.86, 0.74, 0.50)
 SPOT = L(0.96, 0.60, 0.16); SPOT_L = L(1.0, 0.80, 0.40); SPOT_R = L(0.42, 0.50, 0.26)
-BARK = L(0.50, 0.36, 0.28); BARK_L = L(0.70, 0.52, 0.38); BARK_D = L(0.30, 0.22, 0.20)
-SLATE = L(0.47, 0.44, 0.40); SLATE_L = L(0.58, 0.60, 0.50)
+BARK = L(0.36, 0.26, 0.21); BARK_L = L(0.64, 0.50, 0.38); BARK_D = L(0.18, 0.14, 0.13)
+SLATE = L(0.27, 0.25, 0.27); SLATE_L = L(0.38, 0.33, 0.31)
 TWIG = L(0.46, 0.42, 0.22); TWIG_L = L(0.52, 0.60, 0.28)
 CLAW = L(0.62, 0.60, 0.34); CLAW_D = L(0.30, 0.26, 0.14)
 SLIME = L(0.62, 0.95, 0.30)
 GEM = L(0.30, 1.0, 0.16)
 
 MATS = [
-    dict(name='Plate', tex='carapace', normal=1.6, rough=0.45, coat=0.4, tile=0.5),
+    dict(name='Plate', tex='bark', normal=1.6, rough=0.45, coat=0.4, tile=0.5),
     dict(name='Eye', tex='eye', normal=0.9, rough=0.15, coat=1.0, emit=0.2, tile=0.3),
-    dict(name='Glow', color=GEM, emit=1.5, rough=0.25),
+    # no constant colour: the gems take the paint (rims, highlights), with GEM as the fallback where no view sees
+    dict(name='Glow', emit=0.8, rough=0.25, coat=0.8),
     dict(name='Leaf', tex='leaf', normal=1.5, rough=0.5, coat=0.15),
     dict(name='Skin', rough=0.46, coat=0.35),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.3, coat=0.5, tile=0.35),
@@ -364,6 +365,35 @@ def idle(f):
     lifts[3] = 0.4 * ss(0.6, 1.0, sin(w * 2 + 2.0))
     common(w, fk, lifts)
     return fk, planted, scales
+
+def bake_dark_plates(ob, R=2048):
+    """The kit's bake, then the bark plates pushed towards the keyframe's dark slate-brown: Flow paints them a
+    mid grey-brown with moss, which reads too light and too green from the game camera."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+    _kit_bake(ob, R)
+    me = ob.data
+    me.calc_loop_triangles()
+    ua = me.uv_layers['Atlas'].data
+    idx = Image.new('L', (R, R), 255)
+    dr = ImageDraw.Draw(idx)
+    for t in me.loop_triangles:
+        dr.polygon([(ua[l].uv[0] * R, (1 - ua[l].uv[1]) * R) for l in t.loops], fill=t.material_index)
+    idx = np.asarray(idx)
+    near = np.asarray(Image.fromarray(((idx == PLATE) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(17))) > 0
+    sel = (idx == PLATE) | (near & (idx == 255))
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tex', 'atlas.png')
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
+    c = a[sel]
+    lum = c @ np.array([0.3, 0.59, 0.11], np.float32)
+    c = lum[:, None] + (c - lum[:, None]) * 0.8
+    a[sel] = np.clip(c, 0, 1) ** 1.3 * np.array([0.86, 0.83, 0.88], np.float32)
+    Image.fromarray((a * 255).astype(np.uint8)).save(path)
+    print('PAINT plates darkened: %d texels' % int(sel.sum()), flush=True)
+
+import unitkit
+_kit_bake = unitkit.bake_atlas
+unitkit.bake_atlas = bake_dark_plates
 
 UNIT = dict(
     slug='grove_larva',
