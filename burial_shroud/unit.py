@@ -1,0 +1,373 @@
+"""Burial Shroud (crimson coven morph stage): a grub bound upright in burial cloth, ropes, belts and bones.
+Immobile: clips are Idle (loop) and Hatch (the cloth splits down the front tear and falls away).
+Run: ../kit/unit.sh burial_shroud nopaint stills quick"""
+import sys, os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
+from unitkit import *
+from math import exp, atan2
+
+MATS = [
+    dict(name='Cloth', rough=0.9, coat=0.0),
+    dict(name='Flesh', rough=0.45, coat=0.4),
+    dict(name='Glow', color=L(1.0, 0.16, 0.10), emit=2.2, rough=0.4),
+    dict(name='Rope', rough=0.8, coat=0.0),
+    dict(name='Leather', rough=0.6, coat=0.1),
+    dict(name='Bone', rough=0.4, coat=0.3),
+    dict(name='Metal', rough=0.35, coat=0.2, metallic=0.9),
+]
+CLOTH, FLESH, GLOWM, ROPEM, LEATHER, BONEM, METAL = range(7)
+
+C_LIGHT, C_SHADE, C_SLATE = L(0.76, 0.72, 0.63), L(0.46, 0.43, 0.39), L(0.47, 0.49, 0.54)
+C_STAIN, C_INNER = L(0.50, 0.22, 0.18), L(0.36, 0.16, 0.14)
+ROPE, ROPE_D, CORD = L(0.58, 0.45, 0.28), L(0.38, 0.28, 0.17), L(0.72, 0.18, 0.15)
+HIDE, HIDE_D = L(0.50, 0.31, 0.21), L(0.33, 0.20, 0.14)
+IVORY, IVORY_D = L(0.95, 0.90, 0.74), L(0.74, 0.64, 0.46)
+STEEL, STEEL_L = L(0.50, 0.52, 0.58), L(0.78, 0.80, 0.86)
+
+# ------------------------------------------------------------------ shape
+CAM = atan2(GAME_VIEW[1], GAME_VIEW[0])   # azimuth of the game camera: the torn seam faces it
+TOP, Z_BASE, Z_HOOD = 2.30, 0.50, 1.88    # the shell is cut into base cup, two halves and hood
+# binding rings: (centre height, tilt, azimuth of the high point, kind)
+RINGS = [
+    (2.03, 0.10, CAM + pi / 2, 'rope'), (2.03, 0.10, CAM - pi / 2, 'rope'),
+    (1.76, 0.04, CAM + 2.2, 'belt'),
+    (1.47, 0.13, CAM + pi / 2, 'rope'), (1.30, 0.15, CAM - pi / 2, 'rope'),
+    (0.98, 0.10, CAM + 1.9, 'rope'), (0.86, 0.09, CAM - 1.2, 'rope'),
+    (0.65, 0.04, CAM - 2.0, 'belt'),
+    (0.36, 0.045, CAM + pi / 2, 'cord'), (0.30, 0.045, CAM - pi / 2, 'cord'), (0.24, 0.02, CAM, 'cord'),
+]
+TEARS = [(0.78, 0.07, 0.6), (1.08, 0.09, 0.9), (1.38, 0.10, 1.0), (1.63, 0.05, 0.55)]
+
+def prof(z):
+    """Radius of the bundle at height z: widest above the middle, flat on the ground, domed on top."""
+    s = (z - 1.25) / (1.05 if z > 1.25 else 1.45)
+    return 0.60 * max(1 - abs(s) ** 2.6, 1e-5) ** (1 / 2.2)
+
+def ring_z(ring, th):
+    return ring[0] + ring[1] * cos(th - ring[2])
+
+def fold(th, z):
+    return (0.048 * sin(3 * th + 4.5 * z + 1) + 0.024 * sin(7 * th - 6 * z) + 0.012 * sin(13 * th + 9 * z + 2)) * ss(TOP, TOP - 0.4, z)
+
+def cinch(th, z):
+    return sum((0.036 if r[3] == 'belt' else 0.028) * exp(-((z - ring_z(r, th)) / 0.06) ** 2) for r in RINGS)
+
+def S(th, z, off=0.0):
+    """Point on the cloth at azimuth th and height z, pushed `off` outward."""
+    r = prof(z)
+    R = r * (1 + fold(th, z)) - cinch(th, z) * min(1.0, r / 0.3) + off
+    return V((0.03 * sin(2 * z) + R * cos(th), R * sin(th), z))
+
+def seam(z):
+    return CAM + 0.22 * (z - 1.2) + 0.05 * sin(5 * z)
+
+def tear(z):
+    return sum(a * exp(-((z - zc) / w) ** 2) for zc, w, a in TEARS)
+
+def gap(z):
+    """Half-width (radians) of the open tear along the front seam."""
+    t = tear(z)
+    return 0.012 + t * (0.13 + 0.04 * abs(sin(23 * z)))
+
+# lumps that push the cloth out from inside: (bone, azimuth, height, owner piece)
+LUMPS = [('stirA', CAM + 0.85, 1.28, 'shellA'), ('stirB', CAM - 0.95, 0.98, 'shellB')]
+LUMP_P = {n: S(th, z) for n, th, z, _ in LUMPS}
+LUMP_N = {n: V((cos(th), sin(th), 0)) for n, th, z, _ in LUMPS}
+
+def weights(piece, co):
+    w = [(n, 0.9 * exp(-((V(co) - LUMP_P[n]).length / 0.27) ** 2)) for n, _, _, own in LUMPS if own == piece]
+    return [(piece, 1 - sum(x for _, x in w))] + w
+
+def wt(piece):
+    return lambda t, co: weights(piece, co)
+
+def rigid(piece, centre):
+    w = weights(piece, centre)
+    return lambda t, co: w
+
+def piece_at(th, z):
+    if z < Z_BASE:
+        return 'base'
+    if z > Z_HOOD:
+        return 'hood'
+    return 'shellA' if (th - seam(z)) % (2 * pi) < pi else 'shellB'
+
+def patch(b, P, nu, nv, color, bone, mat, ring=False, size=(1.0, 1.0)):
+    """A grid surface P(u, v) -> point, u and v in 0..1; ring=True closes it in u."""
+    b.charts.append([size[0], size[1], []])
+    cols = nu if ring else nu + 1
+    vs = []
+    for j in range(nv + 1):
+        for i in range(cols):
+            u, v = i / nu, j / nv
+            co = P(u, v)
+            vs.append(b.vert(co, color(u, v, co), bone, v))
+    for j in range(nv):
+        for i in range(nu):
+            i1 = (i + 1) % cols
+            q = [(i, j), (i1, j), (i1, j + 1), (i, j + 1)]
+            uv = [((i + di) / nu, (j + dj) / nv) for di, dj in ((0, 0), (1, 0), (1, 1), (0, 1))]
+            b.face([vs[jj * cols + ii] for ii, jj in q], [(u * size[0] / 0.5, v * size[1] / 0.5) for u, v in uv],
+                   mat, [(u * size[0], v * size[1]) for u, v in uv])
+
+def cloth(th, z, edge=1.0):
+    """Cloth colour: light on the swells, shaded in the folds and under the bindings, stained at the tears."""
+    c = mix(C_LIGHT, C_SHADE, ss(0.035, -0.06, fold(th, z)))
+    c = mix(c, C_SHADE, min(1.0, cinch(th, z) / 0.03) * 0.5)
+    c = mix(c, C_SLATE, ss(0.75, 0.1, z) * 0.55)
+    c = mix(c, C_STAIN, ss(0.22, 0.0, edge) * min(1.0, tear(z) + 0.15) * 0.75)
+    return mix(c, C_LIGHT, 0.12 * sin(23 * th + 31 * z))
+
+def build_shell(b):
+    def hz(v):
+        return Z_BASE + (Z_HOOD - Z_BASE) * v
+    for name, sg in (('shellA', 1), ('shellB', -1)):
+        def th(u, z):
+            return seam(z) + sg * (gap(z) + u * (pi - gap(z)))
+        patch(b, lambda u, v: S(th(u, hz(v)), hz(v)), 22, 40,
+              lambda u, v, co: cloth(th(u, hz(v)), hz(v), u * pi), wt(name), CLOTH, size=(1.8, 1.4))
+        patch(b, lambda u, v: S(th(u, hz(v)), hz(v), -0.03), 12, 12, lambda u, v, co: C_INNER, wt(name), CLOTH,
+              size=(0.5, 0.4))
+    def cz(v):
+        return Z_HOOD - 0.07 + (TOP - Z_HOOD + 0.07) * sin(v * pi / 2)
+    patch(b, lambda u, v: S(2 * pi * u, min(cz(v), TOP), 0.014 * ss(Z_HOOD + 0.12, Z_HOOD - 0.03, cz(v))), 40, 9,
+          lambda u, v, co: cloth(2 * pi * u, cz(v), abs((2 * pi * u - seam(cz(v)) + pi) % (2 * pi) - pi) * 2.5 + 0.2),
+          'hood', CLOTH, ring=True, size=(3.0, 0.6))
+    patch(b, lambda u, v: S(2 * pi * u, min(cz(v), TOP - 0.004), -min(0.03, 0.5 * prof(min(cz(v), TOP - 0.004)))), 14, 5, lambda u, v, co: C_INNER, 'hood',
+          CLOTH, ring=True, size=(0.6, 0.2))
+    patch(b, lambda u, v: S(2 * pi * u, Z_BASE * v), 40, 8, lambda u, v, co: cloth(2 * pi * u, Z_BASE * v), 'base',
+          CLOTH, ring=True, size=(2.6, 0.5))
+    # frayed flaps: on the hood (upper right of the picture), beside the big tear and at the foot
+    for th0, z0, dth, dz, w, pc in ((CAM + 0.75, 2.12, 0.22, 0.05, 0.07, 'hood'), (CAM - 0.16, 1.24, -0.12, -0.12, 0.04, 'shellB'),
+                                    (CAM + 0.30, 1.52, 0.12, -0.10, 0.035, 'shellA'), (CAM - 0.6, 0.20, -0.16, -0.07, 0.045, 'base')):
+        p0, p1, p2 = S(th0, z0, 0.0), S(th0 + dth * 0.6, z0 + dz * 0.5, 0.05), S(th0 + dth, z0 + dz, 0.09)
+        b.tube([p0, p1, p2], [(w, 0.006), (w * 0.8, 0.006), (w * 0.25, 0.004)], rigid(pc, p0),
+               lambda t, th, co: mix(C_LIGHT, C_SHADE, 0.55 + 0.4 * t), up=(cos(th0), sin(th0), 0.2), n=6, k=5,
+               capk=2.0, mat=CLOTH)
+
+def build_core(b):
+    """The grub inside: dark flesh with glowing bands, seen through the tears and bared by the Hatch clip."""
+    bone('core', (0, 0, 0.08), (0, 0, 1.1), 'root')
+    bone('core2', (0, 0, 1.1), (0, 0, 2.1), 'core')
+    k = 37
+
+    def g(t):   # segment phase: +1 on the swell of a segment, -1 in the glowing crease between two
+        return sin(t * 30 + 1.5 * sin(t * 9))
+    zs = [0.20 + 2.04 * sin(pi / 2 * i / (k - 1)) ** 0.85 for i in range(k)]
+
+    def w(t, co):
+        f = ss(0.85, 1.35, co.z)
+        return [('core', 1 - f), ('core2', f)]
+    b.tube([(0.03 * sin(2 * z), 0, z) for z in zs], [0.80 * prof(z) - 0.03 for z in zs], w,
+           lambda t, th, co: mix(L(0.46, 0.09, 0.09), L(0.86, 0.36, 0.26), 0.5 + 0.5 * g(t)),
+           n=16, up=(1, 0, 0), mat=lambda t, th: GLOWM if g(t) < -0.5 else FLESH,
+           mod=lambda t, th: 1 + 0.045 * g(t), capk=0.25)
+
+def build_bindings(b):
+    def arc(ring, th0, th1, piece):
+        z0, a, ph, kind = ring
+        m = max(6, round(abs(th1 - th0) / 0.13) + 1)
+        ths = [th0 + (th1 - th0) * i / (m - 1) for i in range(m)]
+        if kind == 'belt':
+            b.tube([S(t, ring_z(ring, t), 0.012) for t in ths], [(0.016, 0.052)] * m, wt(piece),
+                   lambda t, th, co: mix(HIDE, HIDE_D, ss(0.55, 1.0, abs(sin(th)))), n=8, e=4.0, up=Z, mat=LEATHER,
+                   capk=0.1)
+            return
+        r = 0.021 if kind == 'rope' else 0.019
+        c0, c1 = (ROPE, ROPE_D) if kind == 'rope' else (CORD, mix(CORD, C_STAIN, 0.6))
+        b.tube([S(t, ring_z(ring, t), r * 0.7) for t in ths], [r] * m, wt(piece),
+               lambda t, th, co: mix(c0, c1, 0.5 + 0.5 * sin(t * (m - 1) * 2.4 + th)), n=5, up=Z, mat=ROPEM, capk=0.3)
+    for ring in RINGS:
+        pc = piece_at(0, ring[0])
+        if pc in ('base', 'hood'):
+            arc(ring, 0, 2 * pi, pc)
+        else:   # one arc per shell half, both ending on the seam line so the rope spans the tear until it snaps
+            for sg, name in ((1, 'shellA'), (-1, 'shellB')):
+                # the seam azimuth at the rope's own height on each end
+                t0 = seam(ring_z(ring, seam(ring[0])))
+                arc(ring, t0, t0 + sg * pi, name)
+    # rivets on the belts
+    for ring in (RINGS[2], RINGS[7]):
+        for i in range(11):
+            th = seam(ring[0]) + 0.22 + i * (2 * pi - 0.44) / 10
+            z = ring_z(ring, th)
+            p = S(th, z, 0.03)
+            b.blob(p, V((cos(th), sin(th), 0)) * 0.012, 0.017, 0.017, rigid(piece_at(th, z), p), STEEL_L, n=5, k=3,
+                   mat=METAL)
+    # knot under the head, two hanging rope ends with knots
+    kn = S(CAM - 0.35, 1.52, 0.035)
+    b.blob(kn, (0, 0, 0.05), 0.045, 0.04, rigid('shellB', kn), ROPE, n=7, k=5, mat=ROPEM)
+    b.tube([kn, S(CAM - 0.33, 1.36, 0.05), S(CAM - 0.36, 1.22, 0.035)], [0.02, 0.018, 0.012], rigid('shellB', kn),
+           ROPE_D, n=5, k=5, mat=ROPEM)
+    for th, ring, ln, pc in ((CAM - 1.35, RINGS[5], 0.40, 'shellB'), (CAM + 1.3, RINGS[6], 0.44, 'shellA')):
+        z = ring_z(ring, th)
+        p = S(th, z, 0.035)
+        w = rigid(pc, p)
+        b.blob(p, (0, 0, 0.04), 0.04, 0.04, w, ROPE, n=7, k=5, mat=ROPEM)
+        e = S(th + 0.04, z - ln, 0.07)
+        b.tube([p, S(th, z - ln * 0.5, 0.06), e], [0.02, 0.019, 0.018], w,
+               lambda t, th, co: mix(ROPE, ROPE_D, 0.5 + 0.5 * sin(t * 30)), n=5, k=8, mat=ROPEM)
+        b.blob(e, (0, 0, 0.03), 0.03, 0.03, w, ROPE_D, n=6, k=4, mat=ROPEM)
+        b.tube([e, e - Z * 0.1], [0.022, 0.006], w, ROPE, n=5, mat=ROPEM, capk=1.0)
+
+def frame_at(th, z, out):
+    n = V((cos(th), sin(th), 0))
+    return S(th, z, out), n, V((-sin(th), cos(th), 0))
+
+def femur(b, th, z, ang, ln, r=0.036):
+    """A bone lying on the cloth: centre at (th, z), turned `ang` from horizontal, with a double knob at each end."""
+    c, n, t = frame_at(th, z, r * 1.1)
+    d = t * cos(ang) + Z * sin(ang)
+    side = d.cross(n)
+    w = rigid(piece_at(th, z), c)
+    p0, p1 = c - d * ln / 2, c + d * ln / 2
+    b.seg(p0, p1, [(0, (r * 0.9,) * 2), (0.5, (r * 0.62,) * 2), (1, (r * 0.9,) * 2)], 5, w,
+          lambda t_, th_, co: mix(IVORY, IVORY_D, ss(0.2, -0.9, cos(th_))), n=6, up=n, mat=BONEM, caps=(False, False))
+    for p, sg in ((p0, -1), (p1, 1)):
+        for s2 in (1, -1):
+            b.blob(p + d * sg * r * 0.3 + side * s2 * r * 0.62, d * r * 0.85, r * 0.8, r * 0.8, w, IVORY, n=6, k=4,
+                   up=n, mat=BONEM)
+    return c, n, d
+
+def tie(b, th, z, ang, ln=0.11):
+    """A red cord lashing over the bones at (th, z)."""
+    c, n, t = frame_at(th, z, 0.0)
+    d = t * cos(ang) + Z * sin(ang)
+    for o in (-0.018, 0.018):
+        q = c + d.cross(n) * o
+        b.tube([q - d * ln, q + n * 0.10, q + d * ln], [0.016, 0.017, 0.016], rigid(piece_at(th, z), c), CORD, n=5, k=7,
+               mat=ROPEM)
+
+def fang(b, th, z, ln, lean=0.0):
+    c, n, t = frame_at(th, z, 0.03)
+    w = rigid(piece_at(th, z), c)
+    tip = S(th + lean, z - ln, 0.05)
+    b.spine(c, tip, 0.04, w, c0=IVORY, c1=IVORY_D, mid=c.lerp(tip, 0.5) + n * 0.035, mat=BONEM)
+    b.blob(c + Z * 0.01, (0, 0, 0.03), 0.042, 0.042, w, IVORY, n=6, k=4, mat=BONEM)
+
+def bat(b, th, z):
+    """The coven's bat badge, riveted to a belt."""
+    c, n, t = frame_at(th, z, 0.04)
+    w = rigid(piece_at(th, z), c)
+    b.blob(c, (0, 0, 0.065), 0.04, 0.022, w, STEEL, up=n, n=8, k=5, mat=METAL)
+    R = c.xy.length
+    for sg in (1, -1):
+        pts = [S(th + sg * d / R, z + dz, 0.04) for d, dz in ((0.0, 0.01), (0.10, 0.04), (0.21, 0.05))]
+        b.tube(pts, [(0.04, 0.012), (0.075, 0.012), (0.014, 0.006)], w,
+               lambda t_, th_, co: mix(STEEL, STEEL_L, ss(0.4, 1.0, abs(cos(th_)))), up=n, n=6, k=6, capk=2.5,
+               mat=METAL)
+        for d, dz in ((0.075, -0.05), (0.145, -0.035)):
+            base = S(th + sg * d / R, z + 0.0, 0.04)
+            b.spine(base, S(th + sg * (d + 0.01) / R, z + dz, 0.04), 0.028, w, c0=STEEL, c1=STEEL_L, mat=METAL)
+        e = S(th + sg * 0.022 / R, z + 0.055, 0.04)
+        b.spine(e, e + Z * 0.05 + t * sg * 0.012, 0.016, w, c0=STEEL, c1=STEEL_L, mat=METAL)
+
+def build_trophies(b):
+    # image-left of the seam is CAM - x, image-right is CAM + x
+    for th, z, a, ln in ((CAM - 0.95, 1.52, 0.9, 0.40), (CAM - 0.78, 1.42, -1.1, 0.42),     # upper left pair
+                         (CAM - 0.98, 0.98, 0.95, 0.36), (CAM - 0.72, 0.84, -0.75, 0.46),    # lower left pair
+                         (CAM + 0.72, 1.36, 1.0, 0.34), (CAM + 0.98, 1.47, 1.25, 0.38),      # right cluster
+                         (CAM + 0.30, 0.34, 1.4, 0.30)):                                     # foot
+        femur(b, th, z, a, ln)
+    tie(b, CAM - 0.86, 1.47, 0.2)
+    tie(b, CAM - 0.84, 0.92, 0.3)
+    tie(b, CAM + 0.86, 1.41, -0.3)
+    for th, z, ln, lean in ((CAM + 0.60, 1.26, 0.26, -0.03), (CAM + 0.86, 1.22, 0.30, 0.02), (CAM + 1.08, 1.30, 0.26, 0.05),
+                            (CAM - 1.12, 1.36, 0.24, -0.04), (CAM - 0.62, 0.74, 0.20, 0.02)):
+        fang(b, th, z, ln, lean)
+    bat(b, CAM + 0.42, ring_z(RINGS[2], CAM + 0.42))
+    bat(b, CAM - 0.50, ring_z(RINGS[7], CAM - 0.50))
+
+AZ_A, AZ_B = CAM + pi / 2, CAM - pi / 2   # the shell halves fall away to the picture's right and left
+
+def build(b):
+    b.side = 1
+    bone('root', (0, 0, 0), (0, 0, 0.3), None)
+    bone('base', (0, 0, 0.02), (0, 0, 0.5), 'root')
+    for name, az in (('shellA', AZ_A), ('shellB', AZ_B)):
+        bone(name, (0.5 * cos(az), 0.5 * sin(az), Z_BASE), (0.6 * cos(az), 0.6 * sin(az), 1.3), 'root')
+    bone('hood', (0.45 * cos(CAM + pi), 0.45 * sin(CAM + pi), Z_HOOD), (0, 0, TOP), 'root')
+    for n, th, z, own in LUMPS:
+        bone(n, LUMP_P[n] - LUMP_N[n] * 0.25, LUMP_P[n], own)
+    build_core(b)
+    build_shell(b)
+    build_bindings(b)
+    build_trophies(b)
+
+# ------------------------------------------------------------------ clips
+IDLE_FRAMES, HATCH_FRAMES = 48, 24
+
+def tip(az, ang):
+    """Rotation that tips an upright piece outward toward azimuth az."""
+    return Rz(az) @ Ry(ang) @ Rz(-az)
+
+def clam(name, ang):
+    """(rotation, offset) that swings a shell half open about the vertical back seam, like a book cover."""
+    R = Rz(ang)
+    arm = out(CAM + pi, 0.56) - V((BONES[name][0].x, BONES[name][0].y, 0))
+    return R, arm - R.to_3x3() @ arm
+
+def out(az, r, z=0.0):
+    return V((r * cos(az), r * sin(az), z))
+
+def idle(f):
+    """The bundle breathes (halves ease apart so the tears open on the glow), the grub twists, two lumps kick."""
+    w = 2 * pi * (f % IDLE_FRAMES) / IDLE_FRAMES
+    br = 0.5 - 0.5 * cos(w)                       # breath 0..1
+    ka = max(0.0, sin(w - 0.6)) ** 2              # one slow push on the right
+    kb = max(0.0, sin(2 * w + 2.2)) ** 3          # two quick kicks on the left
+    d = radians
+    fk = {
+        'base': (Rz(0), (0, 0, 0)),
+        'shellA': clam('shellA', d(1.6) * br + d(0.5) * ka),
+        'shellB': clam('shellB', -d(1.6) * br - d(0.5) * kb),
+        'hood': (tip(CAM, d(1.2) * sin(w + 1)), (0, 0, 0.006 * br)),
+        'core': (Rz(d(7) * sin(w + 0.8)), (0, 0, 0)),
+        'core2': (Rz(d(6) * sin(w - 0.4)) @ tip(CAM + 0.85, d(3) * ka) @ tip(CAM - 0.95, d(3) * kb), (0, 0, 0)),
+        'stirA': (Rz(0), LUMP_N['stirA'] * 0.13 * ka + V((0, 0, 0.07 * sin(w - 1.4) * ka))),
+        'stirB': (Rz(0), LUMP_N['stirB'] * 0.11 * kb + V((0, 0, -0.05 * sin(2 * w) * kb))),
+    }
+    return fk, planted, {'core': 1 - 0.06 * br, 'core2': 1 - 0.04 * br, 'shellA': 1.0, 'shellB': 1.0}
+
+def hatch(f):
+    """Swell and shudder (0-9), the seam rips and the halves and hood are thrown off (9-13), they fall and settle
+    on the ground while the bared grub stretches up (13-24). Does not return to the rest pose."""
+    d = radians
+    sw = curve([(0, 0, 's'), (9, 1, 's')], f)                   # swelling
+    shake = sin(f * 2.6) * sw * (1 if f < 10 else 0)
+    fall = curve([(9, 0, 's'), (17, 1, 'i'), (19, 0.93, 'o'), (21, 1, 'i'), (24, 1, 's')], f)   # with one bounce
+    fly = curve([(9, 0, 's'), (12, 1, 'o'), (24, 1, 's')], f)
+    fk = {'base': (tip(CAM, d(1.2) * shake), (0, 0, 0))}
+    for name, az, a1, r1, sg in (('shellA', AZ_A, 97, -0.04, 1), ('shellB', AZ_B, 92, -0.10, -1)):
+        Rc, Tc = clam(name, sg * (d(4.5) * sw + d(0.8) * shake + d(12) * fall))   # the seam gapes, then rips
+        hop = 0.16 * sin(pi * min(1.0, max(0.0, (f - 9) / 6)))  # thrown up a little before dropping
+        fk[name] = (tip(az, d(a1) * fall) @ Rc, Tc + out(az, 0.02 * sw + r1 * fly, hop - 0.33 * fall))
+    hz = curve([(0, 0, 's'), (9, 0.04, 's'), (12, 0.30, 'o'), (19, -1.60, 'i'), (21, -1.52, 'o'), (23, -1.60, 'i'), (24, -1.60, 's')], f)
+    hr = curve([(9, 0, 's'), (19, 1, 's'), (24, 1, 's')], f)
+    fk['hood'] = (tip(CAM + 2.3, d(3) * shake + d(168) * hr), out(CAM + 2.3, 0.85 * hr, hz))
+    rise = curve([(9, 0, 's'), (14, 1, 'o'), (19, -0.25, 's'), (24, 0, 's')], f)
+    fk['core'] = (Rz(d(10) * sw + d(25) * rise), (0, 0, 0))
+    fk['core2'] = (tip(CAM, d(3) * shake + d(14) * curve([(10, 0, 's'), (15, 1, 's'), (20, -0.5, 's'), (24, 0.25, 's')], f)),
+                   (0, 0, 0))
+    punch = sw * (1 - fly)
+    fk['stirA'] = (Rz(0), LUMP_N['stirA'] * (0.10 + 0.03 * shake) * punch)
+    fk['stirB'] = (Rz(0), LUMP_N['stirB'] * (0.10 - 0.03 * shake) * punch)
+    k = 1 - 0.16 * sw * (1 - fly) + 0.14 * rise
+    slump = 1 - 0.32 * curve([(11, 0, 's'), (19, 1, 's')], f)   # the cloth halves crumple shorter and wider as they land
+    return fk, planted, {'core': k, 'core2': k, 'shellA': slump, 'shellB': slump}
+
+
+UNIT = dict(
+    slug='burial_shroud',
+    keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/burial_shroud_idle.png',
+    describe='an upright cocoon of grey burial cloth bound with ropes, studded leather belts with bat badges, and bones',
+    paint_style='coarse pale grey-beige burial linen with deep folds, brown hemp ropes, dark leather belts with steel '
+                'rivets and steel bat badges, ivory bones tied on with red cord, glowing red flesh in the torn seam.',
+    build=build,
+    materials=MATS,
+    limb_bones=(),
+    legs=[],
+    clips={'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
+           'Hatch': dict(frames=HATCH_FRAMES, pose=hatch)},
+)
+run(UNIT, __file__)
