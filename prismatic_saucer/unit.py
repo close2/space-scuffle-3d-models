@@ -18,8 +18,8 @@ VIOLET = L(0.58, 0.20, 0.95); VCORE = L(0.88, 0.66, 1.0); PINK = L(0.80, 0.40, 0
 HULL, JOINT, GLOW, CORE, CRYSTAL = range(5)
 MATS = [dict(name='Hull', rough=0.3, coat=0.5, metallic=0.15),
         dict(name='Joint', rough=0.5, coat=0.15, metallic=0.5),
-        dict(name='Glow', color=VIOLET, emit=0.8, rough=0.25),
-        dict(name='GlowCore', color=VCORE, emit=1.0, rough=0.25),
+        dict(name='Glow', color=L(0.44, 0.19, 0.78), emit=0.35, rough=0.25),      # dimmed for the paint pass: flat neon beside the atlas
+        dict(name='GlowCore', color=L(0.72, 0.52, 0.95), emit=0.5, rough=0.25),
         dict(name='Crystal', emit=0.35, rough=0.12, coat=1.0)]     # vertex-coloured facets that also glow
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 ZC = 1.9            # height of the ring plane; the crystal's lower point hovers about 1.25 above the ground
