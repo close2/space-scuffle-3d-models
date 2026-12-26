@@ -1,0 +1,695 @@
+"""Chain Wraith (spectral_lasher, Nocturne Coven): a hovering hooded skeleton in a tattered grey-violet robe with a
+red lining, gold-trimmed dark armour with glowing red runes, skeletal bat wings with a dark red membrane, and
+crimson tendrils curling out from under the robe and the sleeves. It has no legs: it floats.
+Run: ../kit/unit.sh spectral_lasher nopaint stills quick"""
+import sys, os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
+from unitkit import *
+import unitkit
+
+# ------------------------------------------------------------------ colours and materials
+CL = L(0.60, 0.56, 0.67); CL_L = L(0.78, 0.74, 0.82); CL_D = L(0.38, 0.34, 0.45); CL_VD = L(0.10, 0.08, 0.12)
+LIN = L(0.66, 0.11, 0.14); LIN_D = L(0.36, 0.05, 0.09); LIN_L = L(0.84, 0.20, 0.20)
+IVORY = L(0.93, 0.88, 0.73); BONE = L(0.80, 0.72, 0.54); BONE_D = L(0.47, 0.38, 0.27)
+ARM = L(0.30, 0.29, 0.34); ARM_L = L(0.52, 0.51, 0.58); ARM_D = L(0.14, 0.13, 0.16)
+GOLD = L(0.76, 0.64, 0.40); GOLD_L = L(0.95, 0.87, 0.64); GOLD_D = L(0.44, 0.35, 0.21)
+WB = L(0.42, 0.34, 0.35); WB_L = L(0.62, 0.53, 0.52); WB_D = L(0.18, 0.13, 0.15)
+MEMB = L(0.74, 0.18, 0.21); MEMB_D = L(0.42, 0.12, 0.20); MEMB_L = L(0.90, 0.34, 0.30); MEMB_E = L(0.50, 0.34, 0.52)
+TEN = L(0.82, 0.10, 0.17); TEN_L = L(0.98, 0.42, 0.44); TEN_D = L(0.45, 0.04, 0.09)
+BELT = L(0.50, 0.11, 0.13)
+GLOWC = L(1.0, 0.09, 0.07)
+MATS = [
+    dict(name='Cloth', rough=0.9, coat=0.0),
+    dict(name='Bone', rough=0.5, coat=0.15),
+    dict(name='Glow', color=GLOWC, emit=4.0, rough=0.3),
+    dict(name='Armour', rough=0.42, coat=0.2, metallic=0.6),
+    dict(name='Gold', rough=0.36, coat=0.25, metallic=0.75),
+    dict(name='Membrane', rough=0.6, coat=0.1),
+    dict(name='Tendril', rough=0.28, coat=0.7, emit=0.22),
+    dict(name='Void', color=(0.002, 0.001, 0.002), rough=1.0, coat=0.0),
+    dict(name='Vein', color=L(1.0, 0.16, 0.12), emit=1.6, rough=0.4),
+]
+CLOTH, BONEM, GLOWM, ARMM, GOLDM, MEMBM, TENM, VOIDM, VEINM = range(9)
+X, Y = V((1, 0, 0)), V((0, 1, 0))
+D = radians
+
+def rnd(i):
+    return (sin(i * 12.9898 + 4.1) * 43758.5453) % 1.0
+
+def perp(v, a):
+    v, a = V(v), V(a).normalized()
+    return (v - a * v.dot(a)).normalized()
+
+def along(curve, t):
+    x = max(0.0, min(1.0, t)) * (len(curve) - 1)
+    i = min(int(x), len(curve) - 2)
+    return curve[i].lerp(curve[i + 1], x - i)
+
+def bcol(t, th, co):
+    c = mix(BONE, IVORY, ss(-0.2, 0.9, sin(th)))
+    return mix(c, BONE_D, ss(0.1, -1.0, sin(th)) * 0.5)
+
+def ccol(t, th, co):
+    """Robe cloth: dark folds running down, lighter where it faces up."""
+    a = atan2(co.y, co.x)
+    c = mix(CL, CL_D, 0.6 * sin(a * 5.0 + co.z * 2.5) ** 2)
+    return mix(c, CL_L, 0.3 * ss(1.6, 2.5, co.z))
+
+class warped:
+    """with warped(b, fn): every vertex built inside is moved to fn(co)."""
+    def __init__(self, b, fn):
+        self.b, self.fn = b, fn
+    def __enter__(self):
+        orig, fn = self.b.vert, self.fn
+        self.b.vert = lambda co, color, bone, t: orig(fn(co), color, bone, t)
+    def __exit__(self, *a):
+        del self.b.vert
+
+def flat(b, p0, p1, w, bone_, nrm, col, mat=CLOTH, sag=0.0, tip=0.08, th=0.012, n=8, k=7):
+    """A flat strip from p0 to p1, lying against `nrm`, ending in a point."""
+    p0, p1, nrm = V(p0), V(p1), V(nrm).normalized()
+    mid = p0.lerp(p1, 0.5) + nrm * sag
+    b.tube([p0, mid, p1], [(w, th), (w * 0.9, th), (w * tip, th * 0.5)], bone_, col, up=nrm, k=k, n=n, e=2.6, capk=2.0, mat=mat)
+
+def sheet(b, P, k, m, wf, cf, mat, th=0.007, size=(1.0, 1.0)):
+    """A closed two-sided surface P(u, t), u across and t along; wf(u, t) -> bone or weights, cf(u, t, face) ->
+    colour with face +1 / -1 for the two sides and 0 for the edges."""
+    b.charts.append([2 * size[0], size[1], []])
+    rows = []
+    for i in range(k + 1):
+        t = i / k
+        ring_ = []
+        for j in range(2 * m):
+            u = j / m if j <= m else (2 * m - j) / m
+            off = 0 if j in (0, m) else (1 if j < m else -1)
+            p = P(u, t)
+            if off:
+                n = (P(min(u + .01, 1), t) - P(max(u - .01, 0), t)).cross(P(u, min(t + .01, 1)) - P(u, max(t - .01, 0)))
+                if n.length > 1e-9:
+                    p = p + n.normalized() * th * off
+            w = wf(u, t)
+            ring_.append(b.vert(p, cf(u, t, off), w if isinstance(w, str) else (lambda t_, co_, w=w: w), t))
+        rows.append(ring_)
+    for i in range(k):
+        for j in range(2 * m):
+            j1 = (j + 1) % (2 * m)
+            uv = [(jj / (2 * m) * 2 * size[0], ii / k * size[1]) for ii, jj in ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))]
+            b.face((rows[i][j], rows[i][j1], rows[i + 1][j1], rows[i + 1][j]), uv, mat, uv)
+
+def ring(cx, ra, rb, z, a):
+    """Point and outward normal on a horizontal ellipse (ra across, rb fore-aft) at angle a from +X."""
+    return V((cx + rb * cos(a), ra * sin(a), z)), V((cos(a) / rb, sin(a) / ra, 0)).normalized()
+
+def chain_w(names):
+    """Skin weights along a tube for a chain of bones, blended at the joints."""
+    nb = len(names)
+    def w(t, co):
+        u = min(t * nb, nb - 1e-3)
+        i = int(u)
+        f = u - i
+        wn = ss(0.65, 1.0, f) * 0.5 if i < nb - 1 else 0.0
+        wp = ss(0.35, 0.0, f) * 0.5 if i > 0 else 0.0
+        out = [(names[i], 1 - wn - wp)]
+        if wn: out.append((names[i + 1], wn))
+        if wp: out.append((names[i - 1], wp))
+        return out
+    return w
+
+def plate(b, pts, radii, bone_, up, e=3.2, bend=-0.18, n=14, k=9, capk=1.4):
+    """An armour plate: dark panel with a gold rim. Returns surf(t, x) -> point just above its outer face."""
+    def col(t, th, co):
+        if sin(th) < -0.35:
+            return ARM_D
+        edge = max(ss(0.70, 0.86, abs(cos(th))), ss(0.10, 0.04, t), ss(0.90, 0.96, t))
+        c = mix(ARM, ARM_L, ss(0.3, 1.0, sin(th)) * 0.45)
+        return mix(c, mix(GOLD, GOLD_L, ss(0.2, 1.0, sin(th)) * 0.7), edge)
+    def mat(t, th):
+        return GOLDM if (abs(cos(th)) > 0.78 or t < 0.07 or t > 0.93) and sin(th) > -0.35 else ARMM
+    b.tube(pts, radii, bone_, col, up=up, k=k, n=n, e=e, bend=bend, capk=capk, mat=mat)
+    fine = cr(pts, 41)
+    rfine = cr([V((r, r)) if isinstance(r, (int, float)) else V(r) for r in radii], 41)
+    upv = V(up).normalized()
+    def surf(t, x):
+        i = max(1, min(39, int(round(t * 40))))
+        tg = (fine[i + 1] - fine[i - 1]).normalized()
+        nrm = (upv - tg * upv.dot(tg)).normalized()
+        side = tg.cross(nrm)
+        a, bb = rfine[i]
+        return fine[i] + side * x + nrm * (bb + 0.006 + bend * a * (x / a) ** 2)
+    return surf
+
+def rune(b, surf, keys, bone_, r=0.011):
+    """A glowing angular rune: a polyline of (t, x) on a plate's face."""
+    P = [surf(t, x) for t, x in keys]
+    for p0, p1 in zip(P, P[1:]):
+        b.tube([p0, p1], [r, r], bone_, GLOWC, n=5, mat=GLOWM, capk=0.8)
+
+# ------------------------------------------------------------------ torso
+CX = -0.02          # fore-aft centre of the ribcage
+
+def build_torso(b):
+    b.side = 1
+    bone('root', (0, 0, 0), (0, 0, 0.3), None)
+    bone('body', (0, 0, 1.30), (0, 0, 1.58), 'root')
+    bone('chest', (0, 0, 1.58), (0, 0, 2.0), 'body')
+    red = lambda t, th, co: mix(mix(LIN_D, LIN, 0.5 + 0.5 * sin(th * 5 + co.z * 9)), LIN_L, 0.25 * ss(0.3, 1.0, sin(th)) * sin(co.z * 23) ** 2)
+    # the red mass inside the ribcage and the sinews below it
+    b.blob((CX, 0, 1.77), (0, 0, 0.24), 0.165, 0.105, 'chest', red, up=X, n=14, k=10)
+    b.tube([(CX - 0.01, 0, 1.64), (CX, 0, 1.48), (CX + 0.01, 0, 1.30)], [(0.125, 0.09), (0.10, 0.08), (0.15, 0.115)], 'body', red,
+           up=X, k=8, n=14, mod=lambda t, th: 1 + 0.07 * sin(th * 6))
+    # spine
+    b.tube([(CX - 0.09, 0, 1.30), (CX - 0.105, 0, 1.70), (CX - 0.08, 0, 2.06)], [0.04, 0.042, 0.036],
+           lambda t, co: [('chest', ss(1.5, 1.66, co.z)), ('body', 1 - ss(1.5, 1.66, co.z))], bcol, up=X, k=25, n=8, mat=BONEM,
+           mod=lambda t, th: 1 + 0.22 * sin(t * pi * 11) ** 2)
+    # sternum, broad at the top
+    b.tube([(CX + 0.125, 0, 2.01), (CX + 0.145, 0, 1.90), (CX + 0.145, 0, 1.74), (CX + 0.125, 0, 1.62)],
+           [(0.075, 0.02), (0.04, 0.02), (0.034, 0.018), (0.012, 0.01)], 'chest', bcol, up=X, k=9, n=10, e=2.6, mat=BONEM)
+    for s in (1, -1):
+        b.side = s
+        AY = (0.165, 0.195, 0.205, 0.20, 0.185, 0.165)
+        BX = (0.12, 0.14, 0.15, 0.15, 0.14, 0.125)
+        END = (16, 14, 15, 20, 34, 52)
+        for i in range(6):
+            z = 1.96 - 0.066 * i
+            pts = []
+            for j in range(8):
+                a = D(176 + (END[i] - 176) * j / 7)
+                pts.append((CX + BX[i] * cos(a), AY[i] * sin(a), z - 0.05 * sin(a) + 0.03 * ss(60, 15, a * 180 / pi)))
+            b.tube(pts, [(0.017, 0.026)] * 7 + [(0.014, 0.018)], 'chest', bcol, up=Z, k=13, n=6, mat=BONEM, capk=0.8)
+        # collar bone
+        b.tube([(CX + 0.13, 0.03, 2.01), (CX + 0.10, 0.18, 2.045), (0.0, 0.33, 2.02)], [0.022, 0.02, 0.022], 'chest', bcol,
+               k=7, n=6, mat=BONEM)
+    b.side = 1
+
+    # the cloak round the back, open in front: grey outside, red lining inside
+    def P(u, t):
+        a = D(50 + 260 * u)
+        z = 2.05 - 0.69 * t
+        ay = 0.315 - 0.085 * t + 0.02 * sin(a * 6) * t
+        bx = 0.19 - 0.02 * t
+        return V((-0.04 + bx * cos(a), ay * sin(a), z))
+    def cf(u, t, face):
+        if face < 0:      # the sheet's -1 face is the outside
+            c = mix(CL, CL_D, 0.6 * sin(u * 17) ** 2)
+            return mix(c, CL_L, 0.3 * (1 - t))
+        return mix(LIN, LIN_D, 0.3 + 0.5 * sin(u * 23) ** 2) if face > 0 else CL_D
+    sheet(b, P, 8, 14, lambda u, t: [('chest', 1 - ss(0.45, 0.85, t)), ('body', ss(0.45, 0.85, t))], cf, CLOTH, th=0.012,
+          size=(1.6, 0.7))
+    # cowl lying on the shoulders under the hood
+    b.blob((-0.085, 0, 2.05), (0, 0, 0.075), 0.27, 0.165, 'chest', lambda t, th, co: mix(CL, CL_L, ss(0.3, 1.0, t)),
+           up=X, n=18, k=8, e=2.3)
+
+# ------------------------------------------------------------------ robe below the belt
+def skw(t, co):
+    a = atan2(co.y, co.x + 0.08)
+    s = ss(1.22, 0.62, co.z) * 0.92
+    c, sn = cos(a), sin(a)
+    return [('body', 1 - s), ('hem_f', s * max(0.0, c) ** 2), ('hem_b', s * max(0.0, -c) ** 2),
+            ('hem.L', s * max(0.0, sn) ** 2), ('hem.R', s * max(0.0, -sn) ** 2)]
+
+def hem_bone(a):
+    c, sn = cos(a), sin(a)
+    return 'hem_f' if c > 0.7 else 'hem_b' if c < -0.7 else ('hem.L' if sn > 0 else 'hem.R')
+
+def build_robe(b):
+    b.side = 1
+    bone('hem_f', (0.20, 0, 1.00), (0.14, 0, 0.50), 'body')
+    bone('hem_b', (-0.30, 0, 1.00), (-0.40, 0, 0.50), 'body')
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        bone('hem' + sfx, (-0.05, 0.30, 1.00), (-0.14, 0.28, 0.50), 'body', s)
+
+    def scol(t, th, co):
+        a = atan2(co.y, co.x + 0.06)
+        g = mix(CL, CL_D, 0.65 * sin(a * 6.0 + 0.6) ** 2)
+        g = mix(g, CL_L, 0.25 * ss(1.0, 1.4, co.z))
+        g = mix(g, CL_D, ss(0.75, 0.25, co.z) * 0.6)
+        r = mix(LIN, LIN_D, 0.35 + 0.6 * sin(a * 21) ** 2)
+        r = mix(r, LIN_D, ss(0.8, 0.3, co.z) * 0.7)
+        return mix(g, r, ss(D(42), D(33), abs(a)))
+
+    def ragged(co):
+        """The hem hangs in pointed tatters, longest at the back."""
+        a = atan2(co.y, co.x + 0.10)
+        f = ss(0.95, 0.45, co.z)
+        jag = 0.24 * (0.5 + 0.5 * sin(a * 5 + 0.9)) ** 2.5 + 0.09 * (0.5 + 0.5 * sin(a * 9 + 2.0)) ** 2 + 0.06 * ss(0.3, -1.0, cos(a))
+        return V((co.x - 0.10 * f * jag, co.y, co.z - f * jag))
+    with warped(b, ragged):
+        b.tube([(0, 0, 1.42), (-0.01, 0, 1.18), (-0.05, 0, 0.88), (-0.11, 0, 0.66), (-0.17, 0, 0.50)],
+               [(0.21, 0.165), (0.33, 0.27), (0.41, 0.35), (0.37, 0.32), (0.23, 0.20)], skw, scol, up=X, k=15, n=36,
+               caps=(False, True), capk=0.5, mod=lambda t, th: 1 + 0.055 * sin(th * 9) * t)
+    # loose tatters trailing from the hem
+    tcol = lambda t, th, co: mix(mix(CL, CL_D, 0.35 + 0.5 * t), CL_L, 0.2 * ss(0.5, 1.0, sin(th)))
+    for i, (deg, ln, w) in enumerate(((58, 0.42, 0.075), (105, 0.52, 0.085), (140, 0.62, 0.09), (172, 0.50, 0.07),
+                                      (-75, 0.46, 0.08), (-120, 0.58, 0.09), (-155, 0.66, 0.085))):
+        a = D(deg)
+        p, n = ring(-0.12, 0.34, 0.30, 0.66, a)
+        end = p + V((-0.22 - 0.10 * rnd(i), 0, -ln * 0.72)) + n * (0.10 + 0.10 * rnd(i + 7))
+        flat(b, p + Z * 0.10 - n * 0.02, end, w, hem_bone(a), n, tcol, sag=0.05)
+    # belt
+    pts = [ring(0.0, 0.212, 0.168, 1.385, D(180 + 360 * j / 24))[0] for j in range(25)]
+    b.tube(pts, [(0.016, 0.042)] * 25, 'body', lambda t, th, co: mix(BELT, LIN_D, ss(0.3, -0.8, sin(th)) * 0.6), up=Z, n=8,
+           caps=(False, False), e=3.0)
+    # buckle: a gold diamond with a dark centre, and the pointed tasset below it
+    b.tube([(0.185, 0, 1.49), (0.20, 0, 1.385), (0.195, 0, 1.275)], [(0.006, 0.012), (0.085, 0.026), (0.006, 0.012)], 'body',
+           lambda t, th, co: mix(GOLD, GOLD_L, ss(0.0, 1.0, sin(th))), up=X, n=10, e=1.3, mat=GOLDM, capk=1.0)
+    b.tube([(0.207, 0, 1.445), (0.222, 0, 1.385), (0.214, 0, 1.325)], [(0.004, 0.008), (0.042, 0.014), (0.004, 0.008)], 'body',
+           ARM, up=X, n=8, e=1.3, mat=ARMM, capk=1.0)
+    sf = plate(b, [(0.20, 0, 1.30), (0.285, 0, 1.12), (0.36, 0, 0.90)], [(0.07, 0.022), (0.095, 0.026), (0.008, 0.012)],
+               lambda t, co: [('body', 0.7), ('hem_f', 0.3)], (1, 0, 0.3), n=12)
+    rune(b, sf, [(0.2, -0.03), (0.38, 0.03), (0.5, -0.025), (0.68, 0.01)], lambda t, co: [('body', 0.7), ('hem_f', 0.3)])
+    # hip plates
+    for s in (1, -1):
+        b.side = s
+        sfx = '.L' if s > 0 else '.R'
+        p0, n0 = ring(0.0, 0.225, 0.18, 1.36, D(62))
+        p1, n1 = ring(-0.01, 0.355, 0.29, 1.14, D(64))
+        p2, n2 = ring(-0.03, 0.435, 0.365, 0.93, D(66))
+        wts = lambda t, co, sfx=sfx: [('body', 0.75), ('hem' + sfx, 0.25)]
+        sf = plate(b, [p0 + n0 * 0.02, p1 + n1 * 0.035, p2 + n2 * 0.03], [(0.10, 0.024), (0.135, 0.03), (0.02, 0.014)], wts,
+                   n1 + Z * 0.3, n=14)
+        rune(b, sf, [(0.18, 0.04), (0.33, -0.045), (0.45, 0.04), (0.6, -0.03), (0.74, 0.015)], wts, r=0.012)
+        rune(b, sf, [(0.33, -0.045), (0.36, 0.06)], wts, r=0.01)
+    b.side = 1
+
+# ------------------------------------------------------------------ hood and skull
+HC = V((0.045, 0, 2.235))       # centre of the hood
+SK = V((0.05, 0, 2.225))        # centre of the skull
+
+def build_head(b):
+    b.side = 1
+    bone('head', (0.0, 0, 2.06), (0.02, 0, 2.42), 'chest')
+    bone('hood_tip', (-0.20, 0, 2.47), (-0.42, 0, 2.56), 'head')
+    bone('jaw', (SK.x + 0.0, 0, SK.z - 0.10), (SK.x + 0.13, 0, SK.z - 0.19), 'head')
+    hw = lambda t, co: [('hood_tip', ss(0.33, 0.05, t)), ('head', 1 - ss(0.33, 0.05, t))]
+
+    def hcol(t, th, co):
+        c = mix(CL, CL_L, ss(-0.2, 1.0, sin(th)) * 0.8)
+        c = mix(c, CL_D, 0.35 * sin(th * 4 + t * 5) ** 2)
+        return mix(c, CL_D, ss(0.2, -1.0, sin(th)) * 0.5)
+    front = HC + X * 0.115
+
+    def sweep(co):
+        """The rim runs back from the brow to the cheeks and the chin, so the skull shows from the side and above."""
+        fr = ss(-0.30, 0.16, co.x)
+        return V((co.x - fr * (0.15 * (co.y / 0.21) ** 2 + 0.10 * ss(2.20, 2.00, co.z) + 0.05 * ss(2.36, 2.47, co.z)), co.y, co.z))
+    with warped(b, sweep):
+        b.tube([(-0.42, 0, 2.56), (-0.35, 0, 2.565), (-0.22, 0, 2.50), (-0.07, 0, 2.38), HC, front],
+               [(0.01, 0.01), (0.05, 0.045), (0.14, 0.12), (0.195, 0.20), (0.215, 0.24), (0.205, 0.235)], hw, hcol, up=Z, k=15,
+               n=26, e=2.15, caps=(True, False))
+        b.tube([front, front + X * 0.025, front + X * 0.008], [(0.205, 0.235), (0.195, 0.224), (0.176, 0.205)], 'head',
+               lambda t, th, co: mix(CL_L, CL_D, t), up=Z, n=26, e=2.15, caps=(False, False))
+        b.blob(HC - X * 0.03, X * 0.12, 0.196, 0.222, 'head', (0, 0, 0), up=Z, n=22, k=12, e=2.15, mat=VOIDM)
+    # skull
+    def kcol(t, th, co):
+        c = mix(BONE, IVORY, ss(-0.3, 0.8, co.z - SK.z + 0.6 * (co.x - SK.x)))
+        return mix(c, BONE_D, ss(0.04, -0.06, co.x - SK.x) * 0.6)
+    b.blob(SK + V((0.0, 0, 0.035)), X * 0.128, 0.118, 0.122, 'head', kcol, up=Z, n=18, k=12, mat=BONEM)
+    b.blob(SK + V((0.075, 0, -0.07)), X * 0.055, 0.078, 0.05, 'head', kcol, up=Z, n=12, k=8, mat=BONEM, e=2.4)   # upper jaw
+    b.blob(SK + V((0.128, 0, -0.022)), Z * 0.03, 0.017, 0.012, 'head', (0, 0, 0), up=X, n=8, k=6, mat=VOIDM)        # nose
+    for s in (1, -1):
+        b.side = s
+        b.blob(SK + V((0.106, 0.052, 0.04)), V((0.006, 0.040, 0.008)), 0.034, 0.03, 'head', (0, 0, 0), up=X, n=10, k=7, mat=VOIDM)
+        b.blob(SK + V((0.118, 0.05, 0.04)), V((0, 0.024, 0)), 0.022, 0.02, 'head', GLOWC, up=X, n=8, k=6, mat=GLOWM)
+        b.tube([SK + V((0.085, 0.108, 0.085)), SK + V((0.118, 0.055, 0.078)), SK + V((0.135, 0.0, 0.058))], [0.017, 0.02, 0.016],
+               'head', kcol, n=6, k=6, mat=BONEM)                                                                     # brow
+        b.blob(SK + V((0.07, 0.092, -0.022)), V((0.035, -0.012, 0)), 0.022, 0.022, 'head', kcol, n=8, k=6, mat=BONEM)   # cheekbone
+    b.side = 1
+    teeth = lambda t, th, co: mix(IVORY, ARM_D, ss(0.80, 0.92, sin(t * pi * 9) ** 2))
+    b.tube([(SK.x + 0.072 + 0.062 * cos(D(a)), 0.062 * sin(D(a)), SK.z - 0.116) for a in range(-75, 76, 15)],
+           [(0.011, 0.017)] * 11, 'head', teeth, up=Z, k=37, n=6, mat=BONEM)
+    b.blob(SK + V((0.07, 0, -0.145)), X * 0.06, 0.055, 0.032, 'jaw', (0, 0, 0), up=Z, n=10, k=7, mat=VOIDM)           # mouth
+    jawp = lambda a, r, dz: (SK.x + 0.005 + r * cos(D(a)), 0.088 * sin(D(a)) * (r / 0.13), SK.z - 0.105 - 0.075 * cos(D(a)) ** 2 + dz)
+    b.tube([jawp(a, 0.13, 0) for a in range(-90, 91, 15)], [(0.014, 0.022)] * 4 + [(0.016, 0.028)] * 5 + [(0.014, 0.022)] * 4,
+           'jaw', kcol, up=Z, k=25, n=6, mat=BONEM)
+    b.tube([jawp(a, 0.122, 0.028) for a in range(-60, 61, 15)], [(0.009, 0.014)] * 9, 'jaw', teeth, up=Z, k=28, n=6, mat=BONEM)
+
+# ------------------------------------------------------------------ pauldrons, arms, hands
+SH = V((0.0, 0.37, 1.99))
+EL = V((-0.03, 0.57, 1.63))
+WR = V((0.15, 0.68, 1.31))
+HD = V((0.30, 0.10, -1.0)).normalized()        # the hand hangs along this
+
+def finger(b, base, d, curl, ln, r, bone_, segs=(0.42, 0.33, 0.25), claw=0.0):
+    """A bony finger from `base` along d, each joint bending further toward `curl`."""
+    p, d, curl = V(base), V(d).normalized(), V(curl).normalized()
+    for i, f in enumerate(segs):
+        q = p + d * ln * f
+        b.tube([p, q], [r * (1 - 0.12 * i), r * (0.88 - 0.12 * i)], bone_, bcol, n=6, k=3, mat=BONEM, capk=0.9)
+        b.blob(q, d * r * 0.6, r * 1.05, r * 1.05, bone_, BONE, n=6, k=4, mat=BONEM)
+        p, d = q, (d + curl * 0.5).normalized()
+    if claw:
+        b.spine(p, p + d * claw, r * 0.85, bone_, c0=BONE, c1=BONE_D, mat=BONEM)
+
+def build_pauldron(b, s):
+    b.side = s
+    up = V((0, 0.45, 1))
+    sf = plate(b, [(0.0, 0.17, 2.165), (0.0, 0.36, 2.185), (0.0, 0.56, 2.10), (0.0, 0.69, 1.93)],
+               [(0.09, 0.02), (0.20, 0.036), (0.22, 0.036), (0.07, 0.02)], 'chest', up, bend=-0.30, n=16, k=11)
+    rune(b, sf, [(0.30, -0.07), (0.42, 0.06), (0.55, -0.06), (0.70, 0.05)], 'chest', r=0.013)
+    rune(b, sf, [(0.42, 0.06), (0.47, -0.10)], 'chest', r=0.011)
+    rune(b, sf, [(0.55, -0.06), (0.60, 0.10)], 'chest', r=0.011)
+    # a second, smaller plate under the first
+    plate(b, [(0.0, 0.50, 2.02), (0.0, 0.65, 1.93), (0.0, 0.72, 1.76)], [(0.12, 0.02), (0.165, 0.03), (0.03, 0.016)], 'chest',
+          (0, 1, 0.5), bend=-0.28, n=14)
+    # studs at the corners
+    for x in (0.16, -0.16):
+        p = sf(0.5, x)
+        b.spine(p - up.normalized() * 0.01, p + up.normalized() * 0.05, 0.022, 'chest', c0=GOLD, c1=GOLD_L, mat=GOLDM)
+
+def build_arm(b, s):
+    b.side = s
+    sfx = '.L' if s > 0 else '.R'
+    ua, fa, hn = 'uarm' + sfx, 'farm' + sfx, 'hand' + sfx
+    bone(ua, SH, EL, 'chest', s); bone(fa, EL, WR, ua, s); bone(hn, WR, WR + HD * 0.16, fa, s)
+    nrm = (EL - SH).cross(WR - EL).normalized()
+    ud, fd = (EL - SH).normalized(), (WR - EL).normalized()
+    out = perp(Y, fd)
+    scol = lambda t, th, co: mix(mix(CL, CL_D, 0.5 * sin(th * 4 + t * 3) ** 2), CL_D, 0.4 * t)
+    # sleeve to the elbow, ragged at its end
+    b.blob(SH, ud * 0.10, 0.11, 0.11, ua, scol)
+    end = EL + ud * 0.02
+    b.tube([SH, SH.lerp(end, 0.6), end], [0.105, 0.10, 0.125], ua, scol, n=14, k=7, up=nrm, caps=(True, False),
+           mod=lambda t, th: 1 + 0.06 * sin(th * 5) * t)
+    b.blob(end - ud * 0.04, ud * 0.02, 0.115, 0.115, ua, CL_VD, up=nrm, n=12, k=5)
+    side = ud.cross(nrm).normalized()
+    for i in range(7):
+        a = 2 * pi * i / 7 + 0.4
+        rad = (side * cos(a) + nrm * sin(a)).normalized()
+        low = max(0.0, -rad.z)
+        p = end + rad * 0.115
+        dd = (ud * 0.5 - Z * (0.5 + low) + rad * 0.2).normalized()
+        flat(b, p - ud * 0.03, p + dd * (0.07 + 0.24 * low + 0.05 * rnd(i + 30)), 0.045 + 0.03 * low, ua, rad,
+             lambda t, th, co: mix(CL, CL_D, 0.3 + 0.6 * t), sag=0.01)
+    # arm bones
+    b.tube([SH, EL], [0.032, 0.028], ua, bcol, n=6, k=3, mat=BONEM)
+    b.blob(EL, fd * 0.03, 0.04, 0.04, fa, bcol, n=8, k=5, mat=BONEM)
+    b.tube([EL, WR], [0.03, 0.026], fa, bcol, n=6, k=3, mat=BONEM)
+    # bracer: dark steel with gold cuffs, a gold blade over the elbow, a red band at the wrist
+    b0, b1 = EL.lerp(WR, 0.16), EL.lerp(WR, 0.80)
+
+    def brc(t, th, co):
+        cuff = max(ss(0.13, 0.08, t), ss(0.85, 0.90, t))
+        c = mix(ARM, ARM_L, ss(0.0, 1.0, sin(th)) * 0.5)
+        return mix(c, mix(GOLD, GOLD_L, ss(0.0, 1.0, sin(th)) * 0.6), cuff)
+    b.tube([b0, b0.lerp(b1, 0.5), b1], [(0.082, 0.072), (0.072, 0.064), (0.06, 0.054)], fa, brc, up=out, n=14, k=11, e=3.0,
+           mat=lambda t, th: GOLDM if t < 0.12 or t > 0.87 else ARMM, capk=0.3)
+    sf = plate(b, [b0 - fd * 0.13 + out * 0.085, b0.lerp(b1, 0.35) + out * 0.068, b1 + out * 0.05],
+               [(0.012, 0.012), (0.062, 0.02), (0.04, 0.016)], fa, out, bend=-0.25, n=10, k=9)
+    rune(b, sf, [(0.38, 0.0), (0.52, 0.022), (0.64, -0.022), (0.80, 0.0)], fa, r=0.011)
+    b.tube([EL.lerp(WR, 0.84), EL.lerp(WR, 0.93)], [0.047, 0.045], fa, lambda t, th, co: mix(BELT, LIN_D, ss(0.2, -0.8, sin(th)) * 0.5),
+           n=10, k=3, capk=0.3)
+    # hand: palm toward the body, claws hooked forward
+    sp = perp(V((0.2, 1, 0.1)), HD)
+    cu = perp(V((1, -0.35, 0.2)), HD)
+    b.blob(WR + HD * 0.01, HD * 0.05, 0.042, 0.034, hn, bcol, up=cu, mat=BONEM)
+    b.blob(WR + HD * 0.09, HD * 0.075, 0.075, 0.03, hn, bcol, up=cu, e=2.5, mat=BONEM)
+    for i, (ln, spl) in enumerate(((0.19, -0.34), (0.23, -0.11), (0.22, 0.12), (0.18, 0.36))):
+        finger(b, WR + HD * 0.15 + sp * (i - 1.5) * 0.04, HD + sp * spl + cu * 0.15, cu, ln, 0.019, hn, claw=0.07)
+    finger(b, WR + HD * 0.05 - sp * 0.06, -sp * 0.7 + HD * 0.6 + cu * 0.4, cu + HD, 0.15, 0.02, hn, segs=(0.55, 0.45), claw=0.055)
+
+# ------------------------------------------------------------------ tendrils
+def tcol(t, th, co):
+    c = mix(TEN, TEN_L, ss(0.45, 1.0, sin(th)) * 0.65)
+    c = mix(c, TEN_D, ss(0.0, -0.9, sin(th)) * 0.7)
+    return mix(c, TEN_L, 0.25 * ss(0.75, 1.0, t))
+
+def tendril(b, name, pts, r0, nb, parent, s, r1=0.008):
+    """A crimson tendril along pts on a chain of nb bones; returns the bone names."""
+    b.side = s
+    sfx = '.L' if s > 0 else '.R'
+    K = 12 * nb + 1
+    fine = cr(pts, K)
+    names = ['%s_%d%s' % (name, i + 1, sfx) for i in range(nb)]
+    for i in range(nb):
+        bone(names[i], fine[12 * i], fine[12 * (i + 1)], names[i - 1] if i else parent, s)
+    rad = [(lambda r: (r, r * 0.55))(r0 * (1 - 0.6 * i / (K - 1)) * (1 - ss(0.88, 1.0, i / (K - 1))) + r1) for i in range(K)]
+    d = (fine[-1] - fine[0]).normalized()
+    b.tube(fine, rad, chain_w(names), tcol, n=8, up=Z if abs(d.z) < 0.8 else X, mat=TENM, capk=1.5)
+    return names
+
+# under the robe: (name, parent bone, path, radius); built on the left and mirrored
+SKIRT_TEN = [
+    ('tnf', 'hem_f', [(0.12, 0.10, 0.90), (0.30, 0.26, 0.56), (0.48, 0.52, 0.44), (0.76, 0.56, 0.24), (0.98, 0.78, 0.30), (1.10, 0.74, 0.50), (1.02, 0.62, 0.60)], 0.036),
+    ('tns', 'hem.L', [(-0.04, 0.18, 0.90), (0.04, 0.42, 0.56), (-0.08, 0.70, 0.36), (0.08, 0.96, 0.22), (-0.06, 1.22, 0.30), (-0.24, 1.34, 0.20), (-0.36, 1.26, 0.32)], 0.034),
+    ('tnb', 'hem_b', [(-0.20, 0.10, 0.88), (-0.38, 0.24, 0.50), (-0.62, 0.20, 0.30), (-0.88, 0.42, 0.18), (-1.12, 0.36, 0.30), (-1.30, 0.50, 0.22), (-1.36, 0.36, 0.40)], 0.038),
+]
+ARM_TEN = [(-0.02, 0.53, 1.66), (-0.10, 0.74, 1.50), (-0.06, 0.94, 1.58), (-0.16, 1.12, 1.42), (-0.10, 1.30, 1.32), (-0.20, 1.44, 1.42), (-0.28, 1.42, 1.56)]
+
+def build_tendrils(b, s):
+    for name, parent, pts, r in SKIRT_TEN:
+        par = parent if not parent.endswith('.L') else parent[:-2] + ('.L' if s > 0 else '.R')
+        tendril(b, name, pts, r, 3, par, s)
+    tendril(b, 'tna', ARM_TEN, 0.027, 2, 'uarm' + ('.L' if s > 0 else '.R'), s)
+
+# ------------------------------------------------------------------ wings
+W_R = V((-0.20, 0.13, 1.96))
+W_EL = V((-0.33, 0.50, 2.42))
+W_WR = V((-0.40, 0.86, 2.78))
+WN = V((1.0, 0.10, 0.0)).normalized()
+FTIPS = [V((-0.52, 1.98, 2.20)), V((-0.54, 1.74, 1.66)), V((-0.50, 1.30, 1.38)), V((-0.40, 0.84, 1.42))]
+FBOW = [V((-0.46, 1.52, 2.86)), V((-0.48, 1.40, 2.36)), V((-0.46, 1.13, 2.10)), V((-0.42, 0.88, 2.08))]
+WBODY = V((-0.21, 0.15, 1.55))
+
+def build_wing(b, s):
+    b.side = s
+    sfx = '.L' if s > 0 else '.R'
+    w1, w2 = 'warm' + sfx, 'wfore' + sfx
+    fn = ['wf%d%s' % (i + 1, sfx) for i in range(4)]
+    bone(w1, W_R, W_EL, 'chest', s); bone(w2, W_EL, W_WR, w1, s)
+    for i in range(4):
+        bone(fn[i], W_WR, FTIPS[i], w2, s)
+    wcol = lambda t, th, co: mix(mix(WB, WB_D, 0.5), WB_L, ss(-0.2, 0.9, sin(th)) * 0.7)
+    knuckle = lambda t, th: 1 + 0.32 * max(ss(0.045, 0.0, abs(t - 0.34)), ss(0.045, 0.0, abs(t - 0.66)))
+    b.blob(W_R, (W_EL - W_R).normalized() * 0.08, 0.075, 0.075, 'chest', WB, n=10)
+    b.tube([W_R, W_R.lerp(W_EL, 0.5) + WN * 0.02, W_EL], [0.06, 0.05, 0.046], w1, wcol, k=9, n=8, up=WN, mat=BONEM,
+           mod=lambda t, th: 1 + 0.25 * ss(0.12, 0.0, min(t, 1 - t)))
+    b.blob(W_EL, (W_WR - W_EL).normalized() * 0.04, 0.058, 0.058, w2, WB_L, n=8, mat=BONEM)
+    b.tube([W_EL, W_EL.lerp(W_WR, 0.5) + WN * 0.015, W_WR], [0.046, 0.04, 0.044], w2, wcol, k=9, n=8, up=WN, mat=BONEM,
+           mod=lambda t, th: 1 + 0.25 * ss(0.12, 0.0, min(t, 1 - t)))
+    b.blob(W_WR, Y * 0.05, 0.068, 0.068, w2, WB_L, n=10, mat=BONEM)
+    # the horn standing on the wrist
+    b.spine(W_WR + Z * 0.02, W_WR + V((0.03, -0.10, 0.36)), 0.055, w2, c0=WB, c1=WB_D, mid=W_WR + V((0.02, 0.03, 0.20)), mat=BONEM)
+    curves = []
+    for i in range(4):
+        fine = cr([W_WR, FBOW[i], FTIPS[i]], 41)
+        curves.append(fine)
+        b.tube([W_WR, FBOW[i], FTIPS[i]], [0.042 - 0.003 * i, 0.03, 0.015], fn[i], wcol, k=25, n=8, up=WN, mat=BONEM, capk=1.0,
+               mod=knuckle)
+        tip, dr = fine[-1], (fine[-1] - fine[-3]).normalized()
+        cl = 1.0 if i == 0 else 0.7
+        b.spine(tip - dr * 0.03, tip + (dr * 0.22 - Y * 0.07) * cl, 0.03 * cl, fn[i], c0=WB, c1=WB_D,
+                mid=tip + (dr * 0.12 + Y * 0.01) * cl, mat=BONEM)
+    inner = [W_EL, W_R, WBODY]
+
+    def memb(A, B, sag, scallop, t0, jag):
+        def P(u, t):
+            tt = t0 + (1 - t0) * t
+            tt = tt * (1 - (scallop * sin(pi * u) + 0.05 * max(0.0, sin(u * pi * jag[0] + jag[1])) ** 4) * tt)
+            return along(A, tt).lerp(along(B, tt), u) - WN * sag * sin(pi * u) * tt
+        return P
+
+    def mcol(u, t, face):
+        c = mix(MEMB, MEMB_D, 0.7 * abs(cos(pi * u)) ** 4)
+        c = mix(c, MEMB_L, 0.35 * sin(pi * u) ** 2 * ss(0.1, 0.5, t) * ss(1.0, 0.6, t))
+        c = mix(c, MEMB_E, ss(0.72, 1.0, t) * 0.85)                         # purple toward the torn edge
+        return mix(c, MEMB_D, 0.35) if face < 0 else c
+
+    def vein(P, keys, wf, r=0.009):
+        pts = [P(u, t) for u, t in keys]
+        us = [u for u, t in keys]
+        def w(t, co):
+            x = t * (len(us) - 1)
+            i = min(int(x), len(us) - 2)
+            return wf(us[i] + (us[i + 1] - us[i]) * (x - i), 0.5)
+        b.tube(pts, [r, r * 0.9, r * 0.8, r * 0.6, r * 0.4][:len(pts)] if len(pts) <= 5 else [r] * len(pts), w, GLOWC, n=5,
+               mat=VEINM, capk=1.0, up=WN)
+    for i in range(3):
+        P = memb(curves[i], curves[i + 1], 0.05, 0.17 - 0.02 * i, 0.03, (5 + i, 0.7 * i))
+        wf = lambda u, t, i=i: [(fn[i], 1 - u), (fn[i + 1], u)]
+        sheet(b, P, 12, 9, wf, mcol, MEMBM, size=(0.7, 1.3))
+        vein(P, [(0.50, 0.14), (0.40, 0.30), (0.56, 0.46), (0.44, 0.62), (0.52, 0.78)], wf)
+        vein(P, [(0.56, 0.46), (0.72, 0.56), (0.76, 0.70)], wf, r=0.007)
+        vein(P, [(0.40, 0.30), (0.24, 0.42), (0.22, 0.55)], wf, r=0.007)
+
+    def iw(u, t):
+        a = ss(0.0, 0.25, t)
+        c = ss(0.35, 0.62, t)
+        return [(w2, (1 - u) * (1 - a)), (fn[3], (1 - u) * a), (w1, u * (1 - c)), ('chest', u * c)]
+    P = memb(curves[3], inner, 0.04, 0.10, 0.0, (4, 1.0))
+    sheet(b, P, 12, 10, iw, mcol, MEMBM, size=(0.9, 1.3))
+    vein(P, [(0.45, 0.20), (0.36, 0.38), (0.50, 0.54), (0.40, 0.72)], iw)
+    vein(P, [(0.50, 0.54), (0.66, 0.64)], iw, r=0.007)
+
+def build(b):
+    build_torso(b)
+    build_robe(b)
+    build_head(b)
+    for s in (1, -1):
+        build_pauldron(b, s)
+        build_arm(b, s)
+        build_wing(b, s)
+        build_tendrils(b, s)
+    b.side = 1
+
+# ------------------------------------------------------------------ clips
+NF, ATTACK_FRAMES, TRAVEL = 24, 24, 1.8
+SWEEP = {'tnf': 115, 'tns': 50}
+TEN_CHAINS = [('tnf', 3, 0.0), ('tns', 3, 1.3), ('tnb', 3, 2.4), ('tna', 2, 0.7)]
+
+def drift(f):
+    """Floating forward, one slow wing beat per loop: the body leans into the motion and rises on the downstroke,
+    robe, tatters and tendrils trail behind with a wave running down them."""
+    w = 2 * pi * (f % NF) / NF
+    fk = {
+        'body': (Ry(D(15 + 2.5 * sin(w - 0.3))), (0, 0, 0.24 - 0.07 * cos(w - 0.55))),
+        'chest': (Ry(D(-3.0 * cos(w - 0.2))),),
+        'head': (Ry(D(-9 + 2.5 * cos(w - 1.0))),),
+        'jaw': (Ry(D(5 + 4 * sin(w - 0.8))),),
+        'hood_tip': (Ry(D(8 * sin(w - 1.9))),),
+        'hem_f': (Ry(D(12 + 6 * sin(w - 1.4))),),
+        'hem_b': (Ry(D(16 + 8 * sin(w - 1.9))),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.9
+        fk['hem' + sfx] = (Ry(D(13 + 7 * sin(w - 1.6 - o))) @ Rx(s * D(4 * sin(w - 0.8))),)
+        fk['warm' + sfx] = (Rx(s * D(-4 + 26 * cos(w))) @ Ry(D(6 * sin(w))),)
+        fk['wfore' + sfx] = (Rx(s * D(16 * cos(w - 0.85))),)
+        for i in range(4):
+            fk['wf%d%s' % (i + 1, sfx)] = (Rx(s * D((12 + 2 * i) * cos(w - 1.6 - 0.12 * i))),)
+        fk['uarm' + sfx] = (Rx(s * D(4 * cos(w - 0.8))) @ Ry(D(6 + 5 * sin(w - 0.9 - o))),)
+        fk['farm' + sfx] = (Ry(D(-14 + 6 * sin(w - 1.5 - o))),)
+        fk['hand' + sfx] = (Ry(D(8 * sin(w - 2.2 - o))),)
+        for name, nb, ph in TEN_CHAINS:
+            for i in range(nb):
+                # the front and side pairs are swung round to the rear, so that they trail instead of hanging like legs
+                base = Rz(s * D(SWEEP.get(name, 0))) if i == 0 else Ry(D(4))
+                fk['%s_%d%s' % (name, i + 1, sfx)] = (base @ Ry(D((7 + 3 * i) * sin(w - ph - o - 0.9 * i)))
+                                                      @ Rz(s * D((5 + 3 * i) * sin(w - ph - o - 0.9 * i + 1.3))),)
+    return fk, planted, {}
+
+F_WIND, F_HIT, F_HOLD, F_YANK = 6.0, 10.0, 13.5, 17.0
+
+def ac(keys, f, lag=0.0):
+    return curve([(0, 0, 's')] + keys + [(ATTACK_FRAMES, 0, 's')], f - lag)
+
+def attack(f):
+    """Abduct: the wraith twists back and draws its right arm up (frames 0-6), throws it forward so that a tendril
+    lashes out of the sleeve (10), holds the line taut, yanks it back (13.5-17) and settles into the rest pose at 24."""
+    k4 = lambda a, b_, c, d_: [(F_WIND, a, 's'), (F_HIT, b_, 'i'), (F_HOLD, c, 'o'), (F_YANK, d_, 's')]
+    fk = {
+        'body': (Rz(D(ac(k4(-16, 18, 16, -6), f))) @ Ry(D(ac(k4(-9, 12, 10, -7), f))),
+                 (ac(k4(-0.10, 0.20, 0.18, -0.06), f), 0, ac(k4(0.06, -0.05, -0.04, 0.03), f))),
+        'chest': (Rz(D(ac(k4(-10, 12, 10, -4), f))),),
+        'head': (Rz(D(ac(k4(12, -14, -12, 4), f))) @ Ry(D(ac(k4(-8, 8, 6, -4), f))),),
+        'jaw': (Ry(D(ac(k4(4, 24, 20, 8), f))),),
+        'hood_tip': (Ry(D(ac([(F_WIND, 10, 's'), (F_HIT + 1, -20, 'i'), (15, 8, 's'), (19, -3, 's')], f))),),
+        'hem_f': (Ry(D(ac([(F_WIND, -10, 's'), (F_HIT + 1, 16, 'i'), (16, -8, 's'), (20, 3, 's')], f))),),
+        'hem_b': (Ry(D(ac([(F_WIND, -8, 's'), (F_HIT + 1.5, 18, 'i'), (17, -8, 's'), (21, 3, 's')], f))),),
+        # negative Ry lifts the arm forward and up
+        'uarm.R': (Ry(D(ac(k4(34, -86, -82, -20), f))) @ Rx(D(ac(k4(-18, 8, 8, -6), f))),),
+        'farm.R': (Ry(D(ac(k4(-78, -16, -18, -66), f))),),
+        'hand.R': (Ry(D(ac(k4(-20, -38, -30, 10), f))),),
+        'uarm.L': (Ry(D(ac(k4(-14, 26, 22, -6), f))) @ Rx(D(ac(k4(0, 14, 12, 0), f))),),
+        'farm.L': (Ry(D(ac(k4(-16, -4, -6, -14), f))),),
+    }
+    scales = {}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        fk['hem' + sfx] = (Ry(D(ac([(F_WIND, -8, 's'), (F_HIT + 1, 15, 'i'), (16, -7, 's'), (20, 3, 's')], f))),)
+        fk['warm' + sfx] = (Rx(s * D(ac(k4(20, -24, -18, 12), f))) @ Ry(D(ac(k4(-10, 14, 10, -6), f))),)
+        fk['wfore' + sfx] = (Rx(s * D(ac(k4(14, -20, -14, 10), f, 0.8))),)
+        for i in range(4):
+            fk['wf%d%s' % (i + 1, sfx)] = (Rx(s * D(ac(k4(12, -18, -12, 9), f, 1.4 + 0.15 * i))),)
+        for name, nb, ph in TEN_CHAINS:
+            if name == 'tna' and s < 0:
+                continue
+            for i in range(nb):
+                fk['%s_%d%s' % (name, i + 1, sfx)] = (Ry(D(ac([(F_WIND, -8 - 4 * i, 's'), (F_HIT + 1, 14 + 7 * i, 'i'), (16, -8 - 3 * i, 's'),
+                                                                (20, 3, 's')], f, 0.5 + 0.8 * i))),)
+    # the sleeve tendril on the casting arm whips straight forward and stretches
+    fk['tna_1.R'] = (Rz(D(ac(k4(-20, 62, 58, 10), f, 0.3))) @ Ry(D(ac(k4(20, -20, -16, 10), f, 0.3))),)
+    fk['tna_2.R'] = (Rz(D(ac(k4(-24, 34, 30, 12), f, 0.9))) @ Ry(D(ac(k4(16, -22, -18, 10), f, 0.9))),)
+    for n, lag in (('tna_1.R', 0.0), ('tna_2.R', 0.5)):
+        scales[n] = 1 + ac([(F_HIT - 1.5, 0.0, 's'), (F_HIT + 0.5, 0.55, 'i'), (F_HOLD, 0.45, 's'), (F_YANK, 0.0, 'o')], f, lag)
+    return fk, planted, scales
+
+# ------------------------------------------------------------------ strike effect (scene frames: pose f + 1)
+FXC = (1.0, 0.05, 0.08)
+LDIR = V((1.0, 0.0, -0.62)).normalized()
+LLEN = 1.95
+L0, L1 = F_HIT + 0.5, F_HIT + 3.0            # the lash runs out
+R0, R1 = F_HOLD + 1.5, F_YANK + 1.5          # and is hauled in
+_lash = {}
+
+def hand_pos():
+    pb = bpy.data.objects['spectral_lasherRig'].pose.bones['hand.R']
+    return pb.tail.copy()
+
+def lash_path(u):
+    wob = sin(pi * u) ** 0.7
+    return (_lash['p0'] + LDIR * LLEN * u + Z * 0.20 * sin(2 * pi * 1.4 * u + 0.5) * wob
+            + Y * 0.14 * sin(2 * pi * 1.1 * u + 2.0) * wob)
+
+def lash_out(ax, **kw):
+    def seg(fr):
+        if 'p0' not in _lash:
+            _lash['p0'] = hand_pos()
+        u = max(0.0, min(1.0, (fr - L0) / (L1 - L0)))
+        p, wd = lash_path(u), 0.035 + 0.04 * sin(pi * u) + 0.05 * ss(0.85, 1.0, u)
+        return p - ax * wd, p + ax * wd
+    return dict(dict(seg=seg, window=(L0, L1), reach=1.0, fade=8.5, sparks=0), **kw)
+
+def lash_hook(f0, f1, r):
+    """The tendril's end closing round its prey: a spoke swept round the far end."""
+    def seg(fr):
+        u = max(0.0, min(1.0, (fr - f0) / (f1 - f0)))
+        a = 2 * pi * 1.25 * u + 0.6
+        c = lash_path(1.0)
+        return c, c + (V((0.5, 0.866, 0)) * cos(a) + Z * sin(a)) * r * (0.7 + 0.3 * sin(pi * u))
+    return dict(seg=seg, window=(f0, f1), reach=0.7, fade=6.0, sparks=0.08)
+
+def lash_in(ax, **kw):
+    def seg(fr):
+        u = max(0.0, min(1.0, (fr - R0) / (R1 - R0)))
+        p = lash_path(1.0).lerp(hand_pos(), u) + Z * 0.10 * sin(2 * pi * 1.5 * u) * sin(pi * u)
+        wd = 0.05 + 0.05 * (1 - u)
+        return p - ax * wd, p + ax * wd
+    return dict(dict(seg=seg, window=(R0, R1), reach=1.0, fade=5.0, sparks=0), **kw)
+
+FX = dict(clip='Attack', color=FXC,
+          trails=[lash_out(Z, sparks=0.10), lash_out(Y),
+                  dict(bone='hand.R', window=(F_WIND + 2.0, F_HIT + 2.0), reach=0.9, sparks=0.05, fade=4.0),
+                  lash_hook(L1 - 0.5, L1 + 2.0, 0.42),
+                  lash_in(Z, sparks=0.16), lash_in(Y)])
+
+def red_bloom(path):
+    """The kit's bloom limited to saturated red pixels (lash, eyes, runes, veins): the stock one also blooms the
+    pale skull and the gold trim."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
+    r, g, bl = a[:, :, 0:1], a[:, :, 1:2], a[:, :, 2:3]
+    bright = a * np.clip((r - 0.80) / 0.18, 0, 1) * (np.maximum(g, bl) < 0.5 * r)
+    im = Image.fromarray((bright * 255).astype(np.uint8))
+    glow = sum(np.asarray(im.filter(ImageFilter.GaussianBlur(rad))).astype(np.float32) / 255 * k for rad, k in ((5, 0.5), (16, 0.6), (40, 0.5)))
+    Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
+
+unitkit.bloom = red_bloom
+
+UNIT = dict(
+    slug='spectral_lasher',
+    keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/spectral_lasher_idle.png',
+    describe='a floating hooded skeleton wraith without legs, in a tattered grey-violet robe with a dark red lining, a bare '
+             'ribcage, gold-trimmed dark steel pauldrons, bracers and hip plates with glowing red runes, skeletal bat wings '
+             'with a dark red membrane, and crimson tendrils curling out from under the robe and the sleeves',
+    paint_style='tattered grey-violet cloth with a dark red lining, ivory bone, dark steel plates with pale gold trim and '
+                'glowing red runes, dark grey-brown wing bones, crimson wing membranes with glowing red veins and purple torn '
+                'edges, glossy crimson tendrils, glowing red eyes.',
+    build=build,
+    materials=MATS,
+    limb_bones=('uarm', 'farm', 'hand', 'warm', 'wfore', 'wf', 'tna'),
+    legs=[],
+    clips={'Walk': dict(frames=NF, pose=drift, loop=True, travel=TRAVEL),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+    fx=FX,
+)
+run(UNIT, __file__)
