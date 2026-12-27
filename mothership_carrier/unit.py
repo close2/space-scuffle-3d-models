@@ -12,9 +12,9 @@ from unitkit import *
 import unitkit
 from math import hypot, degrees, ceil
 
-GOLD = L(0.97, 0.72, 0.24); GOLD_L = L(1.0, 0.88, 0.45); GOLD_D = L(0.78, 0.52, 0.15)
+GOLD = L(0.86, 0.65, 0.25); GOLD_L = L(0.96, 0.81, 0.42); GOLD_D = L(0.62, 0.43, 0.15)
 WHITE = L(0.90, 0.88, 0.91); WHITE_L = L(0.99, 0.98, 0.99); WHITE_D = L(0.74, 0.72, 0.79)
-DECK = L(0.56, 0.57, 0.63); DECK_L = L(0.72, 0.73, 0.78); DECK_D = L(0.38, 0.38, 0.45)
+DECK = L(0.46, 0.46, 0.52); DECK_L = L(0.62, 0.62, 0.68); DECK_D = L(0.28, 0.28, 0.35)
 PURPLE = L(0.60, 0.22, 0.98); PURPLE_D = L(0.42, 0.20, 0.70); VCORE = L(0.80, 0.52, 1.0)
 CYAN = L(0.10, 0.80, 1.0); CYAN_L = L(0.78, 0.98, 1.0)
 AMBER = L(1.0, 0.55, 0.10); AMBER_L = L(1.0, 0.76, 0.30)
@@ -23,13 +23,13 @@ MATS = [dict(name='Hull', rough=0.32, coat=0.5, metallic=0.05),
         dict(name='Gold', rough=0.36, coat=0.4, metallic=0.25),
         dict(name='Deck', rough=0.55, coat=0.1, metallic=0.3),
         # lamps, doors and light strips keep their vertex colours and shine with them
-        dict(name='Lights', rough=0.4, coat=0.1, emit=0.75),
+        dict(name='Lights', rough=0.4, coat=0.1, emit=0.35),
         dict(name='Glow', color=PURPLE, emit=0.38, rough=0.25),
         dict(name='GlowCore', color=VCORE, emit=0.5, rough=0.25),
-        dict(name='Cyan', color=CYAN, emit=0.5, rough=0.25),
-        dict(name='CyanCore', color=CYAN_L, emit=0.6, rough=0.25)]
+        dict(name='Cyan', color=CYAN, emit=0.3, rough=0.25),
+        dict(name='CyanCore', color=CYAN_L, emit=0.4, rough=0.25)]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
-ZC = 2.0            # height of the rim plane: the thrusters hover about 1.35 above the ground
+ZC = 1.95           # height of the rim plane: the thrusters hover about 1.35 above the ground
 NSEC = 8
 
 def polar(r, deg, z):
@@ -106,17 +106,27 @@ def box(b, p0, p1, a, bb, bone_, color, up, mat=HULL, e=6, n=12, **kw):
     b.tube([p0, p1], [(a, bb), (a, bb)], bone_, color, up=up, e=e, n=n, mat=mat, capk=0.05, **kw)
 
 # ------------------------------------------------------------------ profiles
-R_RIM, R_WALL, R_IN, R_DECK = 1.63, 1.34, 0.975, 0.64
-FLOOR_Z = -0.17
+# Radii and heights (above the bay floor, which is the rim plane). The ship is a cone, not a drum: a low rim hoop,
+# bay mouths sloping up and inward to the roof ring, a sunken well inside it, and the dome on a neck above all.
+R_RIM, R_LIP, R_WALL, R_IN, R_NECK = 1.65, 1.37, 1.14, 1.02, 0.56
+FLOOR_Z, ROOF_Z0, ROOF_Z1, WELL_Z = 0.0, 0.37, 0.47, 0.25
+SPOKE = [(0.62, 0.66), (0.82, 0.60), (1.02, 0.545), (1.20, 0.50), (1.37, 0.44), (1.52, 0.30), (1.67, 0.12)]
+
+def lin(keys, x):
+    for (x0, y0), (x1, y1) in zip(keys, keys[1:]):
+        if x <= x1:
+            return y0 + (y1 - y0) * max(0.0, x - x0) / (x1 - x0)
+    return keys[-1][1]
 
 def zroof(r):
-    return 0.155 + 0.075 * (R_WALL - r) / (R_WALL - 1.0)
+    return ROOF_Z0 + (ROOF_Z1 - ROOF_Z0) * (R_LIP - r) / (R_LIP - R_IN)
 
 def zspoke(r):
-    return curve([(0.60, 0.21, 's'), (1.0, 0.295, 's'), (1.34, 0.225, 's'), (1.66, 0.175, 's')], r)
+    return lin(SPOKE, r)
 
-DOME_R, DOME_H, DOME_Z = 0.60, 0.50, 0.17
-CROWN_Z, CROWN_K = 0.095, 1.15     # the crown's profile below was drawn for a lower dome: lift and widen it
+DOME_R, DOME_H, DOME_Z = 0.62, 0.44, 0.62
+DOME_A1, DOME_RING = 1.22, 0.90    # elevation angle where the crown takes over, and of the gold ring
+CROWN_Z, CROWN_K = DOME_Z - 0.145, 1.3     # the crown's profile below was drawn for a lower dome: lift and widen it
 
 def dome_pt(a, deg, lift=0.0):
     """Point and outward normal on the dome, a = elevation angle on its ellipse in radians."""
@@ -129,8 +139,8 @@ def roof_col(t, th, co):
     half = 1 if da > 0 else 0
     c = mix(WHITE_D, WHITE_L, 0.35 + 0.6 * ((i + half) % 2))
     c = mix(c, mix(WHITE_D, PURPLE, 0.35), ss(21.0, 22.2, abs(da)))        # seam in the middle of a sector
-    c = mix(c, GOLD, ss(1.30, 1.325, r))
-    return mix(c, GOLD, ss(1.05, 1.025, r))
+    c = mix(c, GOLD, ss(R_LIP - 0.04, R_LIP - 0.015, r))
+    return mix(c, GOLD, ss(R_IN + 0.05, R_IN + 0.025, r))
 
 def deck_col(t, th, co):
     r, da, i = spoke_of(co)
@@ -138,11 +148,12 @@ def deck_col(t, th, co):
     return mix(c, DECK_D, ss(0.02, 0.0, abs(r - 0.80)) * 0.7)
 
 def floor_col(t, th, co):
-    """Bay floor: light deck plates with amber guide marks in front of the doors."""
+    """Bay floor: deck plates with amber guide marks in front of the doors."""
     r, da, i = spoke_of(co)
     m = abs(abs(da) - 14.0)                # the doors are 14 degrees either side of a spoke
-    c = mix(DECK, DECK_D, 0.6 * ss(3.5, 5.5, m))     # painted look: dark grey plates, faint amber marks
-    return mix(c, AMBER, 0.30 * ss(1.6, 0.6, abs(m - 3.4)))
+    c = mix(DECK, DECK_D, 0.6 * ss(3.5, 5.5, m))
+    c = mix(c, DECK_D, 0.5 * ss(0.012, 0.0, abs(r - 1.42)))
+    return mix(c, AMBER, 0.2 * ss(1.6, 0.6, abs(m - 3.4)))
 
 def under_col(t, th, co):
     r, da, i = spoke_of(co)
@@ -154,7 +165,7 @@ def dome_col(t, th, co):
     r, da, i = spoke_of(co)
     half = 1 if da > 0 else 0
     z = co.z - ZC
-    tone = ((i + half) % 2) if z < 0.477 else ((i + half + 1) % 2)
+    tone = ((i + half) % 2) if z < DOME_Z + DOME_H * sin(DOME_RING) else ((i + half + 1) % 2)
     return mix(WHITE_D, WHITE_L, 0.45 + 0.55 * tone)
 
 # ------------------------------------------------------------------ hull
@@ -166,54 +177,59 @@ def build_hull(b):
     bone('crown', (0, 0, ZC + CROWN_Z + 0.55), (0, 0, ZC + CROWN_Z + 0.70), 'dome')
     bone('core', (0, 0, ZC + CROWN_Z + 0.58), (0, 0, ZC + CROWN_Z + 0.70), 'dome')
     # underside bowl
-    rev(b, [(R_RIM - 0.01, -0.29), (1.50, -0.36), (1.20, -0.44), (0.80, -0.50), (0.40, -0.53), (0.06, -0.54)], 'hull',
+    rev(b, [(R_RIM - 0.01, -0.15), (1.50, -0.23), (1.20, -0.33), (0.80, -0.40), (0.40, -0.44), (0.06, -0.45)], 'hull',
         under_col, mat=DECKM, caps=(False, True), capk=0.05)
     # rim band under the bays: gold with a strip of purple lights
     def band(t, th, co):
         lit = sin(th * 48) > -0.2
         return mix(GOLD, PURPLE if lit else DECK_D, ss(0.25, 0.32, t) * ss(0.75, 0.68, t))
-    rev(b, [(R_RIM - 0.01, -0.305), (1.665, -0.285), (1.67, -0.26), (1.67, -0.22), (1.665, -0.195), (R_RIM - 0.01, -0.175)], 'hull', band,
+    rev(b, [(R_RIM - 0.01, -0.175), (1.675, -0.155), (1.68, -0.12), (1.68, -0.06), (1.675, -0.03), (R_RIM - 0.01, -0.012)], 'hull', band,
         n=192, mat=lambda t, th: LIGHTS if 0.3 < t < 0.7 and sin(th * 48) > -0.2 else METAL)
     # bay floor and back wall
-    rev(b, [(1.66, FLOOR_Z - 0.006), (1.55, FLOOR_Z - 0.004), (1.44, FLOOR_Z - 0.002), (R_WALL - 0.01, FLOOR_Z)], 'hull', floor_col,
+    rev(b, [(1.66, FLOOR_Z - 0.012), (1.50, FLOOR_Z - 0.008), (1.30, FLOOR_Z - 0.004), (R_WALL - 0.01, FLOOR_Z)], 'hull', floor_col,
         n=192, mat=DECKM)
-    rev(b, [(R_WALL, FLOOR_Z), (R_WALL, 0.02), (R_WALL, 0.10), (R_WALL - 0.005, 0.15)], 'hull',
-        lambda t, th, co: mix(mix(DECK, DECK_D, 0.4), PURPLE_D, ss(0.75, 0.9, t) * 0.6), mat=DECKM)
-    # roof ring with its gold lips, and the wall down to the inner deck
-    rs = [R_WALL + 0.02 - (R_WALL + 0.02 - 1.0) * j / 7 for j in range(8)]
+    rev(b, [(R_WALL, FLOOR_Z), (R_WALL, 0.14), (R_WALL, 0.28), (R_WALL - 0.005, zroof(R_WALL) - 0.01)], 'hull',
+        lambda t, th, co: mix(mix(DECK, DECK_D, 0.5), PURPLE_D, ss(0.80, 0.92, t) * 0.6), mat=DECKM)
+    # roof ring with its gold lips, and the wall down into the well
+    rs = [R_LIP + 0.02 - (R_LIP + 0.02 - R_IN) * j / 7 for j in range(8)]
     rev(b, [(r, zroof(r)) for r in rs], 'hull', roof_col, n=192)
-    rev(b, [(R_WALL - 0.005, 0.13), (R_WALL + 0.035, 0.15), (R_WALL + 0.03, 0.175), (R_WALL - 0.02, 0.19)], 'hull', gold, mat=METAL)
-    rev(b, [(1.045, 0.222), (1.03, 0.25), (R_IN, 0.264)], 'hull', gold, mat=METAL)
-    rev(b, [(R_IN, 0.264), (R_IN - 0.005, 0.16), (R_IN - 0.005, 0.055)], 'hull',
-        lambda t, th, co: mix(GOLD_D, DECK, ss(0.2, 0.5, t)), mat=DECKM)
-    # hoop round the rim
-    hoop = [(R_RIM, 0.095), (R_RIM + 0.04, 0.11), (R_RIM + 0.05, 0.14), (R_RIM + 0.04, 0.17), (R_RIM, 0.185)]
+    rev(b, [(R_LIP - 0.04, ROOF_Z0 - 0.04), (R_LIP + 0.04, ROOF_Z0 - 0.015), (R_LIP + 0.04, ROOF_Z0 + 0.02), (R_LIP - 0.02, ROOF_Z0 + 0.04)],
+        'hull', gold, mat=METAL)
+    rev(b, [(R_IN + 0.05, ROOF_Z1 - 0.012), (R_IN + 0.035, ROOF_Z1 + 0.028), (R_IN, ROOF_Z1 + 0.042)], 'hull', gold, mat=METAL)
+    rev(b, [(R_IN, ROOF_Z1 + 0.042), (R_IN - 0.005, 0.36), (R_IN - 0.005, WELL_Z - 0.005)], 'hull',
+        lambda t, th, co: mix(GOLD_D, DECK, ss(0.15, 0.4, t)), mat=DECKM)
+    rev(b, [(R_IN - 0.012, 0.325), (R_IN - 0.022, 0.345), (R_IN - 0.012, 0.365)], 'hull', lambda t, th, co: PURPLE if sin(th * 40) > 0 else DECK_D,
+        n=160, mat=lambda t, th: LIGHTS if sin(th * 40) > 0 else DECKM)
+    # low hoop round the rim
+    hoop = [(R_RIM, -0.015), (R_RIM + 0.045, 0.005), (R_RIM + 0.058, 0.05), (R_RIM + 0.045, 0.095), (R_RIM, 0.115)]
     rev(b, hoop, 'hull', gold, n=128, mat=METAL)
     rev(b, [(2 * R_RIM - r, z) for r, z in hoop], 'hull', gold, n=128, mat=METAL)
-    # inner deck with a ring of purple lights, collar of the dome
-    rev(b, [(R_IN - 0.005, 0.058), (0.86, 0.062), (0.74, 0.066), (R_DECK, 0.07)], 'hull', deck_col, mat=DECKM)
-    rev(b, [(0.90, 0.062), (0.895, 0.076), (0.87, 0.082)], 'hull', lambda t, th, co: PURPLE if sin(th * 32) > 0 else DECK_D,
+    # well deck with a ring of purple lights, a gold skirt, the neck with its cyan lights, the dome's collar
+    rev(b, [(R_IN - 0.005, WELL_Z - 0.002), (0.86, WELL_Z + 0.002), (0.74, WELL_Z + 0.006), (R_NECK, WELL_Z + 0.01)], 'hull', deck_col, mat=DECKM)
+    rev(b, [(0.90, WELL_Z + 0.002), (0.895, WELL_Z + 0.018), (0.87, WELL_Z + 0.024)], 'hull', lambda t, th, co: PURPLE if sin(th * 32) > 0 else DECK_D,
         n=192, mat=lambda t, th: LIGHTS if sin(th * 32) > 0 else DECKM)
-    rev(b, [(0.705, 0.065), (0.72, 0.13), (0.67, 0.185), (0.595, 0.205)], 'hull', gold, mat=METAL)
-    rev(b, [(0.725, 0.085), (0.732, 0.10), (0.725, 0.115)], 'hull', lambda t, th, co: CYAN if sin(th * 24) > 0 else GOLD_D,
+    rev(b, [(0.71, WELL_Z + 0.005), (0.72, WELL_Z + 0.06), (0.66, WELL_Z + 0.10), (R_NECK, WELL_Z + 0.12)], 'hull',
+        lambda t, th, co: mix(mix(DECK_D, DECK, 0.4), GOLD_D, 0.6 * ss(0.25, 0.4, t) * ss(0.6, 0.45, t)), mat=DECKM)
+    rev(b, [(R_NECK, WELL_Z + 0.10), (R_NECK, 0.42), (R_NECK, 0.50), (R_NECK + 0.01, DOME_Z - 0.05)], 'hull',
+        lambda t, th, co: mix(DECK_D, DECK, 0.25 + 0.25 * sin(th * 16)), mat=DECKM)
+    rev(b, [(R_NECK + 0.004, 0.43), (R_NECK + 0.02, 0.46), (R_NECK + 0.004, 0.49)], 'hull', lambda t, th, co: CYAN if sin(th * 24) > 0 else GOLD_D,
         n=192, mat=lambda t, th: LIGHTS if sin(th * 24) > 0 else METAL)
+    rev(b, [(R_NECK + 0.01, DOME_Z - 0.075), (0.68, DOME_Z - 0.04), (0.70, DOME_Z + 0.005), (0.64, DOME_Z + 0.05)], 'hull', gold, mat=METAL)
 
 def build_dome(b):
-    A1 = 1.22
+    A1 = DOME_A1
     rev(b, [(DOME_R * cos(A1 * j / 13), DOME_Z + DOME_H * sin(A1 * j / 13)) for j in range(14)], 'dome', dome_col)
-    rev(b, [(0.494, 0.458), (0.507, 0.477), (0.478, 0.496)], 'dome', gold, mat=METAL)
+    rr, rz = DOME_R * cos(DOME_RING), DOME_Z + DOME_H * sin(DOME_RING)
+    rev(b, [(rr + 0.018, rz - 0.022), (rr + 0.026, rz), (rr - 0.006, rz + 0.022)], 'dome', gold, mat=METAL)
     for i in range(NSEC):
         deg = 45 * i
         pts = [dome_pt(A1 * j / 9, deg, 0.004)[0] for j in range(10)]
-        b.tube(pts, [(0.026, 0.016)] * 10, 'dome', gold, up=(rdir(deg) + Z).normalized(), e=3.0, n=8, mat=METAL, capk=0.2)
-        if i % 2:      # big crystals low on the diagonals, small ones high on the axes
-            p, n = dome_pt(0.33, deg + 22.5, 0.004)
-            gem(b, p, n, Z, 0.105, 0.055, 'dome', 'dome')
-        else:
-            p, n = dome_pt(0.33, deg + 22.5, 0.004)
-            gem(b, p, n, Z, 0.105, 0.055, 'dome', 'dome')
-            p, n = dome_pt(0.92, deg + 22.5, 0.003)
-            gem(b, p, n, Z, 0.06, 0.03, 'dome', 'dome')
+        b.tube(pts, [(0.036, 0.02)] * 10, 'dome', gold, up=(rdir(deg) + Z).normalized(), e=3.0, n=8, mat=METAL, capk=0.2)
+        if i % 2:      # big crystals at the foot of the ribs over the white spokes, small ones high on the panels
+            p, n = dome_pt(0.30, deg, 0.03)
+            gem(b, p, n, Z, 0.15, 0.075, 'dome', 'dome')
+        p, n = dome_pt(0.42, deg + 22.5, 0.004)
+        gem(b, p, n, Z, 0.085, 0.045, 'dome', 'dome')
     # crown: a gold seat and eight claws round the cyan core; it turns
     K, dz = CROWN_K, CROWN_Z
     cp = lambda r, deg, z: polar(r * K, deg, z + dz)
@@ -221,113 +237,124 @@ def build_dome(b):
     for i in range(NSEC):
         deg = 45 * i
         b.tube([cp(0.25, deg, 0.57), cp(0.262, deg, 0.635), cp(0.215, deg, 0.685), cp(0.15, deg, 0.70)],
-               [(0.036, 0.024), (0.034, 0.022), (0.027, 0.018), (0.009, 0.007)], 'crown', gold, up=rdir(deg), k=8, e=3, n=8, mat=METAL)
+               [(0.042, 0.028), (0.04, 0.026), (0.03, 0.02), (0.01, 0.008)], 'crown', gold, up=rdir(deg), k=8, e=3, n=8, mat=METAL)
         c = cp(0.25, deg + 22.5, 0.592)
-        b.blob(c, rdir(deg + 112.5) * 0.045, 0.022, 0.016, 'crown', CYAN, up=rdir(deg + 22.5), n=8, k=5, mat=CYANM)
+        b.blob(c, rdir(deg + 112.5) * 0.055, 0.024, 0.018, 'crown', CYAN, up=rdir(deg + 22.5), n=8, k=5, mat=CYANM)
     rev(b, [(0.19 * K, 0.60 + dz), (0.18 * K, 0.635 + dz), (0.12 * K, 0.672 + dz), (0.03 * K, 0.688 + dz)], 'core', CYAN, n=24, mat=CYANM,
         caps=(False, True), capk=0.1)
     rev(b, [(0.10 * K, 0.668 + dz), (0.07 * K, 0.69 + dz), (0.02 * K, 0.70 + dz)], 'core', CYAN_L, n=16, mat=CYANC, caps=(False, True), capk=0.1)
 
 def build_spokes(b):
-    """Eight spokes with piers and crystals at the rim; the four on the axes glow purple and carry a flight deck."""
+    """Eight spokes sloping from the dome down to piers with crystals at the rim. The four diagonal ones are white
+    and reach the dome; the four on the axes glow purple and start under a flight deck."""
     for i in range(NSEC):
         deg = 45 * i
         u, tn = rdir(deg), rdir(deg + 90)
         axis_spoke = i % 2 == 0
-        rr = [0.64 + (1.66 - 0.64) * j / 9 for j in range(10)]
-        wd = [0.078 + 0.062 * j / 9 for j in range(10)]
-        b.tube([polar(r, deg, zspoke(r)) for r in rr], [(w, 0.036) for w in wd], 'hull', gold, up=Z, e=6, n=12, mat=METAL, capk=0.1)
+        keys = SPOKE[3:] if axis_spoke else SPOKE
+        wof = lambda r: 0.10 + 0.10 * (r - 0.62) / 1.05
+        b.tube([polar(r, deg, z) for r, z in keys], [(wof(r), 0.04) for r, z in keys], 'hull', gold, up=Z, e=6, n=12, mat=METAL, capk=0.1)
         inl = PURPLE if axis_spoke else (lambda t, th, co: mix(WHITE, WHITE_L, 0.5 + 0.5 * sin(t * 9)))
-        b.tube([polar(r, deg, zspoke(r) + 0.016) for r in rr[1:]], [(w * 0.56, 0.032) for w in wd[1:]], 'hull', inl, up=Z, e=5, n=10,
+        ik = keys[:-1] if axis_spoke else keys[1:-1]
+        b.tube([polar(r, deg, z + 0.018) for r, z in ik] + [polar(1.63, deg, zspoke(1.63) + 0.018)],
+               [(wof(r) * 0.56, 0.036) for r, z in ik] + [(wof(1.63) * 0.56, 0.036)], 'hull', inl, up=Z, e=5, n=10,
                mat=LIGHTS if axis_spoke else HULL, capk=0.1)
-        # pier down the rim, with an inlay
-        box(b, polar(1.655, deg, 0.19), polar(1.655, deg, -0.31), 0.14, 0.05, 'hull',
+        # wall between two bays under the spoke, pier down the rim with an inlay
+        b.tube([polar(R_WALL - 0.03, deg, 0.20), polar(1.40, deg, 0.18), polar(1.63, deg, 0.06)], [(0.07, 0.20), (0.08, 0.18), (0.09, 0.07)], 'hull',
+               lambda t, th, co: mix(DECK, GOLD_D, 0.35), up=Z, e=6, n=12, mat=DECKM, capk=0.05)
+        box(b, polar(1.665, deg, 0.14), polar(1.665, deg, -0.19), 0.15, 0.055, 'hull',
             lambda t, th, co: mix(GOLD_L, GOLD_D, ss(0.1, 1.0, t)), up=u, mat=METAL)
-        box(b, polar(1.69, deg, 0.135), polar(1.69, deg, -0.03), 0.078, 0.03, 'hull', PURPLE_D if axis_spoke else WHITE, up=u)
-        # crystals: one lying on the spoke, one standing on the pier
+        box(b, polar(1.70, deg, 0.10), polar(1.70, deg, -0.02), 0.085, 0.03, 'hull', PURPLE_D if axis_spoke else WHITE, up=u)
+        # crystals: one lying on the spoke's slope, one standing on the pier
         g = 'gem.%d' % i
-        p = polar(1.47, deg, zspoke(1.47) + 0.05)
-        bone(g, p - Z * 0.03, p + Z * 0.09, 'hull')
-        gem(b, p, Z + u * 0.15, u, 0.14, 0.068, g, 'hull')
-        gem(b, polar(1.725, deg, -0.135), u, Z, 0.15, 0.07, g, 'hull')
+        nrm = (Z + u * 0.93).normalized()
+        p = polar(1.47, deg, zspoke(1.47)) + nrm * 0.055
+        bone(g, p - nrm * 0.03, p + nrm * 0.09, 'hull')
+        gem(b, p, nrm, u - Z * 0.93, 0.15, 0.072, g, 'hull')
+        gem(b, polar(1.735, deg, -0.07), u, Z, 0.16, 0.075, g, 'hull')
         if axis_spoke:
             build_flight_deck(b, deg)
+        else:
+            gem(b, polar(1.14, deg, zspoke(1.14) + 0.05), Z + u * 0.25, u, 0.12, 0.05, 'hull', 'hull')
 
 def build_flight_deck(b, deg):
-    """An oblong landing deck on struts over a purple spoke: gold border, grey plate, two masts and a beacon."""
+    """An oblong landing deck on struts, level with the dome's collar: gold border, grey plate, masts and a beacon."""
     u, tn = rdir(deg), rdir(deg + 90)
-    zd = 0.385
-    keys = [(0.0, (0.07, 0.03)), (0.10, (0.165, 0.03)), (0.28, (0.20, 0.03)), (0.72, (0.20, 0.03)), (0.90, (0.165, 0.03)), (1.0, (0.07, 0.03))]
-    b.seg(polar(0.67, deg, zd), polar(1.30, deg, zd - 0.02), keys, 13, 'hull', gold, up=Z, e=3.5, n=20, mat=METAL, capk=0.3)
+    zd = 0.615
+    keys = [(0.0, (0.08, 0.035)), (0.10, (0.185, 0.035)), (0.28, (0.225, 0.035)), (0.72, (0.225, 0.035)), (0.90, (0.185, 0.035)), (1.0, (0.08, 0.035))]
+    b.seg(polar(0.68, deg, zd), polar(1.36, deg, zd - 0.02), keys, 13, 'hull', gold, up=Z, e=3.5, n=20, mat=METAL, capk=0.3)
     plate = [(t, (a * 0.80, bb)) for t, (a, bb) in keys]
-    b.seg(polar(0.70, deg, zd + 0.012), polar(1.27, deg, zd - 0.008), plate, 13, 'hull',
+    b.seg(polar(0.71, deg, zd + 0.012), polar(1.33, deg, zd - 0.008), plate, 13, 'hull',
           lambda t, th, co: mix(DECK_L, mix(DECK, GOLD, 0.5), ss(0.05, 0.0, abs(abs(2 * t - 1) - 0.45))), up=Z, e=3.5, n=20, mat=DECKM, capk=0.3)
-    for r in (0.80, 1.16):
+    for r in (0.84, 1.20):
         for s in (1, -1):
-            c = polar(r, deg, 0) + tn * s * 0.12
-            b.tube([c + Z * zd, c + Z * (zroof(max(r, 1.0)) - 0.02 if r > 1.0 else 0.06)], [0.022, 0.028], 'hull', DECK, n=6, mat=DECKM)
-    for s in (1, -1):
-        c = polar(0.80, deg, zd + 0.02) + tn * s * 0.13
-        b.tube([c, c + Z * 0.02, c + Z * 0.045], [0.03, 0.03, 0.014], 'hull', DECK_L, n=6, e=4, mat=DECKM)
-        b.tube([c + Z * 0.04, c + Z * 0.20], [0.013, 0.004], 'hull', mix(WHITE_D, GOLD_L, 0.3), n=6, mat=DECKM, capk=1.0)
+            c = polar(r, deg, 0) + tn * s * 0.13
+            b.tube([c + Z * zd, c + Z * (zroof(r) - 0.02 if r > R_IN else WELL_Z)], [0.026, 0.034], 'hull', DECK, n=6, mat=DECKM)
+    for r, h, s in ((0.84, 0.30, 1), (0.84, 0.22, -1), (1.24, 0.17, 1), (1.24, 0.24, -1)):
+        c = polar(r, deg, zd + 0.02) + tn * s * 0.15
+        b.tube([c, c + Z * 0.025, c + Z * 0.055], [0.036, 0.036, 0.016], 'hull', DECK_L, n=6, e=4, mat=DECKM)
+        b.tube([c + Z * 0.05, c + Z * h], [0.016, 0.005], 'hull', mix(WHITE_D, GOLD_L, 0.3), n=6, mat=DECKM, capk=1.0)
     # landing mark: a gold octagon on the plate
-    m = polar(0.99, deg, zd + 0.031)
-    ring = [m + (u * cos(radians(45 * j + 22.5)) + tn * sin(radians(45 * j + 22.5))) * 0.095 for j in range(9)]
-    b.tube(ring, [(0.011, 0.006)] * 9, 'hull', GOLD_L, up=Z, e=3, n=6, mat=METAL, caps=(False, False))
-    c = polar(1.20, deg, zd + 0.014)
+    m = polar(1.02, deg, zd + 0.036)
+    ring = [m + (u * cos(radians(45 * j + 22.5)) + tn * sin(radians(45 * j + 22.5))) * 0.105 for j in range(9)]
+    b.tube(ring, [(0.012, 0.006)] * 9, 'hull', GOLD_L, up=Z, e=3, n=6, mat=METAL, caps=(False, False))
+    c = polar(1.27, deg, zd + 0.016)
     b.blob(c, tn * 0.05, 0.03, 0.022, 'hull', AMBER_L, up=Z, n=8, k=5, mat=LIGHTS)
 
 DOOR = 14.0          # doors are this many degrees either side of a spoke, i.e. 8.5 from the middle of a sector
+DOOR_H = 0.27
 
 def door_bone(i, half):
     """The two front sectors' doors slide on bones; the others are fixed."""
     return {0: 'door.L', NSEC - 1: 'door.R'}.get(i, 'hull')
 
 def build_bays(b):
-    """Per sector between two spokes: a gold arch over the bay, a divider, two amber doors in the back wall."""
+    """Per sector between two spokes: a gold arch leaning from the rim hoop up to the roof ring, a pillar and two
+    amber doors in the back wall."""
     for s, sfx in ((1, '.L'), (-1, '.R')):
         c = polar(R_WALL, 22.5 * s, 0)
-        bone('door' + sfx, c + Z * 0.09, c + Z * -0.16, 'hull')
+        bone('door' + sfx, c + Z * 0.20, c + Z * -0.05, 'hull')
     for i in range(NSEC):
         mid = 22.5 + 45 * i
-        arch = [(R_RIM - 0.01, -16.2, 0.14), (1.50, -15.8, 0.15), (1.405, -11.5, 0.16), (1.385, 0.0, 0.165),
-                (1.405, 11.5, 0.16), (1.50, 15.8, 0.15), (R_RIM - 0.01, 16.2, 0.14)]
-        b.tube([polar(r, mid + a, z) for r, a, z in arch], [(0.03, 0.026)] * len(arch), 'hull', gold, up=Z, k=21, e=3, n=8, mat=METAL)
-        b.tube([polar(R_WALL, mid, 0.165), polar(R_RIM, mid, 0.142)], [(0.03, 0.024)] * 2, 'hull', gold, up=Z, e=3, n=8, mat=METAL)
+        arch = [(R_RIM - 0.01, -16.6, 0.085), (1.53, -16.0, 0.25), (R_LIP + 0.035, -12.0, 0.375), (R_LIP + 0.02, 0.0, 0.385),
+                (R_LIP + 0.035, 12.0, 0.375), (1.53, 16.0, 0.25), (R_RIM - 0.01, 16.6, 0.085)]
+        b.tube([polar(r, mid + a, z) for r, a, z in arch], [(0.042, 0.032)] * len(arch), 'hull', gold, up=Z, k=21, e=3, n=8, mat=METAL)
         u = rdir(mid)
-        box(b, polar(R_RIM + 0.012, mid, 0.11), polar(R_RIM + 0.012, mid, FLOOR_Z - 0.01), 0.032, 0.03, 'hull', mix(DECK, GOLD_D, 0.4), up=u, mat=DECKM)
-        b.blob(polar(R_RIM + 0.045, mid, 0.0), Z * 0.05, 0.016, 0.014, 'hull', PURPLE, up=u, n=8, k=5, mat=GLOW)
+        box(b, polar(R_WALL + 0.02, mid, zroof(R_WALL) - 0.02), polar(R_WALL + 0.02, mid, FLOOR_Z - 0.01), 0.04, 0.035, 'hull',
+            mix(DECK, GOLD_D, 0.4), up=u, mat=DECKM)
+        b.blob(polar(R_WALL + 0.06, mid, 0.19), Z * 0.07, 0.018, 0.016, 'hull', PURPLE, up=u, n=8, k=5, mat=GLOW)
         for half in (-1, 1):
             deg = mid + half * (22.5 - DOOR)
             ud, bn = rdir(deg), door_bone(i, half)
             # door: dark frame fixed to the wall, glowing amber panel, lamp above
-            box(b, polar(R_WALL + 0.004, deg, 0.105), polar(R_WALL + 0.004, deg, FLOOR_Z), 0.115, 0.01, 'hull', DECK_D, up=ud, mat=DECKM)
-            box(b, polar(R_WALL + 0.012, deg, 0.085), polar(R_WALL + 0.012, deg, FLOOR_Z + 0.005), 0.092, 0.012, bn,
-                lambda t, th, co: mix(AMBER_L, AMBER, ss(0.1, 0.9, t)), up=ud, mat=LIGHTS)
-            b.blob(polar(R_WALL + 0.03, deg, 0.125), rdir(deg + 90) * 0.035, 0.016, 0.014, 'hull', AMBER_L, up=ud, n=8, k=5, mat=LIGHTS)
+            box(b, polar(R_WALL + 0.004, deg, DOOR_H + 0.035), polar(R_WALL + 0.004, deg, FLOOR_Z), 0.135, 0.01, 'hull', DECK_D, up=ud, mat=DECKM)
+            box(b, polar(R_WALL + 0.012, deg, DOOR_H), polar(R_WALL + 0.012, deg, FLOOR_Z + 0.005), 0.11, 0.012, bn,
+                lambda t, th, co: mix(mix(AMBER, DECK_D, 0.6), mix(AMBER_L, DECK, 0.25), ss(0.25, 1.0, t)), up=ud, mat=LIGHTS)
+            b.blob(polar(R_WALL + 0.03, deg, DOOR_H + 0.065), rdir(deg + 90) * 0.04, 0.018, 0.016, 'hull', AMBER_L, up=ud, n=8, k=5, mat=LIGHTS)
 
 # ------------------------------------------------------------------ underside
 THR = [(0.93, 1.00), (-0.93, 1.00)]          # nacelle centres (x, y), mirrored to the right side
-THR_Z, THR_L, FLAME_L = -0.55, 0.25, 0.40
+THR_Z, THR_L, FLAME_L, THR_K = -0.42, 0.30, 0.40, 1.25
 
 def build_thrusters(b):
     """Four nacelles under the bowl, exhausts aft. Each flame is parked inside its nacelle and slides out in flight."""
+    K = THR_K
     for s in (1, -1):
         b.side = s
         for j, (x, y) in enumerate(THR):
             c = V((x, y, ZC + THR_Z))
             name = 'flame.%d%s' % (j, '.L' if s > 0 else '.R')
-            b.tube([c + X * THR_L, c + X * 0.20, c + X * 0.05, c - X * 0.15, c - X * THR_L], [0.09, 0.135, 0.15, 0.145, 0.125], 'hull',
-                   lambda t, th, co: mix(mix(DECK, DECK_L, 0.5 + 0.5 * sin(th)), GOLD, ss(0.56, 0.62, t) * ss(0.80, 0.74, t)), up=Z, n=16,
+            b.tube([c + X * THR_L, c + X * 0.24, c + X * 0.06, c - X * 0.18, c - X * THR_L], [0.09 * K, 0.135 * K, 0.15 * K, 0.145 * K, 0.125 * K], 'hull',
+                   lambda t, th, co: mix(mix(DECK_D, DECK, 0.5 + 0.5 * sin(th)), GOLD_D, 0.8 * ss(0.60, 0.63, t) * ss(0.72, 0.69, t)), up=Z, n=16,
                    mat=DECKM, capk=0.5, caps=(True, False))
-            b.tube([c - X * THR_L, c - X * (THR_L - 0.03)], [0.125, 0.10], 'hull', DECK_D, up=Z, n=16, mat=DECKM, caps=(False, False))
-            b.blob(c - X * (THR_L - 0.04), X * 0.02, 0.10, 0.10, 'hull', PURPLE, up=Z, n=14, k=5, mat=GLOW)
-            b.tube([c + Z * 0.10, c + Z * 0.24], [(0.12, 0.05), (0.15, 0.06)], 'hull', DECK, up=X, e=3, n=10, mat=DECKM)
+            b.tube([c - X * THR_L, c - X * (THR_L - 0.03)], [0.125 * K, 0.10 * K], 'hull', DECK_D, up=Z, n=16, mat=DECKM, caps=(False, False))
+            b.blob(c - X * (THR_L - 0.04), X * 0.02, 0.10 * K, 0.10 * K, 'hull', PURPLE, up=Z, n=14, k=5, mat=GLOW)
+            b.tube([c + Z * 0.12, c + Z * 0.26], [(0.14, 0.06), (0.17, 0.07)], 'hull', DECK, up=X, e=3, n=10, mat=DECKM)
             tip = c - X * (THR_L - 0.03)
             bone(name, tip, tip - X * 0.25, 'hull', s)
-            b.tube([tip + X * FLAME_L, tip + X * (FLAME_L - 0.10), tip + X * 0.16, tip + X * 0.01], [0.075, 0.09, 0.065, 0.012], name, PURPLE,
+            b.tube([tip + X * FLAME_L, tip + X * (FLAME_L - 0.10), tip + X * 0.16, tip + X * 0.01], [0.085, 0.10, 0.07, 0.012], name, PURPLE,
                    up=Z, n=12, k=9, mat=GLOW, capk=1.0)
-            b.tube([tip + X * (FLAME_L - 0.01), tip + X * (FLAME_L - 0.09), tip + X * 0.22, tip + X * 0.10], [0.04, 0.05, 0.035, 0.008], name, VCORE,
+            b.tube([tip + X * (FLAME_L - 0.01), tip + X * (FLAME_L - 0.09), tip + X * 0.22, tip + X * 0.10], [0.045, 0.055, 0.038, 0.008], name, VCORE,
                    up=Z, n=8, k=7, mat=CORE, capk=1.0)
     b.side = 1
 
@@ -340,13 +367,13 @@ def drone_path(i):
     """Parking place inside the hull, a point in the bay mouth, and the far point (rest-pose coordinates)."""
     s, j = (1 if i % 2 == 0 else -1), i // 2
     deg = s * (22.5 + (-8.5, 8.5, -8.5)[j])
-    p0 = polar((1.16, 1.16, 0.96)[j], deg, -0.16)
-    p1 = polar(1.80, deg, -0.03)
-    p2 = V((5.2, s * (0.55 + 0.32 * j), ZC + 0.02 + 0.14 * (j - 1)))
+    p0 = polar((0.90, 0.90, 0.68)[j], deg, 0.08)
+    p1 = polar(1.80, deg, 0.13)
+    p2 = V((5.2, s * (0.55 + 0.32 * j), ZC + 0.16 + 0.14 * (j - 1)))
     return p0, p1, p2
 
 def build_drones(b):
-    """Tiny gold saucers with an amber dome, parked out of sight between the bowl and the roof."""
+    """Tiny gold saucers with an amber dome, parked out of sight under the well deck."""
     for i in range(NDRONE):
         c = drone_path(i)[0]
         name = 'drone.%d' % i
@@ -433,7 +460,7 @@ def attack(f):
     c = lambda keys: curve([(0, 0, 's')] + keys + [(ATTACK_FRAMES, 0, 's')], f)
     fk = {'hull': (Rh, off)}
     for sfx in ('.L', '.R'):
-        fk['door' + sfx] = (Matrix.Identity(4), R3 @ V((0, 0, -0.28 * doors)))
+        fk['door' + sfx] = (Matrix.Identity(4), R3 @ V((0, 0, -(DOOR_H + 0.02) * doors)))
     for i in range(NDRONE):
         fk['drone.%d' % i] = (Matrix.Identity(4), R3 @ (drone_local(i, f) - drone_path(i)[0]))
     charge = c([(2.5, 1, 's'), (14, 1, 's'), (19, 0, 's')])
@@ -465,7 +492,7 @@ def fx_trails():
         out.append(dict(seg=wake(i, Z, 0.07), window=win, reach=1.0, fade=2.4, sparks=0, color=PALEFX))
     for s in (1, -1):
         def flare(f, s=s, R=0.30, ph=0.0):
-            m = to_world(f - 1, polar(1.50, 22.5 * s, 0.0))
+            m = to_world(f - 1, polar(1.50, 22.5 * s, 0.2))
             a = 2 * pi * f / 1.5 + ph + s
             return m, m + (rdir(22.5 * s + 90) * cos(a) * 1.6 + Z * sin(a) * 0.6) * R
         out.append(dict(seg=flare, window=(2.5, 16.5), reach=1.0, fade=2.0, sparks=0.5, spark_size=1.0))
@@ -473,15 +500,17 @@ def fx_trails():
     return out
 
 def warm_bloom(path):
-    """The kit's bloom, limited to very bright saturated pixels (drone wakes, bay flares, lights): the stock one
-    also blooms the sun's highlights on the white roof and dome panels."""
+    """The kit's bloom, limited to very bright, strongly saturated warm pixels (drone wakes, bay flares): the stock one
+    also blooms the sun's highlights on the white panels, and blooming the violet crystals washed the painted hull pale."""
     import numpy as np
     from PIL import Image, ImageFilter
     a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
     mx, mn = a.max(2, keepdims=True), a.min(2, keepdims=True)
-    bright = a * np.clip((mx - 0.84) / 0.16, 0, 1) * np.clip(((mx - mn) / np.maximum(mx, 1e-3) - 0.25) / 0.2, 0, 1)
+    sat = (mx - mn) / np.maximum(mx, 1e-3)
+    warm = np.clip((a[..., 0:1] - a[..., 2:3]) / np.maximum(mx, 1e-3) / 0.5, 0, 1)   # gold wakes, not violet or cyan lights
+    bright = a * np.clip((mx - 0.84) / 0.16, 0, 1) * np.clip((sat - 0.6) / 0.2, 0, 1) * warm
     b = Image.fromarray((bright * 255).astype(np.uint8))
-    glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.5), (16, 0.6), (40, 0.5)))
+    glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.45), (16, 0.45), (40, 0.3)))
     Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
 
 unitkit.bloom = warm_bloom
@@ -494,6 +523,7 @@ UNIT = dict(
     build=build,
     materials=MATS,
     legs=[],
+    frame=((0, 0, ZC + 0.22), 2.75),
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=3.0),
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
     fx=dict(clip='Attack', color=GOLDFX, trails=fx_trails()),
