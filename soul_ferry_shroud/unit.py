@@ -7,6 +7,69 @@ Run: ../kit/unit.sh soul_ferry_shroud nopaint stills quick"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+import json
+import unitkit as K
+
+# ------------------------------------------------------------------ paint views
+# The lantern is not mirror-symmetric (straps and shroud patches differ left and right), so the kit's side view is
+# not mirrored here. The wings and the shroud patches count as limbs: the body-only views ('side_body', 'left',
+# 'front_body') show the bare lantern, so the cage and glass that the Hatch clip uncovers are painted too. 'top'
+# is turned a quarter so the wing span lies along the picture's width, and 'back' paints the rear.
+_set_views, _write_jobs, _pack = K.set_views, K.write_jobs, Builder.pack_atlas
+EXTRA = ('left', 'front_body', 'back')
+
+def set_views(ob, limb_bones):
+    _set_views(ob, limb_bones)
+    lo, hi = bounds(ob)
+    c, dd = (lo + hi) / 2, hi - lo
+    for n in ('side', 'side_body'):
+        v = VIEWS[n]
+        VIEWS[n] = (*v[:5], False, v[6])
+    W = VIEWS['side'][4]
+    VIEWS['top'] = (V((0, 1, 0)), V((-1, 0, 0)), 0.0, -c.x, max(dd.y, dd.x * 16 / 9) * 1.1, False, False)
+    VIEWS['left'] = (V((-1, 0, 0)), V((0, 0, 1)), -c.x, c.z, W, False, True)
+    VIEWS['front_body'] = (*VIEWS['front'][:5], False, True)
+    VIEWS['back'] = (V((0, -1, 0)), V((0, 0, 1)), 0.0, c.z, VIEWS['front'][4], False, False)
+
+BARE = ('an exact %s of the lantern and its bone cage alone, with the two large wings and the membrane patches deliberately left out',
+        'Do not add the missing wings or any membrane: the round cage stays bare iron bars over red glass and fire, exactly as rendered. ')
+
+def write_jobs(unit):
+    extra = {n: VIEWS.pop(n) for n in EXTRA if n in VIEWS}
+    _write_jobs(unit)
+    VIEWS.update(extra)
+    p = os.path.join(K.OUT, 'flow', 'jobs_paint.json')
+    jobs = json.load(open(p))
+    kf = jobs['paint_front']['ref'][1]
+    front, sb = jobs['paint_front']['prompt'], jobs['paint_side_body']['prompt']
+    d0 = ('an exact side view of the body alone, with the limbs deliberately left out',
+          'Do not add the missing limbs: the body stays without them, exactly as rendered. ')
+    bare = lambda view: sb.replace(d0[0], BARE[0] % view).replace(d0[1], BARE[1])
+    jobs['paint_side_body']['prompt'] = bare('side view')
+    new = {'left': bare('side view from the other side'), 'front_body': bare('front view'),
+           'back': front.replace('an exact front view', 'an exact rear view: the camera is directly behind the subject, which faces away '
+                                 'from the viewer; we see the backs of the two wings and the rear of the lantern and of the bone cage, '
+                                 'where a bone spine runs down the middle')}
+    for n, pr in new.items():
+        if n in extra:
+            jobs['paint_' + n] = {'ref': [os.path.join(K.OUT, 'paint', 'ref_%s.png' % n), kf], 'prompt': pr}
+    json.dump(jobs, open(p, 'w'), indent=1)
+
+FACING = []   # (face, the direction it must look in): the two skins of every membrane sheet
+def pack_atlas(self):
+    """The membranes are paper-thin shells, which the kit's normal recalculation can turn inside out; the paint
+    projection only paints faces that look at the camera, so they are set right before the atlas is packed."""
+    n = 0
+    for f, want in FACING:
+        if f.is_valid:
+            f.normal_update()
+            if f.normal.dot(want) < 0:
+                f.normal_flip(); n += 1
+    print('UNIT sheet faces flipped', n, 'of', len(FACING), flush=True)
+    del FACING[:]
+    _pack(self)
+
+K.set_views, K.write_jobs, Builder.pack_atlas = set_views, write_jobs, pack_atlas
 
 # ------------------------------------------------------------------ materials and colours
 GLOWC = L(1.0, 0.10, 0.06)
@@ -18,7 +81,7 @@ MATS = [
     dict(name='Membrane', rough=0.70, coat=0.06),
     dict(name='Cloth', rough=0.85, coat=0.0),
     dict(name='Glass', rough=0.25, coat=0.4, emit=0.45),
-    dict(name='Fire', rough=0.4, coat=0.0, emit=1.9),
+    dict(name='Fire', rough=0.4, coat=0.0, emit=1.0),
 ]
 IRONM, BONEM, GLOWM, MEMBM, CLOTHM, GLASSM, FIREM = range(7)
 
@@ -127,6 +190,12 @@ def sheet(b, P, k, m, wf, cf, mat, th=0.008, size=(1.0, 1.0)):
             j1 = (j + 1) % (2 * m)
             uv = [(jj / (2 * m) * 2 * size[0], ii / k * size[1]) for ii, jj in ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))]
             b.face((rows[i][j], rows[i][j1], rows[i + 1][j1], rows[i + 1][j]), uv, mat, uv)
+            if True:
+                uc, tc = ((j + 0.5) / m if j < m else (2 * m - j - 0.5) / m), (i + 0.5) / k
+                nn = (P(min(uc + .01, 1), tc) - P(max(uc - .01, 0), tc)).cross(P(uc, min(tc + .01, 1)) - P(uc, max(tc - .01, 0)))
+                if nn.length > 1e-9:
+                    nn = nn.normalized() * (1 if j < m else -1)
+                    FACING.append((b.charts[-1][2][-1], V((nn.x, nn.y * b.side, nn.z))))
 
 def chain(b, A, B, bone_, n, w=0.030, r=0.012):
     """n oval iron links from A to B, every other one turned a quarter."""
@@ -492,7 +561,7 @@ UNIT = dict(
     paint_style='forged dark grey iron bands with worn pale edges, pyramid studs and spikes, a bright red and orange fire behind red glass inside the round cage, near-black leathery bat-wing membrane with dark red undertones and torn edges, dark grey wing fingers with tan horn claws, cream old bones with brown shading, dark iron hoops, torn dark red cloth and leather.',
     build=build,
     materials=MATS,
-    limb_bones=('wing', 'tip'),
+    limb_bones=('wing', 'tip', 'shroud'),
     legs=[],
     frame=((0.0, 0.0, 1.48), 2.9),
     clips={'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
