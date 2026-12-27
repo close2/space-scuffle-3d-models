@@ -14,7 +14,7 @@ from math import ceil, floor, tan
 GUN = L(0.40, 0.41, 0.43); GUN_L = L(0.50, 0.51, 0.53); GUN_D = L(0.25, 0.26, 0.28); DARK = L(0.09, 0.09, 0.10)
 BLUE = L(0.27, 0.38, 0.55); BLUE_D = L(0.19, 0.27, 0.40)
 YEL = L(0.88, 0.66, 0.20); YEL_D = L(0.66, 0.46, 0.12)
-GLASS = L(0.15, 0.25, 0.32); GLASS_L = L(0.30, 0.44, 0.52)
+GLASS = L(0.17, 0.30, 0.37); GLASS_L = L(0.38, 0.56, 0.63)
 OLIVE = L(0.30, 0.32, 0.25); OLIVE_D = L(0.18, 0.19, 0.15)
 CYAN = L(0.36, 0.80, 0.90); CCORE = L(0.74, 0.95, 0.97)
 ARMOUR, DARKM, GLASSM, GLOW, CORE = range(5)
@@ -114,42 +114,54 @@ def hazard(u, period=0.11):
 # ------------------------------------------------------------------ colours
 def fus_col(t, th, co):
     x, y, z = co.x, abs(co.y), co.z - ZC
-    c = mix(GUN, GUN_L, panel(x, z, 0.33, 0.25) * 0.8)
-    if x > 0.56:                                       # nose: blue flanks, grey chin, hazard stripes low on the flank
-        side = ss(0.10, 0.02, z - (-0.02 - 0.09 * (x - 0.56)))
-        c = mix(c, mix(BLUE, BLUE_D, panel(x, 0, 0.22)), side * ss(1.52, 1.44, x))
-        if 0.62 < x < 1.10 and -0.20 < z + 0.09 * (x - 0.56) < -0.07:
-            c = YEL if hazard(x + z) else DARK
-    if -1.02 < x < -0.70:                              # tail boom: yellow, blue, yellow
-        c = mix(YEL, YEL_D, 0.3 * panel(x, 0, 0.05)) if (x < -0.93 or x > -0.79) else BLUE
-    if x < -1.05:
-        c = mix(c, BLUE_D, 0.35 * panel(x, 0, 0.21))
-    return mix(c, GUN_D, ss(-0.12, -0.24, z) * 0.75)
+    c = mix(GUN, GUN_L, panel(x, z, 0.36, 0.27) * 0.8)
+    if x > 0.66:                                       # nose: blue flanks under the canopy sill, hazard stripes below
+        zl = -0.05 - 0.13 * (x - 0.66)
+        side = ss(-0.02, 0.04, z - zl)
+        c = mix(c, mix(BLUE, BLUE_D, panel(x, 0, 0.25)), side * ss(1.66, 1.56, x))
+        if 0.74 < x < 1.36 and -0.21 < z - zl < -0.05:
+            c = YEL if hazard(x + z, 0.13) else DARK
+        c = mix(c, GUN_D, 0.6 * ss(1.70, 1.84, x))
+    if -1.22 < x < -0.80:                              # band where the hull narrows: yellow, blue, yellow
+        c = BLUE if -1.08 < x < -0.94 and z > 0.0 else mix(YEL, YEL_D, 0.3 * panel(x, z, 0.06, 0.2))
+    if x < -1.2:
+        c = mix(c, BLUE_D, 0.35 * panel(x, 0, 0.23))
+    return mix(c, GUN_D, ss(-0.16, -0.32, z) * 0.75)
+
+W_Y0, W_Y1 = 0.50, 2.30            # wing root (inside the hull) and tip
+def wing_edges(y):
+    """Leading and trailing edge x of the wing at span position y."""
+    u = (y - W_Y0) / (W_Y1 - W_Y0)
+    return 0.52 - 0.50 * u, -0.66 + 0.14 * u
 
 def wing_col(t, th, co):
     x, y = co.x, abs(co.y)
     c = mix(GUN, GUN_L, panel(x, y, 0.30, 0.33) * 0.7)
-    u = (y - 0.40) / 1.60
-    le = 0.50 - 0.22 * u
-    c = mix(c, BLUE, ss(0.18, 0.10, le - x) * ss(1.2, 1.3, y))          # blue leading edge on the outer wing
-    if 1.50 < y - 0.55 * (x + 0.1) < 1.76 and y > 1.25:
-        c = YEL if hazard(y + 0.9 * x, 0.10) else DARK
-    return mix(c, GUN_D, 0.7 * (co.z < ZC - 0.07))
+    le, te = wing_edges(y)
+    c = mix(c, BLUE, ss(0.20, 0.12, le - x) * ss(1.42, 1.50, y))          # blue leading edge on the outer wing
+    c = mix(c, BLUE_D, 0.5 * ss(2.18, 2.26, y))
+    if 1.84 < y - 0.30 * (x + 0.1) < 2.10 and y > 1.5:
+        c = YEL if hazard(y + 0.9 * x, 0.12) else DARK
+    return mix(c, GUN_D, 0.7 * (co.z < ZC + WZ - 0.03))
 
 def nac_col(t, th, co):
     x, z = co.x, co.z - ZC
-    c = mix(GUN, GUN_L, panel(x, z, 0.28, 0.2) * 0.7)
-    c = mix(c, mix(BLUE, BLUE_D, 0.3 * panel(x, z, 0.12, 0.2)), ss(0.10, 0.16, x))
-    return mix(c, GUN_D, ss(-0.10, -0.20, z) * 0.7)
+    c = mix(GUN, GUN_L, panel(x, z, 0.30, 0.24) * 0.7)
+    c = mix(c, mix(BLUE, BLUE_D, 0.3 * panel(x, z, 0.14, 0.24)), ss(0.10, 0.16, x))
+    return mix(c, GUN_D, ss(-0.14, -0.28, z) * 0.7)
 
 def fin_col(t, th, co):
-    c = mix(BLUE_D, BLUE, panel(co.x, co.z, 0.14, 0.17))
-    return mix(mix(GUN, GUN_D, 0.3), c, ss(0.12, 0.3, t))
+    c = mix(BLUE_D, BLUE, panel(co.x, co.z, 0.16, 0.19))
+    return mix(mix(GUN, GUN_D, 0.3), c, ss(0.10, 0.26, t))
 
 # ------------------------------------------------------------------ fuselage
-FUS = [(-1.85, 0.10, 0.09, 0.08), (-1.60, 0.09, 0.15, 0.13), (-1.00, 0.04, 0.22, 0.19), (-0.78, 0.0, 0.34, 0.27),
-       (-0.60, 0.0, 0.46, 0.31), (0.50, 0.0, 0.46, 0.31), (0.72, -0.02, 0.43, 0.29), (1.22, -0.09, 0.30, 0.21),
-       (1.50, -0.13, 0.19, 0.14), (1.68, -0.15, 0.11, 0.09)]
+# x, z of the section centre, half width, half height
+FUS = [(-2.00, 0.12, 0.19, 0.15), (-1.84, 0.12, 0.25, 0.20), (-1.15, 0.05, 0.36, 0.29), (-0.80, 0.0, 0.52, 0.39),
+       (-0.62, 0.0, 0.57, 0.41), (0.62, 0.0, 0.57, 0.41), (0.80, -0.02, 0.54, 0.39), (1.35, -0.08, 0.45, 0.32),
+       (1.74, -0.13, 0.33, 0.25), (1.93, -0.16, 0.23, 0.185)]
+CAN = [(0.60, 0.24, 0.33, 0.16), (0.78, 0.27, 0.455, 0.27), (1.08, 0.22, 0.45, 0.27), (1.42, 0.09, 0.365, 0.225),
+       (1.69, -0.02, 0.26, 0.16), (1.84, -0.09, 0.16, 0.07)]
+DECK_Z = 0.50
 
 def build_fuselage(b):
     b.side = 1
@@ -158,156 +170,168 @@ def build_fuselage(b):
     pts, rad = dense([P(x, 0, z) for x, z, a, c in FUS], [(a, c) for x, z, a, c in FUS], 0.06)
     b.tube(pts, rad, 'hull', fus_col, n=40, mod=CH40, capk=0.3)
     flat(b)
-    # nose cap and lamp
-    b.tube([P(1.64, 0, -0.146), P(1.70, 0, -0.152), P(1.725, 0, -0.154)], [(0.125, 0.105), (0.12, 0.10), (0.09, 0.075)], 'hull',
+    # blunt nose cap with the big lamp
+    b.tube([P(1.90, 0, -0.157), P(1.97, 0, -0.165), P(2.01, 0, -0.17)], [(0.245, 0.20), (0.225, 0.18), (0.15, 0.12)], 'hull',
            GUN_D, n=40, mod=CH40, capk=0.0, mat=DARKM)
     flat(b)
-    bone('noselamp', P(1.70, 0, -0.155), P(1.80, 0, -0.165), 'hull')
-    lamp(b, P(1.73, 0, -0.155), (1, 0, -0.1), 0.062, 'noselamp')
+    bone('noselamp', P(1.98, 0, -0.19), P(2.08, 0, -0.20), 'hull')
+    lamp(b, P(2.015, 0, -0.20), (1, 0, -0.1), 0.095, 'noselamp')
     # dorsal deck, wedge, hatch
-    dk = lambda t, th, co: mix(GUN, GUN_L, 0.3 + 0.6 * panel(co.x, abs(co.y), 0.27, 0.14))
-    pts, rad = dense([P(-0.68, 0, 0.29), P(-0.58, 0, 0.31), P(0.40, 0, 0.31), P(0.54, 0, 0.27)],
-                     [(0.20, 0.04), (0.27, 0.09), (0.27, 0.09), (0.21, 0.05)], 0.09)
+    dk = lambda t, th, co: mix(GUN, GUN_L, 0.3 + 0.6 * panel(co.x, abs(co.y), 0.29, 0.16))
+    pts, rad = dense([P(-0.76, 0, 0.36), P(-0.64, 0, 0.40), P(0.56, 0, 0.40), P(0.70, 0, 0.35)],
+                     [(0.26, 0.05), (0.37, 0.10), (0.37, 0.10), (0.30, 0.06)], 0.09)
     b.tube(pts, rad, 'hull', dk, n=24, mod=CH24, capk=0.2)
     flat(b)
-    b.tube([P(-0.50, 0, 0.405), P(-0.12, 0, 0.44), P(-0.06, 0, 0.42)], [(0.10, 0.012), (0.10, 0.05), (0.09, 0.03)], 'hull',
-           mix(GUN, GUN_D, 0.35), n=8, e=16.0, capk=0.1)
+    b.tube([P(-0.62, 0, DECK_Z + 0.005), P(-0.14, 0, DECK_Z + 0.055), P(-0.06, 0, DECK_Z + 0.03)],
+           [(0.12, 0.014), (0.12, 0.065), (0.11, 0.04)], 'hull', mix(GUN, GUN_D, 0.35), n=8, e=16.0, capk=0.1)
     flat(b)
-    b.tube([P(0.17, 0, 0.385), P(0.17, 0, 0.425), P(0.17, 0, 0.44)], [0.14, 0.14, 0.115], 'hull', mix(GUN_L, GUN, 0.3), n=8, up=X, capk=0.0)
+    box(b, P(-0.12, 0, DECK_Z + 0.07), X, 0.07, 0.15, 0.05, 'hull', mix(GUN_L, GUN, 0.5))
+    b.tube([P(0.24, 0, DECK_Z - 0.02), P(0.24, 0, DECK_Z + 0.05), P(0.24, 0, DECK_Z + 0.075)], [0.20, 0.20, 0.165], 'hull',
+           mix(GUN_L, GUN, 0.3), n=8, up=X, capk=0.0)
     flat(b)
-    bone('hatchlamp', P(0.29, 0, 0.40), P(0.36, 0, 0.40), 'hull')
-    box(b, P(0.305, 0, 0.415), Y, 0.045, 0.012, 0.014, 'hatchlamp', CYAN, mat=GLOW, n=8, bev=0.004)
+    bone('hatchlamp', P(0.40, 0, DECK_Z + 0.02), P(0.48, 0, DECK_Z + 0.02), 'hull')
+    box(b, P(0.425, 0, DECK_Z + 0.03), Y, 0.07, 0.016, 0.02, 'hatchlamp', CYAN, mat=GLOW, n=8, bev=0.004)
+    # tail housing between the fins
+    box(b, P(-1.74, 0, 0.17), X, 0.24, 0.27, 0.19, 'hull', lambda t, th, co: mix(GUN, GUN_L, panel(co.x, co.z, 0.2, 0.2) * 0.6))
+    box(b, P(-1.40, 0, 0.345), X, 0.18, 0.13, 0.025, 'hull', mix(GUN_L, GUN, 0.5))
     # canopy: a faceted glass shell with a metal frame
-    CAN = [(0.48, 0.18, 0.22, 0.10), (0.60, 0.22, 0.29, 0.17), (0.84, 0.20, 0.295, 0.18), (1.12, 0.09, 0.24, 0.16),
-           (1.36, -0.02, 0.165, 0.11), (1.47, -0.08, 0.10, 0.05)]
     cg = lambda t, th, co: mix(GLASS, GLASS_L, 0.25 + 0.75 * ss(0.3, 1.0, sin(th)) * (0.5 + 0.5 * panel(co.x, abs(co.y), 0.2, 0.1)))
     b.tube([P(x, 0, z) for x, z, a, c in CAN], [(a, c) for x, z, a, c in CAN], 'hull', cg, n=8, e=2.0, mat=GLASSM, capk=0.3)
     flat(b)
     fr = mix(GUN, GUN_D, 0.25)
     for i in (1, 2, 3, 4):                           # hoops
         x, z, a, c = CAN[i]
-        x2, z2, a2, c2 = CAN[i + 1] if i < 4 else CAN[i]
-        b.tube([P(x - 0.02, 0, z + 0.002), P(x + 0.02, 0, z - 0.004 if i > 2 else z)], [(a * 1.035 + 0.004, c * 1.035 + 0.004)] * 2, 'hull', fr,
+        b.tube([P(x - 0.028, 0, z + 0.002), P(x + 0.028, 0, z - 0.004 if i > 2 else z)], [(a * 1.035 + 0.006, c * 1.035 + 0.006)] * 2, 'hull', fr,
                n=8, e=2.0, caps=(False, False))
         flat(b)
-    top = [P(x, 0, z + c + 0.004) for x, z, a, c in CAN[1:]]
-    b.tube(top, [(0.022, 0.012)] * len(top), 'hull', fr, n=6, up=Z, e=4.0)                    # spine
+    top = [P(x, 0, z + c + 0.005) for x, z, a, c in CAN[1:]]
+    b.tube(top, [(0.03, 0.016)] * len(top), 'hull', fr, n=6, up=Z, e=4.0)                    # spine
     for s in (1, -1):
         b.side = s
-        rail = [P(x, a * 0.715 + 0.004, z + c * 0.715 + 0.004) for x, z, a, c in CAN[1:]]
-        b.tube(rail, [(0.016, 0.012)] * len(rail), 'hull', fr, n=6, up=(0, 0.7, 0.7), e=4.0)   # upper longerons
-        sill = [P(x, a + 0.004, z + 0.01) for x, z, a, c in CAN[1:]]
-        b.tube(sill, [(0.018, 0.014)] * len(sill), 'hull', fr, n=6, up=Y, e=4.0)
+        rail = [P(x, a * 0.715 + 0.005, z + c * 0.715 + 0.005) for x, z, a, c in CAN[1:]]
+        b.tube(rail, [(0.022, 0.016)] * len(rail), 'hull', fr, n=6, up=(0, 0.7, 0.7), e=4.0)   # upper longerons
+        sill = [P(x, a + 0.005, z + 0.012) for x, z, a, c in CAN[1:]]
+        b.tube(sill, [(0.026, 0.02)] * len(sill), 'hull', fr, n=6, up=Y, e=4.0)
     b.side = 1
 
 def build_flank(b, s):
-    """One side of the fuselage: shoulder scoop, flank vent, small lamps, tail fin and stabiliser."""
+    """One side of the fuselage: shoulder scoop, flank vent, sensor pod, small lamps, tail fin and stabiliser."""
     b.side = s
     sfx = '.L' if s > 0 else '.R'
     # shoulder scoop: a blue box with a yellow mouth
-    box(b, P(0.20, 0.37, 0.33), X, 0.27, 0.10, 0.085, 'hull', lambda t, th, co: mix(BLUE, BLUE_D, 0.5 * panel(co.x, 0, 0.18)), n=12)
-    b.tube([P(0.42, 0.37, 0.33), P(0.45, 0.37, 0.33), P(0.52, 0.37, 0.32), P(0.535, 0.37, 0.318)],
-           [(0.10, 0.085), (0.118, 0.10), (0.118, 0.095), (0.095, 0.075)], 'hull', YEL, n=24, mod=CH24, caps=(False, False))
+    SY, SZ = 0.485, 0.40
+    box(b, P(0.06, SY, SZ), X, 0.36, 0.135, 0.105, 'hull', lambda t, th, co: mix(BLUE, BLUE_D, 0.5 * panel(co.x, 0, 0.2)), n=12)
+    b.tube([P(0.38, SY, SZ), P(0.42, SY, SZ), P(0.53, SY, SZ - 0.01), P(0.55, SY, SZ - 0.012)],
+           [(0.135, 0.105), (0.158, 0.125), (0.158, 0.12), (0.125, 0.09)], 'hull', YEL, n=24, mod=CH24, caps=(False, False))
     flat(b)
-    b.tube([P(0.48, 0.37, 0.322), P(0.525, 0.37, 0.318)], [(0.095, 0.075)] * 2, 'hull', DARK, n=24, mod=CH24, mat=DARKM, capk=0.0)
+    b.tube([P(0.46, SY, SZ - 0.008), P(0.538, SY, SZ - 0.012)], [(0.125, 0.09)] * 2, 'hull', DARK, n=24, mod=CH24, mat=DARKM, capk=0.0)
     for k in range(3):
-        box(b, P(0.53, 0.335, 0.275 + 0.043 * k), Y, 0.08, 0.006, 0.009, 'hull', GUN_D, mat=DARKM, n=6, bev=0.002)
+        box(b, P(0.545, SY, SZ - 0.065 + 0.052 * k), Y, 0.105, 0.007, 0.011, 'hull', GUN_D, mat=DARKM, n=6, bev=0.002)
     # flank vent behind the nose, louvres
-    box(b, P(0.60, 0.44, -0.06), X, 0.10, 0.02, 0.10, 'hull', DARK, mat=DARKM, n=8, up=Z)
+    box(b, P(0.76, 0.535, -0.09), X, 0.13, 0.03, 0.16, 'hull', DARK, mat=DARKM, n=8, up=Z)
     for k in range(4):
-        box(b, P(0.535 + 0.045 * k, 0.458, -0.06), Z, 0.085, 0.008, 0.012, 'hull', GUN_D, up=X, n=6, bev=0.003)
-    # lamps: beside the nose lamp, on the tail boom, on the deck edge
-    lamp(b, P(1.50, 0.185, -0.13), (0.25, 1, 0.1), 0.036, 'noselamp')
-    lamp(b, P(-0.88, 0.285, 0.05), (0, 1, 0.1), 0.04, 'hatchlamp')
-    box(b, P(0.45, 0.20, 0.375), Y, 0.035, 0.012, 0.012, 'hatchlamp', CYAN, mat=GLOW, n=8, bev=0.004)
-    # raised plates on the deck shoulders and the boom
-    box(b, P(-0.35, 0.36, 0.315), X, 0.20, 0.07, 0.02, 'hull', mix(GUN_L, GUN, 0.4), n=8)
-    box(b, P(-1.30, 0.0, 0.245), X, 0.16, 0.10, 0.02, 'hull', mix(GUN_L, GUN, 0.5), n=8) if s > 0 else None
+        box(b, P(0.67 + 0.06 * k, 0.562, -0.09), Z, 0.14, 0.011, 0.016, 'hull', GUN_D, up=X, n=6, bev=0.003)
+    box(b, P(0.76, 0.55, 0.10), X, 0.17, 0.025, 0.035, 'hull', mix(GUN_L, GUN, 0.4))
+    # sensor pod on the nose flank with a cyan lens; vertical strip light beside the nose lamp
+    b.tube([P(1.50, 0.385, -0.13), P(1.56, 0.375, -0.135), P(1.76, 0.335, -0.15), P(1.79, 0.33, -0.152)], [0.035, 0.066, 0.066, 0.05],
+           'hull', mix(GUN_D, GUN, 0.3), n=12, mat=DARKM, capk=0.0)
+    lamp(b, P(1.80, 0.328, -0.153), (1, -0.15, -0.05), 0.045, 'noselamp')
+    box(b, P(1.975, 0.15, -0.14), Z, 0.05, 0.014, 0.014, 'noselamp', CYAN, up=X, mat=GLOW, n=8, bev=0.004)
+    # lamps: on the yellow band, strip lights on the front corners of the deck
+    lamp(b, P(-0.97, 0.445, 0.06), (0, 1, 0.1), 0.055, 'hatchlamp')
+    box(b, P(0.672, 0.19, 0.385), Y, 0.07, 0.014, 0.018, 'hatchlamp', CYAN, mat=GLOW, n=8, bev=0.004)
+    # raised plates on the deck shoulders
+    box(b, P(-0.42, 0.44, 0.385), X, 0.20, 0.08, 0.03, 'hull', mix(GUN_L, GUN, 0.4), n=8)
     # tail: fin (canted out) and stabiliser
-    f0, f1 = P(-1.50, 0.11, 0.15), P(-1.86, 0.52, 0.92)
+    f0, f1 = P(-1.66, 0.17, 0.22), P(-2.06, 0.64, 1.08)
     bone('fin' + sfx, f0, f1, 'hull', s)
     dn = (f1 - f0).cross(X).normalized()
-    pts, rad = dense([f0, f0.lerp(f1, 0.93), f1], [(0.24, 0.030), (0.14, 0.018), (0.10, 0.012)], 0.09)
-    b.tube(pts, rad, 'fin' + sfx, fin_col, n=16, up=dn, e=4.0, capk=0.4)
-    s0, s1 = P(-1.56, 0.11, 0.09), P(-1.72, 0.80, 0.085)
+    pts, rad = dense([f0, f0.lerp(f1, 0.93), f1], [(0.29, 0.042), (0.165, 0.03), (0.12, 0.02)], 0.09)
+    b.tube(pts, rad, 'fin' + sfx, fin_col, n=16, up=dn, e=7.0, capk=0.25)
+    flat(b)
+    s0, s1 = P(-1.70, 0.20, 0.13), P(-1.96, 0.98, 0.11)
     bone('stab' + sfx, s0, s1, 'hull', s)
-    pts, rad = dense([s0, s0.lerp(s1, 0.93), s1], [(0.22, 0.028), (0.14, 0.018), (0.10, 0.012)], 0.09)
-    b.tube(pts, rad, 'stab' + sfx, fin_col, n=16, up=Z, e=4.0, capk=0.4)
+    pts, rad = dense([s0, s0.lerp(s1, 0.93), s1], [(0.28, 0.042), (0.17, 0.03), (0.12, 0.02)], 0.09)
+    b.tube(pts, rad, 'stab' + sfx, fin_col, n=16, up=Z, e=7.0, capk=0.25)
+    flat(b)
     b.side = 1
 
 # ------------------------------------------------------------------ wings, engines, rocket pods
-NY, NZ = 0.95, 0.05              # nacelle axis
-PY, PZ = 1.52, -0.45             # rocket pod axis
-POD_X0, POD_X1, POD_R = -0.12, 0.70, 0.18
-TUBES = [(0.0, 0.0)] + [(0.092 * cos(radians(60 * i)), 0.092 * sin(radians(60 * i))) for i in range(6)]
+WZ = -0.02                       # wing plane
+NY, NZ = 1.03, 0.02              # nacelle axis
+NA, NB = 0.335, 0.345            # nacelle half width and half height
+PY, PZ = 1.74, -0.52             # rocket pod axis
+POD_X0, POD_X1, POD_R = -0.10, 0.84, 0.215
+TUBES = [(0.0, 0.0)] + [(0.11 * cos(radians(60 * i)), 0.11 * sin(radians(60 * i))) for i in range(6)]
 
 def build_wing(b, s):
     b.side = s
     sfx = '.L' if s > 0 else '.R'
     wn = 'wing' + sfx
-    bone(wn, P(0, 0.40, -0.06), P(0, 1.2, -0.06), 'hull', s)
-    ys = [0.40, 1.90, 2.00]
+    bone(wn, P(0, W_Y0, WZ), P(0, 1.3, WZ), 'hull', s)
+    ys = [W_Y0, W_Y1 - 0.10, W_Y1]
     def sect(y):
-        u = (y - 0.40) / 1.60
-        le, te = 0.50 - 0.22 * u, -0.44 - 0.02 * u
-        if y > 1.90:
-            le, te = le - 0.10, te + 0.06
-        return P((le + te) / 2, y, -0.06), ((le - te) / 2, 0.055 - 0.027 * u)
+        u = (y - W_Y0) / (W_Y1 - W_Y0)
+        le, te = wing_edges(y)
+        if y > W_Y1 - 0.05:
+            le, te = le - 0.10, te + 0.05
+        return P((le + te) / 2, y, WZ), ((le - te) / 2, 0.078 - 0.034 * u)
     pts, rad = dense([sect(y)[0] for y in ys], [sect(y)[1] for y in ys], 0.06)
     b.tube(pts, rad, wn, wing_col, n=32, up=Z, e=5.0, capk=0.5)
     # raised plates and a flap strip on top
     pl = mix(GUN_L, GUN, 0.3)
-    box(b, P(-0.02, 1.42, -0.012), X, 0.11, 0.08, 0.014, wn, pl, n=8)
-    box(b, P(-0.27, 1.62, -0.022), Y, 0.18, 0.06, 0.012, wn, mix(GUN, GUN_D, 0.3), n=8)
-    box(b, P(-0.33, 0.58, -0.005), Y, 0.10, 0.06, 0.014, wn, pl, n=8)
+    box(b, P(-0.14, 1.66, WZ + 0.052), X, 0.12, 0.08, 0.016, wn, pl, n=8)
+    box(b, P(-0.40, 1.86, WZ + 0.042), Y, 0.26, 0.06, 0.014, wn, mix(GUN, GUN_D, 0.3), n=8)
     # wing tip light
     tp = 'tip' + sfx
-    bone(tp, P(0.17, 1.97, -0.06), P(0.27, 2.01, -0.06), wn, s)
-    lamp(b, P(0.20, 1.985, -0.06), (0.8, 0.6, 0), 0.042, tp)
+    bone(tp, P(-0.08, W_Y1 - 0.02, WZ), P(0.02, W_Y1 + 0.02, WZ), wn, s)
+    lamp(b, P(-0.075, W_Y1 + 0.005, WZ), (0.7, 0.7, 0), 0.055, tp)
     # nacelle
     nc = 'nac' + sfx
     bone(nc, P(-0.10, NY, NZ), P(0.40, NY, NZ), 'hull', s)
     N = lambda x, z=0.0: P(x, NY, NZ + z)
-    pts, rad = dense([N(-0.76), N(-0.62), N(0.42)], [(0.20, 0.19), (0.265, 0.245), (0.275, 0.255)], 0.07)
+    pts, rad = dense([N(-0.92), N(-0.74), N(0.46)], [(0.25, 0.25), (NA - 0.01, NB - 0.01), (NA, NB)], 0.07)
     b.tube(pts, rad, nc, nac_col, n=40, mod=CH40, capk=0.0)
     flat(b)
-    b.tube([N(0.38), N(0.43), N(0.60), N(0.64), N(0.648)], [(0.27, 0.25), (0.305, 0.285), (0.305, 0.285), (0.285, 0.265), (0.235, 0.215)], nc,
+    b.tube([N(0.40), N(0.46), N(0.68), N(0.725), N(0.735)],
+           [(NA - 0.005, NB - 0.005), (NA + 0.04, NB + 0.04), (NA + 0.04, NB + 0.04), (NA + 0.015, NB + 0.015), (NA - 0.045, NB - 0.045)], nc,
            lambda t, th, co: mix(YEL, YEL_D, 0.35 * panel(th, 0, 0.8)), n=40, mod=CH40, caps=(False, False))
     flat(b)
-    b.tube([N(0.50), N(0.605)], [(0.24, 0.22)] * 2, nc, DARK, n=40, mod=CH40, mat=DARKM, capk=0.0)
+    b.tube([N(0.55), N(0.69)], [(NA - 0.04, NB - 0.04)] * 2, nc, DARK, n=40, mod=CH40, mat=DARKM, capk=0.0)
     ig = 'nacglow' + sfx
-    bone(ig, N(0.60), N(0.70), nc, s)
+    bone(ig, N(0.68), N(0.78), nc, s)
     for k in range(4):                                # louvres: dark slats over glowing gaps
-        z = -0.135 + 0.09 * k
-        box(b, N(0.612, z), Y, 0.20, 0.008, 0.024, ig, CYAN, up=Z, mat=GLOW, n=6, bev=0.003)
-        box(b, N(0.622, z + 0.036), Y, 0.215, 0.016, 0.017, nc, GUN_D, up=Z, mat=DARKM, n=6, bev=0.004)
-    # armour plates on top of the nacelle
-    box(b, N(0.08, 0.255), X, 0.16, 0.13, 0.03, nc, mix(GUN_L, GUN, 0.3), n=10)
-    box(b, N(-0.36, 0.245), X, 0.13, 0.15, 0.03, nc, mix(GUN, GUN_D, 0.2), n=10)
-    box(b, N(-0.10, 0.02) + Y * 0.275, X, 0.22, 0.02, 0.09, nc, mix(GUN_L, GUN, 0.6), n=8)
+        z = -0.21 + 0.125 * k
+        box(b, N(0.698, z), Y, NA - 0.07, 0.008, 0.032, ig, CYAN, up=Z, mat=GLOW, n=6, bev=0.003)
+        box(b, N(0.708, z + 0.05), Y, NA - 0.05, 0.02, 0.024, nc, GUN_D, up=Z, mat=DARKM, n=6, bev=0.004)
+    # armour plates on top and on the outer side of the nacelle, a block on the blue band
+    box(b, N(0.28, NB + 0.012), X, 0.10, 0.12, 0.035, nc, mix(BLUE, GUN, 0.35), n=10)
+    box(b, N(-0.08, NB + 0.008), X, 0.17, 0.19, 0.03, nc, mix(GUN_L, GUN, 0.3), n=10)
+    box(b, N(-0.52, NB), X, 0.15, 0.21, 0.03, nc, mix(GUN, GUN_D, 0.2), n=10)
+    box(b, N(-0.20, 0.05) + Y * NA, X, 0.26, 0.025, 0.12, nc, mix(GUN_L, GUN, 0.6), n=8)
     # nozzle with a ribbed shroud, glow and flame
-    b.tube([N(-0.72), N(-0.76), N(-0.96), N(-1.0)], [0.20, 0.215, 0.20, 0.175], nc,
+    b.tube([N(-0.88), N(-0.92), N(-1.16), N(-1.20)], [0.25, 0.275, 0.26, 0.225], nc,
            lambda t, th, co: mix(GUN_D, DARK, 0.6 * (sin(th * 8) > 0.2)), n=32, mat=DARKM, capk=0.0,
-           mod=lambda t, th: 1 + 0.035 * (sin(th * 8) > 0.2))
-    b.blob(N(-1.0), X * 0.03, 0.155, 0.155, nc, CYAN, n=16, k=5, mat=GLOW)
+           mod=lambda t, th: 1 + 0.04 * (sin(th * 8) > 0.2))
+    b.blob(N(-1.20), X * 0.035, 0.20, 0.20, nc, CYAN, n=16, k=5, mat=GLOW)
     fl = 'flame' + sfx
-    bone(fl, N(-1.0), N(-1.22), nc, s)
-    b.tube([N(-1.0), N(-1.06), N(-1.16), N(-1.28)], [0.12, 0.13, 0.085, 0.012], fl, CYAN, n=14, k=9, mat=GLOW, capk=1.0)
-    b.tube([N(-1.0), N(-1.05), N(-1.11), N(-1.19)], [0.06, 0.07, 0.045, 0.01], fl, CCORE, n=10, k=7, mat=CORE, capk=1.0)
+    bone(fl, N(-1.20), N(-1.45), nc, s)
+    b.tube([N(-1.20), N(-1.27), N(-1.40), N(-1.56)], [0.155, 0.17, 0.11, 0.015], fl, CYAN, n=14, k=9, mat=GLOW, capk=1.0)
+    b.tube([N(-1.20), N(-1.26), N(-1.33), N(-1.43)], [0.08, 0.09, 0.06, 0.012], fl, CCORE, n=10, k=7, mat=CORE, capk=1.0)
     # pylon and rocket pod
-    box(b, P(0.12, PY, -0.18), Z, 0.10, 0.035, 0.13, wn, mix(GUN, GUN_D, 0.4), up=X, n=10)
+    box(b, P(0.02, PY, -0.20), Z, 0.13, 0.045, 0.17, wn, mix(GUN, GUN_D, 0.4), up=X, n=10)
     pd = 'pod' + sfx
     Q = lambda x, dy=0.0, dz=0.0: P(x, PY + dy, PZ + dz)
     bone(pd, Q(POD_X0), Q(POD_X1), wn, s)
-    pcol = lambda t, th, co: mix(OLIVE, OLIVE_D, 0.75 * (abs(co.x - 0.56) < 0.035 or abs(co.x - 0.02) < 0.035) + 0.3 * panel(co.x, 0, 0.19))
+    pcol = lambda t, th, co: mix(OLIVE, OLIVE_D, 0.75 * (abs(co.x - 0.70) < 0.04 or abs(co.x - 0.04) < 0.04) + 0.3 * panel(co.x, 0, 0.21))
     pts, rad = dense([Q(POD_X0 - 0.02), Q(POD_X0 + 0.02), Q(POD_X1 - 0.02), Q(POD_X1)], [POD_R * 0.86, POD_R, POD_R, POD_R * 0.94], 0.035)
     b.tube(pts, rad, pd, pcol, n=6, capk=0.0)
     flat(b)
     b.tube([Q(POD_X1 - 0.03), Q(POD_X1 + 0.004)], [POD_R * 0.86] * 2, pd, OLIVE_D, n=6, mat=DARKM, capk=0.0)
     flat(b)
     for dy, dz in TUBES:
-        b.tube([Q(POD_X1 - 0.01, dy, dz), Q(POD_X1 + 0.016, dy, dz)], [0.038, 0.036], pd, mix(OLIVE_D, GUN_D, 0.5), n=10, caps=(False, False))
-        b.tube([Q(POD_X1 - 0.01, dy, dz), Q(POD_X1 + 0.008, dy, dz)], [0.029, 0.029], pd, DARK, n=8, mat=DARKM, capk=0.0)
+        b.tube([Q(POD_X1 - 0.01, dy, dz), Q(POD_X1 + 0.018, dy, dz)], [0.046, 0.043], pd, mix(OLIVE_D, GUN_D, 0.5), n=10, caps=(False, False))
+        b.tube([Q(POD_X1 - 0.01, dy, dz), Q(POD_X1 + 0.009, dy, dz)], [0.035, 0.035], pd, DARK, n=8, mat=DARKM, capk=0.0)
     b.tube([Q(POD_X0 - 0.05), Q(POD_X0 - 0.015)], [POD_R * 0.6, POD_R * 0.7], pd, DARK, n=6, mat=DARKM, capk=0.0)   # rear blast vent
     flat(b)
     b.side = 1
@@ -331,8 +355,8 @@ def walk(f):
     flickering, intake louvres and lamps pulsing, wings flexing, pods and tail surfaces trailing."""
     w = 2 * pi * (f % NFRAMES) / NFRAMES
     d = radians
-    Rh = Rx(d(2.4) * sin(w + 0.6)) @ Ry(d(7.5 + 1.6 * cos(w + 0.5)))
-    fk = {'hull': (Rh, (0.03 * sin(w - 0.8), 0, 0.07 * sin(w)))}
+    Rh = Rx(d(3.2) * sin(w + 0.6)) @ Ry(d(7.5 + 2.0 * cos(w + 0.5)))
+    fk = {'hull': (Rh, (0.04 * sin(w - 0.8), 0.03 * sin(w + 0.6), 0.09 * sin(w)))}
     scales = {'noselamp': 1 + 0.25 * sin(2 * w), 'hatchlamp': 1 + 0.3 * sin(4 * w + 1.0)}
     for s, sfx in SIDES:
         o = 0.0 if s > 0 else 1.9
@@ -342,7 +366,7 @@ def walk(f):
         fk['pod' + sfx] = (about(Rh, Ry(d(1.6) * sin(w - 1.9)) @ Rz(s * d(0.8) * sin(2 * w + o))),)
         fk['fin' + sfx] = (about(Rh, Rz(s * d(2.2) * sin(2 * w - 0.4))),)
         fk['stab' + sfx] = (about(Rh, Ry(d(3.0) * sin(w + 2.4))),)
-        scales['flame' + sfx] = 1.2 + 0.18 * sin(4 * w + o) + 0.09 * sin(6 * w + 2 * o)
+        scales['flame' + sfx] = 1.55 + 0.22 * sin(4 * w + o) + 0.11 * sin(6 * w + 2 * o)
         scales['nacglow' + sfx] = 1 + 0.5 * sin(3 * w + o)
         scales['tip' + sfx] = 1 + 0.35 * sin(4 * w + (0 if s > 0 else pi))
     return fk, planted, scales
@@ -468,6 +492,7 @@ UNIT = dict(
     materials=MATS,
     limb_bones=('wing', 'nac', 'pod', 'flame', 'tip'),
     legs=[],
+    frame=((-0.05, 0, ZC + 0.14), 3.4),
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=4.0),
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
     fx=dict(clip='Attack', color=ORANGE_FX, trails=fx_trails()),
