@@ -1,5 +1,6 @@
-"""Sky Leviathan (sylvan_swarm): a massive armoured bio-flyer. A fat body shingled with pointed plates, a shield head
-with a beard of armoured tentacles, two bone-and-membrane wings. Run: ../kit/unit.sh sky_leviathan nopaint stills quick"""
+"""Sky Leviathan (sylvan_swarm): a huge armoured bio-flyer. A long heavy body under a few large overlapping plates,
+a shield head with a spread fan of thick segmented tentacles, two broad bone-and-membrane wings spread wide.
+Run: ../kit/unit.sh sky_leviathan nopaint stills quick"""
 import sys, os, random
 from math import exp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
@@ -10,21 +11,33 @@ X, Y = V((1, 0, 0)), V((0, 1, 0))
 d = radians
 
 # ------------------------------------------------------------------ colours and materials
-PG = L(0.17, 0.34, 0.23); PG_L = L(0.34, 0.54, 0.33); PG_D = L(0.07, 0.17, 0.14)       # plate greens
-PBR = L(0.46, 0.29, 0.18); PBR_L = L(0.68, 0.50, 0.32); PBR_D = L(0.26, 0.17, 0.12)    # plate rims, wing bones
-BLUE = L(0.13, 0.25, 0.29)                                                             # belly
-HTAN = L(0.82, 0.70, 0.48)                                                             # horn tips
-MEM = L(0.19, 0.36, 0.17); MEM_L = L(0.33, 0.54, 0.25); MEM_D = L(0.25, 0.22, 0.13)    # wing membrane
-SUCK = L(0.66, 0.55, 0.32)                                                             # tentacle undersides
+PG = L(0.20, 0.39, 0.26); PG_L = L(0.38, 0.57, 0.36); PG_D = L(0.09, 0.20, 0.16)       # plate greens
+PBR = L(0.50, 0.32, 0.20); PBR_L = L(0.70, 0.52, 0.34); PBR_D = L(0.28, 0.18, 0.13)    # plate rims, wing bones
+BLUE = L(0.14, 0.27, 0.30)                                                             # belly
+HTAN = L(0.84, 0.72, 0.50)                                                             # horn tips
+MEM = L(0.22, 0.42, 0.20); MEM_L = L(0.36, 0.58, 0.28); MEM_D = L(0.27, 0.24, 0.14)    # wing membrane
+SUCK = L(0.70, 0.58, 0.34)                                                             # tentacle undersides
 AMB = L(1.0, 0.55, 0.08)
-MATS = list(MATERIALS) + [dict(name='Amber', color=AMB, emit=1.4, rough=0.3)]
-# paint pass: the stock neon lime flares beside the painted plates, so the pustules, eyes and slime glow softer and darker
-MATS[GLOW] = dict(name='Glow', color=L(0.20, 0.74, 0.16), emit=0.7, rough=0.3)
+MATS = list(MATERIALS) + [dict(name='Amber', color=AMB, emit=1.0, rough=0.3)]
+MATS[CHITIN] = dict(name='Chitin', tex='carapace', normal=2.0, rough=0.55, coat=0.2, tile=0.55)   # duller than the stock shell
+# the stock neon lime flares beside the painted plates, so the pustules, eyes and slime glow softer and darker
+MATS[GLOW] = dict(name='Glow', color=L(0.17, 0.62, 0.15), emit=0.45, rough=0.3)
 AMBM = 6
 
+# the kit frames the top paint view with the body along the picture's width; with a wingspan of twice the body length
+# that wastes most of the picture, so the top view is turned: wingspan along the width, head down
+_set_views = unitkit.set_views
+
+def set_views(ob, limb_bones):
+    _set_views(ob, limb_bones)
+    lo, hi = unitkit.bounds(ob)
+    c, sz = (lo + hi) / 2, hi - lo
+    unitkit.VIEWS['top'] = (V((0, 1, 0)), V((-1, 0, 0)), 0.0, -c.x, max(sz.y, sz.x * 16 / 9) * 1.1, False, False)
+unitkit.set_views = set_views
+
 # ------------------------------------------------------------------ body
-BX0, BX1 = -1.55, 0.80
-BR = [(0, (0.46, 0.42)), (0.10, (0.64, 0.57)), (0.40, (0.76, 0.64)), (0.72, (0.71, 0.60)), (1, (0.52, 0.44))]
+BX0, BX1 = -1.80, 0.80
+BR = [(0, (0.50, 0.45)), (0.10, (0.70, 0.60)), (0.40, (0.82, 0.68)), (0.72, (0.76, 0.63)), (1, (0.55, 0.45))]
 
 def bax(t):
     """Body axis, t = 0 at the rear rim, 1 at the neck."""
@@ -50,29 +63,41 @@ def bw(t, co):
 
 def plate_col(seed):
     rnd = random.Random(seed)
-    warm, light = rnd.uniform(0.15, 0.65), rnd.uniform(0.1, 0.7)
+    warm, light = rnd.uniform(0.10, 0.45), rnd.uniform(0.2, 0.8)
 
     def col(t, th, co):
-        base = mix(PG_D, mix(PG, PG_L, light * ss(0.2, 0.7, t)), ss(0.0, 0.45, t))
-        base = mix(base, PBR, warm * ss(0.3, 1.0, t))
-        edge = ss(0.45, 0.92, abs(cos(th)))
-        tip = ss(0.62, 1.0, t)
-        return mix(base, mix(PBR, PBR_L, max(tip, 0.6 * ss(0.85, 1.0, abs(cos(th))))), max(edge * 0.95, tip))
+        # the front third lies under the plate before it: dark; then the green face; then a broad brown rim
+        base = mix(PG_D, mix(PG, PG_L, light * ss(0.3, 0.6, t)), ss(0.15, 0.45, t))
+        base = mix(base, PBR, warm * ss(0.4, 0.8, t) * (0.5 + 0.5 * sin(th * 3 + seed)))
+        edge = ss(0.84, 0.97, abs(cos(th))) * ss(0.2, 0.5, t)
+        tip = ss(0.50, 0.62, t)
+        return mix(base, mix(PBR, PBR_L, 0.8 * ss(0.74, 0.95, t)), max(edge * 0.9, tip))
     return col
 
-def plate(b, t, phi, w, ln, bone_, seed, lift=0.075):
-    """One pointed shingle lying on the body at station t and angle phi, its tip toward the rear and lifted."""
-    ts = [t + ln * f for f in (0.5, 0.15, -0.25, -0.62)]
-    lf = [0.0, lift * 0.55, lift * 0.9, lift * 1.15]
-    b.tube([bsurf(tt, phi, l) for tt, l in zip(ts, lf)],
-           [(w * 0.7, 0.025), (w, 0.045), (w * 0.9, 0.04), (w * 0.3, 0.018)], bone_, plate_col(seed),
-           up=bnorm(t, phi), k=9, n=12, e=2.5, bend=-0.3, capk=5.0)
+def plate(b, t, phi, w, ln, bone_, seed, lift=0.25):
+    """One large shield plate lying on the body at station t and angle phi, its pointed end toward the rear and lifted
+    off the plate behind it. Returns the middle of its outer face and the normal there."""
+    rnd = random.Random(seed * 7 + 3)
+    w *= rnd.uniform(0.90, 1.12); ln *= rnd.uniform(0.88, 1.15)
+    skew = d(rnd.uniform(-7, 7))                 # the tip leans to one side
+    ts = [t + ln * f for f in (0.40, 0.10, -0.25, -0.55, -0.70, -0.82)]
+    lf = [lift * f for f in (0.0, 0.30, 0.62, 0.95, 1.12, 1.30)]
+    ph = [phi, phi, phi + skew * 0.2, phi + skew * 0.6, phi + skew * 0.85, phi + skew]
+    b.tube([bsurf(tt, p_, l) for tt, p_, l in zip(ts, ph, lf)],
+           [(w * 0.70, 0.025), (w * 0.95, 0.04), (w * 1.05, 0.05), (w * 1.0, 0.065), (w * 0.58, 0.06), (w * 0.06, 0.03)],
+           bone_, plate_col(seed), up=bnorm(t, phi), k=16, n=16, e=3.0, bend=-0.30, capk=2.0)
+    return bsurf(t - ln * 0.33, phi, lift * 0.72 + 0.05), bnorm(t, phi)
 
-NBAND, NPL = 8, 6
-PHI0, PHI1 = d(-28), d(208)
+NBAND = 6
+# plates of a band as (angle in degrees, mirrored?): a dorsal plate between two flank plates, then two shoulder plates
+# over two low flank plates, and so on along the body
+BANDS = [((90, False), (30, True)), ((61, True), (2, True))]
+
+def band_t(i):
+    return 0.10 + 0.158 * i
 
 def gill(t, phi):
-    return 0.17 < t < 0.40 and (phi < d(20) or phi > d(160))
+    return 0.17 < t < 0.42 and phi < d(20)
 
 def build_body(b):
     b.side = 1
@@ -90,71 +115,73 @@ def build_body(b):
            mat=lambda t, th: BELLYM if sin(th) < -0.3 else CHITIN,
            mod=lambda t, th: 1 + 0.035 * ss(-0.2, -0.6, sin(th)) * sin(t * pi * 26))
     # dark hollow of the open rear end
-    b.blob(bax(0.0) - X * 0.02, X * 0.10, 0.30, 0.27, 'rear2', mix(PG_D, (0, 0, 0), 0.6), n=14, k=6)
-    # shingled plates: staggered bands, none over the gill openings low on the rear flanks
+    b.blob(bax(0.0) - X * 0.02, X * 0.10, 0.33, 0.29, 'rear2', mix(PG_D, (0, 0, 0), 0.6), n=14, k=6)
+    # a few large plates in staggered bands, none over the gill openings low on the rear flanks
+    top = {}
     for i in range(NBAND):
-        t = 0.075 + 0.905 * i / (NBAND - 1)
+        t = band_t(i)
         r = brad(t)
-        step = (PHI1 - PHI0) / NPL
-        w = step * (r[0] + r[1]) / 2 * 0.66
-        for j in range(NPL + (i % 2)):
-            phi = PHI0 + step * (j + 0.5 - 0.5 * (i % 2))
+        w = d(30) * (r[0] + r[1]) / 2 * 1.16
+        for j, (phi, pair) in enumerate(BANDS[i % 2]):
+            phi = d(phi)
             if gill(t, phi):
                 continue
-            plate(b, t, phi, w, 0.24, bw, 100 * i + j, lift=0.10)
+            for s in ((1, -1) if pair else (1,)):
+                b.side = s
+                top[i, j] = plate(b, t, phi, w, 0.29, bw, 10 * i + j)
     for s in (1, -1):
         b.side = s
         # gills: amber slits between dark ribs
         for q in range(5):
-            t = 0.215 + 0.038 * q
-            lo, hi = bsurf(t - 0.012, d(-24), 0.012), bsurf(t + 0.012, d(10), 0.012)
-            b.blob(lo.lerp(hi, 0.5), (hi - lo) * 0.5, 0.024, 0.022, bw, AMB, up=bnorm(t, d(-8)), n=8, k=7, mat=AMBM)
-            lo, hi = bsurf(t + 0.007, d(-30), 0.02), bsurf(t + 0.031, d(14), 0.02)
-            b.tube([lo, lo.lerp(hi, 0.5) + Y * 0.02, hi], [0.02, 0.026, 0.018], bw, mix(PBR_D, PG_D, 0.4), n=6, k=7)
+            t = 0.215 + 0.042 * q
+            lo, hi = bsurf(t - 0.012, d(-24), 0.012), bsurf(t + 0.012, d(12), 0.012)
+            b.blob(lo.lerp(hi, 0.5), (hi - lo) * 0.5, 0.03, 0.024, bw, AMB, up=bnorm(t, d(-8)), n=8, k=7, mat=AMBM)
+            lo, hi = bsurf(t + 0.009, d(-30), 0.022), bsurf(t + 0.033, d(16), 0.022)
+            b.tube([lo, lo.lerp(hi, 0.5) + Y * 0.02, hi], [0.022, 0.03, 0.02], bw, mix(PBR_D, PG_D, 0.4), n=6, k=7)
         # slime under the gills and on the flank
-        for t, phi, ln in ((0.25, d(-30), 0.16), (0.31, d(-33), 0.09), (0.60, d(-26), 0.11)):
+        for t, phi, ln in ((0.25, d(-30), 0.16), (0.32, d(-33), 0.09), (0.62, d(-28), 0.11)):
             p = bsurf(t, phi, 0.0)
             b.blob(p, X * 0.05, 0.05, 0.03, bw, LIME, up=bnorm(t, phi), n=8, k=6, mat=GLOW)
             b.tube([p, p - Z * ln * 0.6, p - Z * ln], [0.012, 0.01, 0.022], bw, LIME, n=8, k=7, mat=GLOW, capk=1.0)
-        # glowing spots on the plates
-        for i, j, r in ((1, 4, 0.035), (2, 2, 0.045), (3, 4, 0.03), (4, 1, 0.05), (5, 3, 0.04), (6, 2, 0.035),
-                        (7, 4, 0.03), (0, 3, 0.03)):
-            t = 0.075 + 0.905 * i / (NBAND - 1) - 0.01
-            phi = PHI0 + (PHI1 - PHI0) / NPL * (j + 0.5 - 0.5 * (i % 2))
-            if phi > pi / 2:
-                phi = pi - phi
-            b.spot(bsurf(t, phi, 0.105), bnorm(t, phi), r * 0.8, bw, ring=PG_D)
-        # horns: flank and back
-        for t, phi, ln, r in ((0.86, 48, 0.24, 0.055), (0.74, 14, 0.34, 0.07), (0.66, 66, 0.30, 0.06),
-                              (0.52, 8, 0.36, 0.075), (0.47, 60, 0.34, 0.065), (0.33, 40, 0.26, 0.055),
-                              (0.26, 72, 0.28, 0.06), (0.10, 55, 0.22, 0.05)):
-            phi = d(phi)
-            p = bsurf(t, phi, 0.08)
-            nn = bnorm(t, phi)
-            b.spine(p, p + nn * ln - X * ln * 0.25, r, bw, c0=PBR, c1=HTAN, mid=p + nn * ln * 0.55 - X * ln * 0.03)
+        # eye-spots and horns on the plates
+        for key, r in (((0, 1), 0.045), ((1, 0), 0.05), ((2, 1), 0.06), ((3, 1), 0.05), ((4, 1), 0.055), ((5, 0), 0.05)):
+            p, nn = top[key]
+            b.spot(p + X * 0.20, nn, r, bw, ring=PG_D)
+        for key, ln, r in (((1, 0), 0.38, 0.10), ((3, 0), 0.44, 0.115), ((5, 0), 0.36, 0.10), ((2, 1), 0.32, 0.09),
+                           ((4, 1), 0.34, 0.095)):
+            p, nn = top[key]
+            p = p - X * 0.02 - nn * 0.04
+            b.spine(p, p + nn * ln - X * ln * 0.30, r, bw, c0=PBR, c1=HTAN, mid=p + nn * ln * 0.55 - X * ln * 0.04)
         # ragged frill around the open rear
-        for phi, ln in ((-52, 0.30), (-24, 0.36), (6, 0.30), (34, 0.40), (62, 0.32), (84, 0.42)):
+        for phi, ln in ((-52, 0.34), (-24, 0.40), (6, 0.34), (34, 0.46), (62, 0.36), (84, 0.48)):
             phi = d(phi)
             p0 = bsurf(0.07, phi, 0.02)
             nn = bnorm(0.0, phi)
             p1 = bsurf(0.0, phi, 0.0) - X * ln + nn * (0.10 + 0.2 * ln)
-            b.tube([p0, p0.lerp(p1, 0.5) + nn * 0.05, p1], [(0.15, 0.03), (0.13, 0.028), (0.012, 0.01)], 'rear2',
+            b.tube([p0, p0.lerp(p1, 0.5) + nn * 0.05, p1], [(0.17, 0.03), (0.15, 0.028), (0.012, 0.01)], 'rear2',
                    plate_col(int(phi * 50) + 7), up=nn, k=8, n=10, e=2.4, bend=-0.25, capk=2.5)
     b.side = 1
+    # dorsal spots and horns (the dorsal plates are single, on the midline)
+    for key, ln, r in (((2, 0), 0.40, 0.105), ((4, 0), 0.34, 0.095)):
+        p, nn = top[key]
+        b.spot(p + X * 0.20 + Y * 0.12, nn, 0.05, bw, ring=PG_D)
+        p = p - X * 0.02 - nn * 0.04
+        b.spine(p, p + nn * ln - X * ln * 0.30, r, bw, c0=PBR, c1=HTAN, mid=p + nn * ln * 0.55 - X * ln * 0.04)
 
 # ------------------------------------------------------------------ head and tentacles
 H0, H1 = bax(1.0), V((1.42, 0, 1.36))
 HD = (H1 - H0).normalized()
 HF = V((-HD.z, 0, HD.x))    # the head's dorsal direction
 
-# tentacles (left side): path, base radius, plated?
+# tentacles (left side): path, base radius, plated?  A fan spread forward, down and outward from the mouth
 TENT = {
-    'o': ([(1.38, 0.25, 1.42), (1.90, 0.52, 1.26), (2.28, 0.70, 0.90), (2.38, 0.74, 0.50), (2.20, 0.70, 0.26)], 0.14, True),
-    'm': ([(1.44, 0.14, 1.37), (1.96, 0.26, 1.13), (2.26, 0.35, 0.70), (2.28, 0.37, 0.32), (2.08, 0.35, 0.12)], 0.15, True),
-    'i': ([(1.40, 0.08, 1.29), (1.80, 0.12, 0.97), (2.00, 0.16, 0.56), (1.97, 0.17, 0.22), (1.78, 0.16, 0.06)], 0.125, True),
-    'b': ([(1.22, 0.19, 1.20), (1.50, 0.33, 0.90), (1.62, 0.42, 0.55), (1.54, 0.44, 0.28), (1.38, 0.42, 0.16)], 0.07, False),
+    'o': ([(1.38, 0.30, 1.42), (1.95, 0.85, 1.32), (2.50, 1.40, 1.10), (2.95, 1.80, 0.72), (3.10, 1.98, 0.30), (2.95, 2.00, 0.02)], 0.17, True),
+    'm': ([(1.46, 0.19, 1.36), (2.15, 0.50, 1.10), (2.78, 0.82, 0.62), (3.08, 1.00, 0.08), (2.95, 1.04, -0.30), (2.65, 1.00, -0.38)], 0.185, True),
+    'i': ([(1.44, 0.12, 1.28), (1.95, 0.17, 0.85), (2.30, 0.24, 0.28), (2.38, 0.28, -0.22), (2.18, 0.29, -0.48), (1.92, 0.27, -0.46)], 0.17, True),
+    'b': ([(1.25, 0.24, 1.18), (1.62, 0.52, 0.85), (1.95, 0.76, 0.40), (2.00, 0.86, -0.05), (1.82, 0.86, -0.30)], 0.085, False),
+    'c': ([(1.20, 0.10, 1.12), (1.50, 0.22, 0.70), (1.72, 0.32, 0.20), (1.70, 0.36, -0.25), (1.50, 0.35, -0.42)], 0.075, False),
 }
-NSEG = 9
+NSEG = 10
 
 def build_tentacle(b, s, kind):
     b.side = s
@@ -180,10 +207,10 @@ def build_tentacle(b, s, kind):
     saw = lambda t: (t * NSEG) % 1.0
 
     def col(t, th, co):
-        out = ss(-0.25, 0.25, sin(th))
+        out = ss(-0.65, -0.25, sin(th))
         sg = saw(t)
         top = mix(mix(PG_D, PG, ss(0.0, 0.6, sg)), PG_L, 0.35 * ss(0.5, 1.0, sin(th)) * sg)
-        top = mix(top, mix(PBR, PBR_L, 0.4), ss(0.72, 0.95, sg)) if plated else mix(mix(PG_D, PG, 0.4), SUCK, 0.35)
+        top = mix(top, mix(PBR_D, PBR, 0.7), ss(0.78, 0.95, sg)) if plated else mix(mix(PG_D, PG, 0.4), SUCK, 0.35)
         under = mix(SUCK, PBR, 0.6 * sin(t * pi * NSEG * 2) ** 2)
         return mix(mix(under, top, out), mix(PBR_D, PBR, 0.5), ss(0.9, 1.0, t))
 
@@ -192,7 +219,7 @@ def build_tentacle(b, s, kind):
             return 1 + 0.10 * ss(0.2, -0.6, sin(th)) * sin(t * pi * NSEG * 2) ** 2
         return 1 + 0.26 * ss(-0.2, 0.5, sin(th)) * saw(t) ** 1.6 * ss(1.0, 0.8, t)
     b.tube(cr(P, 73), rad, tw, col, n=10, up=(1, 0, 0.5), mod=mod, e=2.2, capk=1.5,
-           mat=lambda t, th: CHITIN if sin(th) > -0.2 else BELLYM)
+           mat=lambda t, th: CHITIN if sin(th) > -0.5 else BELLYM)
     b.blob(V(P[0]) - HD * 0.02, HD * 0.09, r0 * 1.25, r0 * 1.25, 'head', mix(PG_D, PBR_D, 0.5), n=10, k=6)
 
 def build_head(b):
@@ -243,10 +270,12 @@ def build_head(b):
     b.side = 1
 
 # ------------------------------------------------------------------ wings
-WS, WE, WW = V((0.25, 0.68, 1.50)), V((0.24, 1.28, 1.60)), V((0.05, 1.85, 1.68))
-FT = [V((-0.35, 2.85, 1.82)), V((-1.42, 2.66, 1.95)), V((-1.98, 2.02, 2.00))]    # finger tips, fanning from the wrist
-F4 = V((-1.95, 1.32, 1.90))          # strut from the elbow
-WB0, WB1 = V((0.02, 0.74, 1.56)), V((-1.15, 0.76, 1.68))     # where the inner membrane meets the body
+# broad wings spread wide: an arm to the wrist, four long fingers fanning from it to the tip and the trailing edge, a
+# strut from the elbow; the trailing edge is higher than the leading edge, so the game camera sees the upper faces
+WS, WE, WW = V((0.30, 0.72, 1.62)), V((0.62, 1.50, 1.82)), V((0.38, 2.35, 1.98))
+FT = [V((-0.15, 4.05, 2.22)), V((-1.05, 3.75, 2.32)), V((-1.75, 3.05, 2.36)), V((-2.05, 2.25, 2.34))]
+F4 = V((-1.95, 1.40, 2.22))          # strut from the elbow
+WB0, WB1 = V((0.05, 0.76, 1.70)), V((-1.25, 0.78, 1.85))     # where the inner membrane meets the body
 WN = (WW - WS).cross(FT[2] - WW).normalized()
 if WN.z < 0:
     WN = -WN
@@ -303,32 +332,32 @@ def build_wing(b, s):
         w = ss(0.36, 0.64, (co - WW).length / reach)
         return [(w3, 1 - w), (w4, w)]
     # shoulder: socket on the flank, glowing ring, arm
-    b.blob(WS - Y * 0.06, Y * 0.12, 0.17, 0.15, 'body', mix(PBR_D, PG_D, 0.5), up=Z, n=12, k=6)
-    b.blob(WS + Y * 0.035, Y * 0.035, 0.125, 0.115, 'body', LIME, up=Z, n=12, k=6, mat=GLOW)
-    wing_bone(b, WS, WE, 0.125, 0.10, w1, joints=(), n=10)
-    wing_bone(b, WE, WW, 0.10, 0.08, w2, joints=(), n=10)
-    wing_bone(b, WE + (F4 - WE).normalized() * 0.03, F4, 0.06, 0.016, w2, joints=(0.45,))
+    b.blob(WS - Y * 0.06, Y * 0.14, 0.22, 0.20, 'body', mix(PBR_D, PG_D, 0.5), up=Z, n=12, k=6)
+    b.blob(WS + Y * 0.045, Y * 0.04, 0.165, 0.15, 'body', LIME, up=Z, n=12, k=6, mat=GLOW)
+    wing_bone(b, WS, WE, 0.16, 0.13, w1, joints=(), n=10)
+    wing_bone(b, WE, WW, 0.13, 0.105, w2, joints=(), n=10)
+    wing_bone(b, WE + (F4 - WE).normalized() * 0.03, F4, 0.075, 0.02, w2, joints=(0.45,))
     for i, tip in enumerate(FT):
-        wing_bone(b, WW, tip, 0.066 - 0.005 * i, 0.016, hand, joints=(0.36, 0.68))
+        wing_bone(b, WW, tip, 0.088 - 0.006 * i, 0.02, hand, joints=(0.36, 0.68))
     # joints: glowing knobs, a claw at the wrist, spurs on the leading edge
-    for p, r in ((WE, 0.05), (WW, 0.062)):
-        b.blob(p, WN * 0.11, 0.125, 0.125, w2, mix(PBR, PG_D, 0.4), n=10, k=6)
-        b.spot(p + WN * 0.105, WN, r, w2, ring=PBR_D)
+    for p, r in ((WE, 0.065), (WW, 0.08)):
+        b.blob(p, WN * 0.14, 0.165, 0.165, w2, mix(PBR, PG_D, 0.4), n=10, k=6)
+        b.spot(p + WN * 0.135, WN, r, w2, ring=PBR_D)
     lead = (X * 0.8 - Z * 0.5 + Y * 0.3).normalized()
-    b.spine(WW + lead * 0.05, WW + lead * 0.42 - Z * 0.10, 0.05, w3, c0=PBR, c1=HTAN, mid=WW + lead * 0.26 + Z * 0.03)
-    b.spine(WE + X * 0.05, WE + X * 0.22 + Y * 0.06, 0.04, w1, c0=PBR, c1=HTAN)
+    b.spine(WW + lead * 0.06, WW + lead * 0.56 - Z * 0.12, 0.065, w3, c0=PBR, c1=HTAN, mid=WW + lead * 0.34 + Z * 0.04)
+    b.spine(WE + X * 0.06, WE + X * 0.30 + Y * 0.08, 0.05, w1, c0=PBR, c1=HTAN)
     fd = (FT[0] - WW).normalized()
     for f in (0.36, 0.68):
         p = WW.lerp(FT[0], f)
-        b.spine(p, p + X * 0.16 + fd * 0.10, 0.03, hand, c0=PBR, c1=HTAN)
+        b.spine(p, p + X * 0.22 + fd * 0.14, 0.04, hand, c0=PBR, c1=HTAN)
     # membranes
     hw = lambda u, co: hand(0, co)
-    membrane(b, WW, FT[0], WW, FT[1], hw)
-    membrane(b, WW, FT[1], WW, FT[2], hw)
-    membrane(b, WW, FT[2], WE, F4, lambda u, co: [(w2, ss(0.0, 0.7, u))] + [(n_, x * (1 - ss(0.0, 0.7, u))) for n_, x in hand(0, co)],
-             scallop=0.2)
+    for i in range(3):
+        membrane(b, WW, FT[i], WW, FT[i + 1], hw, k=10)
+    membrane(b, WW, FT[3], WE, F4, lambda u, co: [(w2, ss(0.0, 0.7, u))] + [(n_, x * (1 - ss(0.0, 0.7, u))) for n_, x in hand(0, co)],
+             scallop=0.2, k=10)
     membrane(b, WE, F4, WB0, WB1, lambda u, co: [(w2, 1 - ss(0.1, 0.9, u)), ('body', ss(0.1, 0.9, u) * 0.6), ('rear1', ss(0.1, 0.9, u) * 0.4)],
-             scallop=0.22)
+             scallop=0.22, k=10)
     membrane(b, WS, WE, WB0, WB0.lerp(WB1, 0.02), lambda u, co: [(w1, 1 - u), ('body', u)], scallop=0.0, k=4, m=4)
 
 def build(b):
@@ -347,9 +376,9 @@ def build(b):
             BONES[n] = (h + Z * LIFT, t + Z * LIFT, p)
 
 # ------------------------------------------------------------------ clips
-LIFT = 0.30
-NF, ATTACK_FRAMES, TRAVEL = 28, 24, 2.6
-TLAG = {'o': 0.0, 'm': 0.5, 'i': 1.0, 'b': 1.6}
+LIFT = 0.60
+NF, ATTACK_FRAMES, TRAVEL = 32, 24, 2.6
+TLAG = {'o': 0.0, 'm': 0.5, 'i': 1.0, 'b': 1.6, 'c': 2.1}
 
 def flap(fk, a1, a2, a3, a4, twist=0.0):
     for s, sfx in ((1, '.L'), (-1, '.R')):
@@ -360,23 +389,23 @@ def flap(fk, a1, a2, a3, a4, twist=0.0):
 
 def fly(f):
     """Heavy forward flight: one slow wing beat per loop, each wing joint lagging the one before it, the body rising on
-    the downstroke, the rear swaying behind, the tentacles swept back and rippling in a travelling wave."""
+    the downstroke, the rear swaying behind, the tentacle fan swept back and rippling in a travelling wave."""
     w = 2 * pi * (f % NF) / NF
     fk = {
-        'body': (Ry(d(5 + 2.0 * sin(w + 0.4))), (0, 0, -0.09 * sin(w - 0.5))),
+        'body': (Ry(d(4 + 2.0 * sin(w + 0.4))), (0, 0, -0.10 * sin(w - 0.5))),
         'rear1': (Ry(d(3.5 * sin(w - 1.2))) @ Rz(d(1.5 * sin(w))),),
         'rear2': (Ry(d(5.0 * sin(w - 2.0))) @ Rz(d(2.0 * sin(w - 0.8))),),
         'head': (Ry(d(-3 + 3.0 * sin(w - 0.6))),),
     }
-    flap(fk, -3 + 23 * sin(w), 11 * sin(w - 0.8), 13 * sin(w - 1.5), 15 * sin(w - 2.2), twist=7 * cos(w))
+    flap(fk, 3 + 17 * sin(w), 8 * sin(w - 0.8), 9 * sin(w - 1.5), 11 * sin(w - 2.2), twist=5 * cos(w))
     for s, sfx in ((1, '.L'), (-1, '.R')):
         o = 0.0 if s > 0 else 0.6
         for kind, lag in TLAG.items():
             ph = w - lag - o
-            k = 1.3 if kind == 'b' else 1.0
-            fk['tn%s1%s' % (kind, sfx)] = (Ry(d(13 + 8 * k * sin(ph))) @ Rz(s * d(4 * sin(ph + 0.6))),)
-            fk['tn%s2%s' % (kind, sfx)] = (Ry(d(7 + 13 * k * sin(ph - 0.9))),)
-            fk['tn%s3%s' % (kind, sfx)] = (Ry(d(3 + 19 * k * sin(ph - 1.8))) @ Rz(s * d(6 * sin(ph - 1.2))),)
+            k = 1.3 if kind in 'bc' else 1.0
+            fk['tn%s1%s' % (kind, sfx)] = (Ry(d(6 + 5 * k * sin(ph))) @ Rz(s * d(3 * sin(ph + 0.6))),)
+            fk['tn%s2%s' % (kind, sfx)] = (Ry(d(4 + 9 * k * sin(ph - 0.9))),)
+            fk['tn%s3%s' % (kind, sfx)] = (Ry(d(2 + 14 * k * sin(ph - 1.8))) @ Rz(s * d(5 * sin(ph - 1.2))),)
     return fk, planted, {}
 
 FIRE = 10.5     # pose frame at which the spore glob leaves the mouth
@@ -393,11 +422,11 @@ def attack(f):
         'rear2': (Ry(d(c([(7.5, 9, 's'), (12.5, -10, 'i'), (17, 4, 'o')]))),),
         'head': (Ry(d(c([(7, -16, 's'), (10.5, 12, 'i'), (14, 9, 'o')]))),),
     }
-    flap(fk, c([(7, 32, 's'), (11, -24, 'i'), (15, -14, 'o')]), c([(7.5, 14, 's'), (12, -14, 'i'), (16, -6, 'o')]),
-         c([(8, 14, 's'), (12.8, -16, 'i'), (17, -6, 'o')]), c([(8.5, 16, 's'), (13.6, -20, 'i'), (18, -6, 'o')]),
+    flap(fk, c([(7, 26, 's'), (11, -17, 'i'), (15, -10, 'o')]), c([(7.5, 11, 's'), (12, -9, 'i'), (16, -4, 'o')]),
+         c([(8, 11, 's'), (12.8, -10, 'i'), (17, -4, 'o')]), c([(8.5, 12, 's'), (13.6, -12, 'i'), (18, -4, 'o')]),
          twist=c([(7, -8, 's'), (11, 8, 'i')]))
     # how each tentacle opens: (pitch at the burst: negative lifts it, outward yaw)
-    OPEN = {'o': (-34, 40), 'm': (-58, 16), 'i': (42, 6), 'b': (48, 22)}
+    OPEN = {'o': (-30, 30), 'm': (-44, 12), 'i': (-52, 3), 'b': (26, 26), 'c': (30, 8)}
     scales = {}
     for s, sfx in ((1, '.L'), (-1, '.R')):
         for kind, (up, out) in OPEN.items():
@@ -415,7 +444,7 @@ FXA, FXG = (1.0, 0.24, 0.01), (0.25, 1.0, 0.14)
 GDIR = V((1, 0, -0.10)).normalized()
 GS1 = Y
 GS2 = GDIR.cross(Y).normalized()
-GSPEED = 0.23               # units per frame
+GSPEED = 0.30               # units per frame
 F0 = FIRE + 1               # scene frame of the launch
 _launch = []
 
@@ -431,7 +460,7 @@ def glob(fr):
 def tail(side):
     def seg(fr):
         c = glob(fr)
-        return c - side * 0.07, c + side * 0.07
+        return c - side * 0.12, c + side * 0.12
     return seg
 
 def swirl(k, rad, spin):
@@ -446,14 +475,14 @@ def charge(k):
         m = mouth()
         g = max(0.0, min(1.0, (fr - 4.0) / (F0 - 4.0)))
         a = d(75) * fr + k * pi
-        return m, m + (GS1 * cos(a) + GS2 * sin(a)) * (0.08 + 0.26 * g)
+        return m, m + (GS1 * cos(a) + GS2 * sin(a)) * (0.10 + 0.38 * g)
     return seg
 
 def trails():
     out = [dict(seg=tail(GS1), window=(F0, 24.75), reach=1.0, sparks=0.035, fade=6.0, spark_size=1.5),
            dict(seg=tail(GS2), window=(F0, 24.75), reach=1.0, sparks=0.09, fade=5.0, spark_size=1.3)]
     for k in range(4):
-        out.append(dict(seg=swirl(k, 0.27, d(70)), window=(F0, 24.75), reach=1.0, sparks=0.25 if k == 1 else 0, fade=2.2,
+        out.append(dict(seg=swirl(k, 0.42, d(70)), window=(F0, 24.75), reach=1.0, sparks=0.25 if k == 1 else 0, fade=2.2,
                         color=FXG if k == 1 else FXA))
     for k in range(2):
         out.append(dict(seg=charge(k), window=(4.0, F0 + 1.5), reach=1.0, sparks=0.05 if k == 0 else 0, fade=2.5,
@@ -463,15 +492,16 @@ def trails():
 UNIT = dict(
     slug='sky_leviathan',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/sky_leviathan_idle.png',
-    describe='a massive flying armoured beast with a fat body of overlapping pointed plates, a shield head with a beard of '
-             'armoured tentacles and two wings of jointed bones and leaf-like membranes',
-    paint_style='overlapping dark green carapace plates with reddish brown rims and pale horn spikes, small glowing green '
-                'spots and eyes, glowing amber gill slits, dark teal belly, brown jointed wing bones with green leaf-veined '
+    describe='a huge flying armoured leviathan with a long heavy body under a few large overlapping plates, a shield head with a '
+             'spread fan of thick segmented tentacles and two broad wings of jointed bones and leaf-like membranes spread wide',
+    paint_style='a few large irregular overlapping dark green carapace plates with brown rims and pale horn spikes, matt not '
+                'glossy, small glowing green eye-spots, glowing amber gill slits, dark teal belly, brown jointed wing bones with green leaf-veined '
                 'membranes, segmented green and brown tentacles with tan suckered undersides.',
     build=build,
     materials=MATS,
     limb_bones=('wing', 'tn'),
     legs=[],
+    frame=((0.45, 0.0, 2.0), 5.0),
     clips={'Walk': dict(frames=NF, pose=fly, loop=True, travel=TRAVEL),
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
     fx=dict(clip='Attack', color=FXA, trails=trails()),
