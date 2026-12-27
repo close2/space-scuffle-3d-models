@@ -1,13 +1,16 @@
-"""Grave Wyrm (grave_burrower, Nocturne Coven): a serpent of black iron plates, bone ribs and spines with a horned
-skull head and a bladed tail. Run: ../kit/unit.sh grave_burrower stills clip=Walk
+"""Grave Wyrm (grave_burrower, Nocturne Coven): a heavy bone wyrm of black iron plates, bone ribs and spines with a
+big horned skull and a bladed tail. Run: ../kit/unit.sh grave_burrower stills clip=Walk
 
-Layout as in ../thorn_viper: one bone chain along a centreline in the XZ plane (fourteen tail bones on the ground,
-a hub 'body', five neck bones up to the head), every body ring skinned smoothly to its bone and the neighbours.
-The rest pose is straight (left-right symmetric); the game's picture shows the same animal coiled."""
-import sys, os
+The rest pose is the game picture's pose: the body lies in a flat coil (one spiral turn round the hub, the tail
+peeling off to the rear and lifting its blade) and the front rears out of it in an S-curve in the XZ plane, the
+skull carried high and pointing forward. One bone chain follows the 3D centreline (tail bones from the hub back,
+a hub 'body', neck bones up to the head); every body ring is skinned smoothly to its bone and the neighbours.
+The pose is not left-right symmetric, so the paint views are overridden below (no mirrored side view)."""
+import sys, os, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
 import unitkit
+from math import hypot
 
 # ------------------------------------------------------------------ colours and materials
 IVORY = L(0.88, 0.80, 0.58); BONE = L(0.76, 0.66, 0.44); BONE_D = L(0.46, 0.36, 0.22)
@@ -20,7 +23,7 @@ EMBER = L(1.0, 0.10, 0.05)
 MATS = [
     dict(name='Bone', rough=0.55, coat=0.15),
     dict(name='Leather', rough=0.7, coat=0.1),
-    dict(name='Glow', color=EMBER, emit=1.7, rough=0.3),
+    dict(name='Glow', emit=1.0, rough=0.3),          # vertex colour, so the eyes and runes take paint too
     dict(name='Iron', rough=0.42, coat=0.2, metallic=0.7),
     dict(name='Scale', rough=0.45, coat=0.3),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.3, coat=0.5, tile=0.35),
@@ -28,20 +31,59 @@ MATS = [
 MBONE, LEATH, GLOWM, IRONM, SCALEM, HORNM = range(6)
 
 # ------------------------------------------------------------------ centreline
-# (x, z, radius) from the tail tip to the base of the head
-CTRL = [(-2.02, 0.09, 0.03), (-1.82, 0.065, 0.058), (-1.56, 0.085, 0.09), (-1.26, 0.115, 0.122),
-        (-0.95, 0.145, 0.152), (-0.64, 0.17, 0.178), (-0.33, 0.19, 0.198), (0.0, 0.205, 0.212),
-        (0.34, 0.28, 0.22), (0.58, 0.54, 0.218), (0.62, 0.86, 0.208), (0.52, 1.15, 0.195),
-        (0.52, 1.42, 0.18), (0.72, 1.57, 0.165)]
-CTRL = [(x, z * (1.2 if i < 8 else 1.0) + (0.02 if i == 8 else 0), r * 1.2) for i, (x, z, r) in enumerate(CTRL)]
+Z3 = V((0, 0, 1))
+DS = 0.01
+RHO0, GROW, SPIRAL, TAILLEN = 0.47, 0.56, radians(345), 2.0
+
+def _spiral_len():
+    d = turned = 0.0
+    while turned < SPIRAL:
+        turned += DS / (RHO0 + GROW * turned / (2 * pi)); d += DS
+    return d
+
+D1 = _spiral_len()
+DT = D1 + TAILLEN                    # arc length of the body behind the hub
+RKEYS = [(0, 0.27), (0.8, 0.245), (D1, 0.21), (D1 + 0.7, 0.17), (D1 + 1.4, 0.11), (DT, 0.04)]
+
+def lerpk(keys, x):
+    for (x0, v0), (x1, v1) in zip(keys, keys[1:]):
+        if x <= x1:
+            return v0 + (v1 - v0) * max(0.0, (x - x0) / (x1 - x0))
+    return keys[-1][1]
+
+def _tail_path():
+    """The body behind the hub, walked backward from the hub: a spiral turn on the ground, then the tail."""
+    pts, rad = [], []
+    a, turned, x, y, lift, d = pi, 0.0, 0.0, 0.0, 0.0, 0.0
+    k1 = 1 / (RHO0 + GROW * SPIRAL / (2 * pi))
+    while d <= DT + 1e-6:
+        r = lerpk(RKEYS, d)
+        pts.append(V((x, y, 0.9 * r + lift))); rad.append(r)
+        u = (d - D1) / TAILLEN
+        kap = 1 / (RHO0 + GROW * turned / (2 * pi)) if d < D1 else k1 * (1 - 1.5 * u)
+        p = radians(64) * ss(0.42, 0.95, u) if d >= D1 else 0.0
+        a -= kap * DS; turned += kap * DS
+        x += cos(a) * cos(p) * DS; y += sin(a) * cos(p) * DS; lift += sin(p) * DS
+        d += DS
+    return pts, rad
+
+# the reared front, in the XZ plane: (x, z, radius) from the hub to the base of the skull
+TRUNK = [(0.0, 0.243, 0.27), (0.30, 0.46, 0.29), (0.52, 0.86, 0.32), (0.48, 1.26, 0.33), (0.32, 1.62, 0.32),
+         (0.30, 1.96, 0.31), (0.50, 2.22, 0.29), (0.82, 2.30, 0.275), (1.10, 2.16, 0.26)]
 SUB = 40
-FINE = cr([(x, 0, z) for x, z, r in CTRL], (len(CTRL) - 1) * SUB + 1)
-FRAD = [v[0] for v in cr([(r, 0) for x, z, r in CTRL], len(FINE))]
+_tp, _tr = _tail_path()
+_lead = [(-0.3, 0.243, 0.27)] + TRUNK
+_up = cr([(x, 0, z) for x, z, r in _lead], (len(_lead) - 1) * SUB + 1)[SUB:]
+_ur = [v[0] for v in cr([(r, 0) for x, z, r in _lead], (len(_lead) - 1) * SUB + 1)][SUB:]
+FINE = _tp[::-1] + _up[1:]
+FRAD = _tr[::-1] + _ur[1:]
+IHUB = len(_tp) - 1
 ARC = [0.0]
 for _a, _b in zip(FINE, FINE[1:]):
     ARC.append(ARC[-1] + (_b - _a).length)
 STOT = ARC[-1]
-SC = [ARC[i * SUB] for i in range(len(CTRL))]   # arc position of every control point
+S_HUB = ARC[IHUB]
+SC = [ARC[IHUB + i * SUB] for i in range(len(TRUNK))]   # arc position of every trunk control point
 
 def _at(s):
     s = max(0.0, min(STOT, s))
@@ -63,18 +105,24 @@ def crad(s):
     return FRAD[i] * (1 - f) + FRAD[i + 1] * f
 
 def ctan(s):
-    return (cpos(s + 0.02) - cpos(s - 0.02)).normalized()
+    return (cpos(min(s + 0.03, STOT)) - cpos(max(s - 0.03, 0.0))).normalized()
 
 def cdors(s):
+    """The back's direction: up for the body on the ground, in the XZ plane for the reared front."""
     t = ctan(s)
-    return V((-t.z, 0, t.x))
+    if s > S_HUB:
+        return V((-t.z, 0, t.x)).normalized()
+    return (Z3 - t * t.z).normalized()
 
-NTAIL = 14
-LT = SC[7] / NTAIL
-NECK = ['n1', 'n2', 'n3', 'n4', 'n5']
+def cside(s):
+    return cdors(s).cross(ctan(s)).normalized()      # the animal's left
+
+NTAIL = 26
+LT = S_HUB / NTAIL
+NECK = ['n%d' % i for i in range(1, len(TRUNK) - 1)]
 # (bone, arc start, arc end), ascending along the body
-CHAIN = [('t%d' % (NTAIL - i), i * LT, (i + 1) * LT) for i in range(NTAIL)] + [('body', SC[7], SC[8])] + \
-        [(n, SC[8 + i], SC[9 + i]) for i, n in enumerate(NECK)]
+CHAIN = [('t%d' % (NTAIL - i), i * LT, (i + 1) * LT) for i in range(NTAIL)] + [('body', SC[0], SC[1])] + \
+        [(n, SC[1 + i], SC[2 + i]) for i, n in enumerate(NECK)]
 
 def cidx(s):
     for i, (_, a, b_) in enumerate(CHAIN):
@@ -101,28 +149,32 @@ PLATE_SN = 0.30     # sin(th) above which the cross-section is the iron back pla
 
 def belly_lim(s):
     """sin(th) below which the cross-section is bone belly: a strip on the ground, the whole front on the trunk."""
-    return -0.42 + 0.42 * ss(SC[7], SC[9], s)
+    return -0.42 + 0.42 * ss(S_HUB + 0.1, S_HUB + 0.9, s)
 
 def surf(s, th, lift=1.0):
-    """Point on the body surface at arc s, angle th (pi/2 = back, 0 = left flank), and its outward normal."""
+    """Point on the body surface at arc s, angle th (pi/2 = back, 0 = left flank, pi = right flank), and its
+    outward normal."""
     r = crad(s)
-    d, sd = cdors(s), V((0, 1, 0))
+    d, sd = cdors(s), cside(s)
     n = (sd * cos(th) / r + d * sin(th) / (r * 0.9)).normalized()
     return cpos(s) + (sd * cos(th) * r + d * sin(th) * r * 0.9) * lift, n
+
+def mth(th, sg):
+    return th if sg > 0 else pi - th
 
 # ------------------------------------------------------------------ parts
 def build_bones():
     bone('root', (0, 0, 0), (0, 0, 0.3), None)
-    bone('body', cpos(SC[7]), cpos(SC[8]), 'root')
+    bone('body', cpos(SC[0]), cpos(SC[1]), 'root')
     for i in range(1, NTAIL + 1):
-        bone('t%d' % i, cpos(SC[7] - (i - 1) * LT), cpos(SC[7] - i * LT), 't%d' % (i - 1) if i > 1 else 'body')
+        bone('t%d' % i, cpos(S_HUB - (i - 1) * LT), cpos(S_HUB - i * LT), 't%d' % (i - 1) if i > 1 else 'body')
     for i, n in enumerate(NECK):
-        bone(n, cpos(SC[8 + i]), cpos(SC[9 + i]), NECK[i - 1] if i else 'body')
+        bone(n, cpos(SC[1 + i]), cpos(SC[2 + i]), NECK[i - 1] if i else 'body')
 
 def ring_list():
     rings = []
     for n, a, e_ in CHAIN:
-        m = max(1, round((e_ - a) / 0.17))
+        m = max(1, round((e_ - a) / 0.23))
         rings += [(n, a + (e_ - a) * i / m, a + (e_ - a) * (i + 1) / m) for i in range(m)]
     return rings
 
@@ -130,10 +182,10 @@ def build_body(b):
     b.side = 1
     rings = ring_list()
     for n, a, e_ in rings:
-        s0, s1 = max(a - 0.02, 0.0), min(e_ + 0.05, STOT)
+        s0, s1 = max(a - 0.03, 0.0), min(e_ + 0.07, STOT)
         ts = [s0 + (s1 - s0) * j / 6 for j in range(7)]
         # every ring is one shingle: wider at its rear lip, tucked under the lip of the one in front
-        rad = [(crad(s) * (1.06 - 0.085 * j / 6), crad(s) * 0.9 * (1.06 - 0.085 * j / 6)) for j, s in enumerate(ts)]
+        rad = [(crad(s) * (1.10 - 0.15 * j / 6), crad(s) * 0.9 * (1.10 - 0.15 * j / 6)) for j, s in enumerate(ts)]
         lim = belly_lim((a + e_) / 2)
 
         def col(t, th, co, lim=lim):
@@ -146,22 +198,24 @@ def build_body(b):
             return mix(v, c, ss(lim - 0.08, lim + 0.08, sn))
         b.tube([cpos(s) for s in ts], rad, lambda t, co, s0=s0, s1=s1: wchain(s0 + (s1 - s0) * t), col,
                n=24, e=2.2, up=cdors((a + e_) / 2), capk=0.25,
-               mod=lambda t, th: 1 + 0.10 * ss(PLATE_SN - 0.06, PLATE_SN + 0.06, sin(th)) * (1 - 0.4 * t),
+               mod=lambda t, th: 1 + 0.16 * ss(PLATE_SN - 0.06, PLATE_SN + 0.06, sin(th)) * (1 - 0.5 * t),
                mat=lambda t, th, lim=lim: MBONE if sin(th) < lim else IRONM if sin(th) > PLATE_SN else SCALEM)
-    # tail blade: a sickle of dark iron with two barbs
-    tip = cpos(0)
-    bl = [tip + V((0.05, 0, 0)), tip + V((-0.12, 0, 0.0)), tip + V((-0.29, 0, 0.08)), tip + V((-0.40, 0, 0.23)), tip + V((-0.43, 0, 0.40))]
+    # tail blade: a sickle of dark iron with two barbs, in the plane of the tail's back
+    tip, e_, u_ = cpos(0), -ctan(0.0), cdors(0.03)
+    tl = lambda x, z: tip + (e_ * -x + u_ * z) * 2.0
     tb = 't%d' % NTAIL
-    b.tube(bl, [(0.022, 0.03), (0.02, 0.06), (0.016, 0.07), (0.012, 0.045), (0.003, 0.006)], tb,
-           lambda t, th, co: mix(mix(IRON_D, IRON, 0.5 + 0.5 * t), IRON_L, 0.6 * abs(sin(th)) ** 6), up=(1, 0, 0.3), k=14, n=10,
+    b.tube([tl(0.05, 0), tl(-0.12, 0), tl(-0.29, 0.08), tl(-0.40, 0.23), tl(-0.43, 0.40)],
+           [(0.03, 0.05), (0.03, 0.11), (0.024, 0.13), (0.018, 0.08), (0.004, 0.01)], tb,
+           lambda t, th, co: mix(mix(IRON_D, IRON, 0.5 + 0.5 * t), IRON_L, 0.6 * abs(sin(th)) ** 6), up=e_ + u_ * 0.3, k=14, n=10,
            e=1.5, capk=1.5, mat=IRONM)
-    b.spine(tip + V((-0.17, 0, 0.06)), tip + V((-0.11, 0, 0.25)), 0.026, tb, c0=IRON, c1=IRON_L, mid=tip + V((-0.17, 0, 0.15)), mat=IRONM)
-    b.spine(tip + V((-0.22, 0, -0.03)), tip + V((-0.06, 0, -0.07)), 0.02, tb, c0=IRON, c1=IRON_L, mat=IRONM)
+    b.spine(tl(-0.17, 0.06), tl(-0.11, 0.25), 0.045, tb, c0=IRON, c1=IRON_L, mid=tl(-0.17, 0.15), mat=IRONM)
+    b.spine(tl(-0.22, -0.03), tl(-0.06, -0.09), 0.036, tb, c0=IRON, c1=IRON_L, mat=IRONM)
     return rings
 
 def build_spines(b, rings):
     """Bone spines along both edges of the back plates, ribs clawing round the front of the raised trunk,
     a crest of spikes on the neck, glowing runes on the plates."""
+    b.side = 1
     th_p = asin(PLATE_SN) + 0.10
     for i, (n, a, e_) in enumerate(rings):
         sm = a + (e_ - a) * 0.3
@@ -169,73 +223,75 @@ def build_spines(b, rings):
         if r < 0.05:
             continue
         tg = ctan(sm)
-        up_ = ss(SC[8], SC[9], sm)        # 0 on the ground, 1 on the trunk
-        for s in (1, -1):
-            b.side = s
+        up_ = ss(S_HUB + 0.25, S_HUB + 0.85, sm)        # 0 on the ground, 1 on the trunk
+        for sg in (1, -1):
             # upper row, at the plate edge
-            p, nrm = surf(sm, th_p, 0.98)
-            ln = 0.07 + r * 0.55
-            dr = (nrm + V((0, 0, 0.35)) * (1 - up_) - tg * 0.55).normalized()
-            b.spine(p - dr * 0.02, p + dr * ln, 0.014 + r * 0.11, n, c0=BONE_D, c1=IVORY, mid=p + dr * ln * 0.5 + nrm * ln * 0.12)
+            p, nrm = surf(sm, mth(th_p, sg), 0.98)
+            ln = 0.10 + r * (0.85 + 0.35 * up_)
+            dr = (nrm + Z3 * 0.35 * (1 - up_) - tg * 0.55).normalized()
+            b.spine(p - dr * 0.03, p + dr * ln, 0.02 + r * 0.16, n, c0=BONE_D, c1=IVORY, mid=p + dr * ln * 0.5 + nrm * ln * 0.12)
             if up_ < 0.5:
                 # lower row, where the belly begins
-                p, nrm = surf(sm, asin(belly_lim(sm)) + 0.06, 0.97)
-                ln = 0.05 + r * 0.42
-                dr = (nrm - tg * 0.6 + V((0, 0, 0.1))).normalized()
-                b.spine(p - dr * 0.02, p + dr * ln, 0.012 + r * 0.09, n, c0=BONE_D, c1=IVORY)
+                p, nrm = surf(sm, mth(asin(belly_lim(sm)) + 0.06, sg), 0.97)
+                ln = 0.07 + r * 0.6
+                dr = (nrm - tg * 0.6 + Z3 * 0.1).normalized()
+                b.spine(p - dr * 0.03, p + dr * ln, 0.016 + r * 0.13, n, c0=BONE_D, c1=IVORY)
             else:
                 # a rib: from the plate edge round the flank, its claw free in front
-                for sr in (sm,):
-                    ths = [0.24, -0.1, -0.42, -0.72, -0.98]
-                    lf = [1.0, 1.06, 1.08, 1.10, 1.20]
-                    pts = [surf(sr - 0.02 * k_, th, l)[0] + ctan(sr) * 0.0 for k_, (th, l) in enumerate(zip(ths, lf))]
-                    b.tube(pts, [0.034, 0.036, 0.03, 0.02, 0.004], sbone(sr), lambda t, th, co: mix(BONE_D, IVORY, 0.25 + 0.75 * t),
-                           k=11, n=8, capk=1.5, mat=MBONE)
+                ths = [0.24, -0.1, -0.42, -0.72, -0.98]
+                lf = [1.0, 1.07, 1.10, 1.14, 1.34]
+                pts = [surf(sm - 0.03 * k_, mth(th, sg), l)[0] for k_, (th, l) in enumerate(zip(ths, lf))]
+                b.tube(pts, [0.05, 0.054, 0.046, 0.03, 0.005], sbone(sm), lambda t, th, co: mix(BONE_D, IVORY, 0.25 + 0.75 * t),
+                       k=11, n=8, capk=1.5, mat=MBONE)
             # runes and glowing cracks on the plate
             if i % 3 == 0 and r > 0.1:
-                p, nrm = surf(sm + 0.05, 0.95, 1.10)
-                b.blob(p, tg * 0.05 + nrm.cross(tg) * 0.018, 0.012, 0.012, n, EMBER, up=nrm, n=6, k=5, mat=GLOWM)
-                b.blob(p + tg * 0.03, nrm.cross(tg) * 0.035, 0.011, 0.011, n, EMBER, up=nrm, n=6, k=5, mat=GLOWM)
+                p, nrm = surf(sm + 0.06, mth(0.95, sg), 1.17)
+                b.blob(p, tg * 0.07 + nrm.cross(tg) * 0.025, 0.018, 0.014, n, EMBER, up=nrm, n=6, k=5, mat=GLOWM)
+                b.blob(p + tg * 0.04, nrm.cross(tg) * 0.05, 0.016, 0.014, n, EMBER, up=nrm, n=6, k=5, mat=GLOWM)
             elif i % 3 == 1 and r > 0.1:
-                p, nrm = surf(sm + 0.04, 0.62, 1.10)
-                b.blob(p, tg * 0.035 - nrm.cross(tg) * 0.03, 0.012, 0.012, n, EMBER, up=nrm, n=6, k=5, mat=GLOWM)
-        b.side = 1
+                p, nrm = surf(sm + 0.05, mth(0.62, sg), 1.17)
+                b.blob(p, tg * 0.05 - nrm.cross(tg) * 0.04, 0.017, 0.014, n, EMBER, up=nrm, n=6, k=5, mat=GLOWM)
         # crest on the neck, growing toward the head
-        if sm > SC[9]:
-            g = ss(SC[9], STOT, sm)
+        if sm > SC[3]:
+            g = ss(SC[3], STOT, sm)
             p, nrm = surf(sm, pi / 2, 1.0)
-            ln = 0.14 + 0.16 * g
+            ln = 0.22 + 0.26 * g
             dr = (nrm - tg * 0.55).normalized()
-            b.spine(p - dr * 0.03, p + dr * ln, 0.035 + 0.012 * g, n, c0=HORN_C, c1=HORN_D, mid=p + dr * ln * 0.5 + nrm * 0.03)
+            b.spine(p - dr * 0.04, p + dr * ln, 0.05 + 0.02 * g, n, c0=HORN_C, c1=HORN_D, mid=p + dr * ln * 0.5 + nrm * 0.04)
         elif i % 2 == 0:
             # a rivet boss on the middle of every other plate
-            p, nrm = surf(sm, pi / 2, 1.07)
-            b.blob(p, tg * 0.03, 0.03, 0.02, n, IRON_L, up=nrm, n=8, k=5, mat=IRONM)
+            p, nrm = surf(sm, pi / 2, 1.12)
+            b.blob(p, tg * 0.04, 0.04, 0.026, n, IRON_L, up=nrm, n=8, k=5, mat=IRONM)
 
 def build_harness(b):
     """Leather straps round the base of the trunk and the pointed iron plate they hold on its front."""
     b.side = 1
-    for sa in (SC[8] + 0.10, SC[9] + 0.02, SC[11]):
-        r = crad(sa) * 1.075
-        b.tube([cpos(sa - 0.035), cpos(sa + 0.035)], [(r, r * 0.9)] * 2, lambda t, co, sa=sa: wchain(sa), RED, n=24, e=2.2,
+    for sa in (SC[1] + 0.05, SC[2] + 0.10, SC[4]):
+        r = crad(sa) * 1.12
+        b.tube([cpos(sa - 0.045), cpos(sa + 0.045)], [(r, r * 0.9)] * 2, lambda t, co, sa=sa: wchain(sa), RED, n=24, e=2.2,
                up=cdors(sa), caps=(False, False), mat=LEATH,
-               mod=lambda t, th: 1 + 0.12 * ss(PLATE_SN - 0.06, PLATE_SN + 0.06, sin(th)))
-        p, nrm = surf(sa, -0.5, 1.1)
-        for s in (1, -1):
-            b.side = s
-            b.blob(p, ctan(sa) * 0.045, 0.03, 0.02, sbone(sa), IRON_L, up=nrm, n=8, k=5, e=3.5, mat=IRONM)   # buckle
-        b.side = 1
-    sa = SC[8] + 0.27
-    p, nrm = surf(sa, -pi / 2, 1.06)
+               mod=lambda t, th: 1 + 0.16 * ss(PLATE_SN - 0.06, PLATE_SN + 0.06, sin(th)))
+        for sg in (1, -1):
+            p, nrm = surf(sa, mth(-0.5, sg), 1.14)
+            b.blob(p, ctan(sa) * 0.06, 0.04, 0.026, sbone(sa), IRON_L, up=nrm, n=8, k=5, e=3.5, mat=IRONM)   # buckle
+    sa = SC[1] + 0.22
+    p, nrm = surf(sa, -pi / 2, 1.08)
     tg = ctan(sa)
-    b.tube([p + tg * 0.20, p + tg * 0.08, p - tg * 0.06, p - tg * 0.24], [(0.10, 0.03), (0.17, 0.04), (0.14, 0.04), (0.01, 0.012)],
+    b.tube([p + tg * 0.27, p + tg * 0.11, p - tg * 0.08, p - tg * 0.32], [(0.13, 0.04), (0.22, 0.05), (0.18, 0.05), (0.012, 0.015)],
            sbone(sa), rim(IRON, IRON_L, 0.55), up=nrm, n=12, e=2.6, k=10, bend=-0.25, mat=IRONM)
-    b.blob(p + nrm * 0.035, tg * 0.03, 0.03, 0.02, sbone(sa), IRON_L, up=nrm, n=8, k=5, mat=IRONM)
+    b.blob(p + nrm * 0.045, tg * 0.04, 0.04, 0.026, sbone(sa), IRON_L, up=nrm, n=8, k=5, mat=IRONM)
+
+# The skull is authored in the coordinates below and then scaled by HS about HO onto the end of the neck (hmap).
+HS, HO = 1.3, V((0.72, 0, 1.57))
+
+def hmap(p):
+    p = V(p)
+    return cpos(STOT) + (p - HO) * HS
 
 HB_, SN = V((0.62, 0, 1.58)), V((1.46, 0, 1.22))      # back of the skull, tip of the snout
 HD = (SN - HB_).normalized()
 HF = V((-HD.z, 0, HD.x))                               # up, seen from the head
-JAW_OPEN = radians(27)
+JAW_OPEN = radians(22)
 JH = HB_.lerp(SN, 0.20) - HF * 0.15
 JD = V((HD.x * cos(JAW_OPEN) + HD.z * sin(JAW_OPEN), 0, -HD.x * sin(JAW_OPEN) + HD.z * cos(JAW_OPEN)))
 JC = JH + JD * 0.62
@@ -243,8 +299,10 @@ SKULL = [(0, (0.17, 0.15)), (0.2, (0.255, 0.205)), (0.45, (0.24, 0.185)), (0.68,
 
 def build_head(b):
     b.side = 1
-    bone('head', cpos(STOT), SN, 'n5')
-    bone('jaw', JH, JC, 'head')
+    bone('head', cpos(STOT), hmap(SN), NECK[-1])
+    bone('jaw', hmap(JH), hmap(JC), 'head')
+    vert0, c0_ = b.vert, len(b.charts)
+    b.vert = lambda co, color, bone_, t: vert0(hmap(co), color, bone_, t)
 
     def hcol(t, th, co):
         c_ = mix(BONE, IVORY, ss(-0.1, 0.9, sin(th)))
@@ -257,7 +315,7 @@ def build_head(b):
     b.blob(fh, HD * 0.07, 0.042, 0.02, 'head', rim(IRON, IRON_L, 0.4), up=HF, n=8, k=6, mat=IRONM)
     # lower jaw, open
     jf = V((-JD.z, 0, JD.x))
-    b.tube([JH - JD * 0.10, JH.lerp(JC, .35), JH.lerp(JC, .75), JC], [(0.19, 0.065), (0.20, 0.06), (0.145, 0.05), (0.09, 0.042)],
+    b.tube([JH - JD * 0.10, JH.lerp(JC, .35), JH.lerp(JC, .75), JC], [(0.19, 0.10), (0.20, 0.095), (0.15, 0.075), (0.10, 0.055)],
            'jaw', lambda t, th, co: mix(mix(BONE_D, BONE, 0.3 + 0.7 * t), RED_D, 0.85 * ss(0.5, 0.9, sin(th)) * (abs(cos(th)) < 0.5)),
            up=jf, k=12, n=16, e=2.8, capk=0.6, mat=lambda t, th: LEATH if sin(th) > 0.8 else MBONE)
     # the dark gullet between the jaws
@@ -270,14 +328,16 @@ def build_head(b):
         # eye socket, glowing eye, brow, cheekbone
         ec = HB_.lerp(SN, 0.46) + HF * 0.07 + V((0, 0.185, 0))
         b.blob(ec, HD * 0.10 + HF * 0.012, 0.07, 0.075, 'head', VOID, up=HF, n=10, k=7, mat=SCALEM)
-        b.blob(ec + V((0, 0.042, 0)) + HD * 0.01, HD * 0.048, 0.034, 0.044, 'head', EMBER, up=HF, n=10, k=6, mat=GLOWM)
+        b.blob(ec + V((0, 0.046, 0)) + HD * 0.01, HD * 0.06, 0.042, 0.054, 'head', EMBER, up=HF, n=10, k=6, mat=GLOWM)
         b.blob(ec + HF * 0.095 - V((0, 0.03, 0)) - HD * 0.01, HD * 0.15 - HF * 0.045, 0.042, 0.028, 'head', IVORY, up=HF, e=2.6, k=7)
         b.blob(ec - HF * 0.105 + V((0, 0.02, 0)) - HD * 0.05, HD * 0.19, 0.045, 0.032, 'head', BONE, up=HF, e=2.6, k=7)
         # red cracks beside the forehead plate and under the eye
         b.blob(fh + HD * 0.09 + V((0, 0.035, 0)) - HF * 0.012, HD * 0.035 + V((0, 0.02, 0)), 0.010, 0.010, 'head', EMBER, up=HF, n=6, k=5, mat=GLOWM)
         b.blob(ec - HF * 0.085 + HD * 0.11 + V((0, 0.035, 0)), HD * 0.03 - HF * 0.03, 0.009, 0.009, 'head', EMBER, n=6, k=5, mat=GLOWM)
         # nostril
-        b.blob(HB_.lerp(SN, 0.91) + HF * 0.10 + V((0, 0.055, 0)), HD * 0.05, 0.03, 0.026, 'head', VOID, up=HF, n=8, k=6, mat=SCALEM)
+        b.blob(HB_.lerp(SN, 0.91) + HF * 0.10 + V((0, 0.055, 0)), HD * 0.06, 0.036, 0.04, 'head', VOID, up=HF, n=8, k=6, mat=SCALEM)
+        # the hollow of the cheek behind the eye
+        b.blob(HB_.lerp(SN, 0.24) - HF * 0.035 + V((0, 0.225, 0)), HD * 0.085 - HF * 0.02, 0.05, 0.06, 'head', VOID, up=HF, n=8, k=6, mat=SCALEM)
         # great horns: up and back, the tips swept up
         hb = HB_.lerp(SN, 0.15) + HF * 0.13 + V((0, 0.13, 0))
         b.tube([hb - V((-0.02, 0.01, 0.05)), hb + V((-0.14, 0.07, 0.16)), hb + V((-0.27, 0.12, 0.36)), hb + V((-0.30, 0.15, 0.54))],
@@ -290,11 +350,11 @@ def build_head(b):
             cb = HB_.lerp(SN, t) - HF * 0.11 + V((0, 0.215, 0))
             b.spine(cb, cb + V((-ln, ln * 0.45, dz)), 0.034, 'head', c0=HORN_C, c1=HORN_D)
         # teeth of the upper jaw (fangs in front) and of the lower jaw
-        for t, ln, r in ((0.96, 0.17, 0.032), (0.86, 0.11, 0.024), (0.76, 0.10, 0.022), (0.66, 0.09, 0.022), (0.56, 0.08, 0.02), (0.46, 0.07, 0.02)):
+        for t, ln, r in ((0.96, 0.20, 0.04), (0.86, 0.14, 0.032), (0.76, 0.13, 0.03), (0.66, 0.12, 0.03), (0.56, 0.10, 0.027), (0.46, 0.09, 0.026)):
             ra = keyed(SKULL, t)
             tb = HB_.lerp(SN, t) - HF * ra[1] * 0.75 + V((0, ra[0] * 0.72, 0))
             b.spine(tb, tb - HF * ln + HD * 0.02, r, 'head', c0=BONE, c1=IVORY)
-        for t, ln, r, y in ((0.93, 0.13, 0.026, 0.06), (0.80, 0.09, 0.021, 0.105), (0.66, 0.085, 0.02, 0.13), (0.52, 0.07, 0.019, 0.15)):
+        for t, ln, r, y in ((0.93, 0.15, 0.033, 0.06), (0.80, 0.11, 0.028, 0.105), (0.66, 0.10, 0.026, 0.13), (0.52, 0.09, 0.025, 0.15)):
             tb = JH.lerp(JC, t) + jf * 0.02 + V((0, y, 0))
             b.spine(tb, tb + jf * ln + JD * 0.015, r, 'jaw', c0=BONE, c1=IVORY)
         # bone hooks along the jaw
@@ -302,6 +362,12 @@ def build_head(b):
             cb = JH.lerp(JC, t) + V((0, 0.165 - 0.06 * t, 0)) - jf * 0.02
             b.spine(cb, cb - jf * ln * 0.8 + V((0, ln * 0.5, 0)) - JD * 0.03, 0.02, 'jaw', c0=BONE_D, c1=IVORY)
     b.side = 1
+    b.vert = vert0
+    for c in b.charts[c0_:]:                 # the atlas charts were measured before the scaling
+        c[0] *= HS; c[1] *= HS
+        for f in c[2]:
+            for lp in f.loops:
+                lp[b.auv].uv = lp[b.auv].uv * HS
 
 def build(b):
     build_bones()
@@ -311,97 +377,115 @@ def build(b):
     build_head(b)
 
 # ------------------------------------------------------------------ clips
-from math import hypot
-NW, NA = 24, 24
-LAM, AMP = 1.25, 0.21            # wavelength and amplitude of the slither; one wavelength is covered per cycle
-X0 = CTRL[7][0]                  # where the tail chain starts (the hub)
-TLEN = [hypot(cpos(SC[7] - i * LT).x - cpos(SC[7] - (i + 1) * LT).x, 0.0) for i in range(NTAIL)]   # plan lengths
+NW, NA = 36, 24
+TH, LW = 1.45, 3.6                # largest heading angle (rad) and arc length of one wave of the slither
+TRAVEL = sum(cos(TH * sin(2 * pi * (i + 0.5) / 400)) for i in range(400)) / 400 * LW   # ground covered by one wave
+TAILB = ['t%d' % i for i in range(1, NTAIL + 1)]
+TJ = [cpos(S_HUB - i * LT) for i in range(NTAIL + 1)]
+TDIR = [(TJ[i + 1] - TJ[i]).normalized() for i in range(NTAIL)]      # rest direction of every tail bone (backward)
+TLEN = [(TJ[i + 1] - TJ[i]).length for i in range(NTAIL)]
 
-def tail_fk(yfn):
-    """Lays the tail chain on the ground curve y = yfn(x): yaw per bone, relative to the bone before it.
-    Returns the fk entries and the sideways offset of the hub."""
-    out = {}
-    x, y, prev = X0, yfn(X0), 0.0
-    for i in range(NTAIL):
-        ln = max(TLEN[i], 0.02)
-        xn = x - ln
-        for _ in range(6):
-            d = hypot(x - xn, yfn(xn) - y)
-            xn = x - (x - xn) * ln / d
-        yn = yfn(xn)
-        th = atan2(y - yn, x - xn)
-        out['t%d' % (i + 1)] = (Rz(th - prev),)
-        x, y, prev = xn, yn, th
-    return out, yfn(X0)
+def fr3(t):
+    """Frame of a tail bone pointing along t with its back up."""
+    t = t.normalized()
+    d = (Z3 - t * t.z).normalized()
+    return Matrix((t, d, t.cross(d))).transposed()
 
-def env(x):
-    return 0.30 + 0.70 * ss(X0, X0 - 0.8, x)
+TREST = [fr3(t) for t in TDIR]
+
+def tail_fk(fk, yaw, q0):
+    """Lays the tail out behind the hub: yaw(i) is the heading of the body at tail bone i (0 = straight behind,
+    along -X); every bone keeps the pitch of its rest pose. q0 is the hub's own rotation. Returns the mean
+    sideways position of the tail."""
+    qp, y, ysum = q0.to_3x3(), 0.0, 0.0
+    for i, n in enumerate(TAILB):
+        bz = TDIR[i].z
+        hz = sqrt(1 - bz * bz)
+        a = yaw(i)
+        t = V((-hz * cos(a), -hz * sin(a), bz))
+        q = fr3(t) @ TREST[i].transposed()
+        fk[n] = ((q @ qp.transposed()).to_4x4(),)
+        qp = q
+        y += t.y * TLEN[i]; ysum += y
+    return ysum / NTAIL
+
+def env(d):
+    return 0.22 + 0.78 * ss(0.1, 1.5, d)
 
 def walk(f):
-    """Slither: a lateral wave runs down the body at exactly the speed the ground scrolls, so every coil stays on
-    its spot of ground while the body flows through it. The raised neck sways against the hub and the head stays
-    level and pointed ahead."""
+    """Slither: the coil is paid out into a wide serpentine behind the reared front. The wave runs down the body
+    at the speed the ground scrolls, so the bends stay on their spots of ground while the body flows through
+    them. The hub and the raised neck sway against it and the head stays pointed ahead."""
     phi = (f % NW) / NW
     w = 2 * pi * phi
     d = radians
-    k0 = 2 * pi * X0 / LAM
-    fk, y0 = tail_fk(lambda x: AMP * env(x) * sin(2 * pi * (x / LAM + phi)))
-    sw, cw = sin(w + k0), cos(w + k0)      # in phase with the hub's own sideways motion
-    fk['body'] = (Rz(d(5.0) * cw), (0, y0, 0))
-    fk['n1'] = (Rx(d(4.0) * sw) @ Rz(d(-2.5) * cw),)
-    fk['n2'] = (Rx(d(3.5) * sin(w + k0 - 0.5)),)
-    fk['n3'] = (Rx(d(-3.5) * sin(w + k0 - 0.9)) @ Ry(d(1.5) * sin(2 * w)),)
-    fk['n4'] = (Rx(d(-3.0) * sin(w + k0 - 1.2)) @ Rz(d(-1.5) * cw),)
-    fk['n5'] = (Rx(d(-2.0) * sin(w + k0 - 1.4)),)
-    fk['head'] = (Rz(d(-2.0) * cw) @ Rx(d(-2.5) * sin(w + k0 - 1.6)) @ Ry(d(2.5) * sin(2 * w - 0.9)),)
+    fk = {}
+    yb = 0.6 * TH * env(0) * sin(-w)
+    ym = tail_fk(fk, lambda i: TH * env((i + 0.5) * LT) * sin(2 * pi * ((i + 0.5) * LT / LW - phi)), Rz(yb))
+    fk['body'] = (Rz(yb), (0, -0.35 * ym, 0))
+    sw, cw = sin(w), cos(w)
+    fk[NECK[0]] = (Rz(-0.5 * yb) @ Rx(d(3.0) * cw),)
+    fk[NECK[1]] = (Rx(d(2.5) * sin(w + 1.1)),)
+    fk[NECK[2]] = (Rz(-0.5 * yb) @ Rx(d(-2.5) * sin(w + 0.7)) @ Ry(d(1.5) * sin(2 * w)),)
+    fk[NECK[3]] = (Rx(d(-2.5) * sin(w + 0.4)),)
+    fk[NECK[4]] = (Rx(d(-2.0) * sin(w + 0.1)) @ Ry(d(-1.5) * sin(2 * w - 0.5)),)
+    fk[NECK[5]] = (Rz(d(2.0) * sw),)
+    fk[NECK[6]] = (Rz(d(-2.0) * sw),)
+    fk['head'] = (Rx(d(-2.0) * sin(w - 0.3)) @ Ry(d(2.5) * sin(2 * w - 0.9)),)
     fk['jaw'] = (Ry(d(-4.0) + d(4.0) * sin(2 * w - 1.5)),)
     return fk, planted, {}
 
 # Attack: the neck is keyed by the pitch of every bone against its rest direction (degrees, positive = up and back)
 NCH = NECK + ['head']
-JR = [cpos(SC[8 + i]) for i in range(6)]                 # heads of n1..n5 and of the head bone
-WIND = [12, 24, 32, 36, 34, 34]
-STRIKE_SHAPE = [-16, -38, -62, -90, -110, -72]
+JR = [cpos(SC[1 + i]) for i in range(len(NCH))]          # heads of the neck bones and of the head bone
+SNW = hmap(SN)
+WIND = [8, 14, 16, 14, 16, 22, 26, 30]
+STRIKE_SHAPE = [-8, -22, -55, -78, -80, -74, -58, -52]
 F_WIND, F_HIT, F_HOLD = 7.0, 10.0, 14.0
-BODY_X = [(F_WIND, -0.08, 's'), (F_HIT, 0.04, 'i'), (F_HOLD, 0.03, 'o')]
 
 def rot2(v, a):
     a = radians(a)
     return V((v.x * cos(a) - v.z * sin(a), 0, v.x * sin(a) + v.z * cos(a)))
 
-def snout(angles, dx):
-    """World position of the tip of the snout for the given neck pitches and forward offset of the hub."""
-    p = JR[0] + V((dx, 0, 0))
-    for i in range(5):
+def snout(angles):
+    """World position of the tip of the snout for the given neck pitches."""
+    p = JR[0].copy()
+    for i in range(len(JR) - 1):
         p = p + rot2(JR[i + 1] - JR[i], angles[i])
-    return p + rot2(SN - JR[5], angles[5])
+    return p + rot2(SNW - JR[-1], angles[-1])
 
 def solve_strike():
     """Scales the strike shape until the snout is just in the ground."""
     lo, hi = 0.3, 1.6
     for _ in range(40):
         m = (lo + hi) / 2
-        z = snout([a * m for a in STRIKE_SHAPE], BODY_X[1][1]).z
+        z = snout([a * m for a in STRIKE_SHAPE]).z
         lo, hi = (lo, m) if z < -0.02 else (m, hi)
     return [a * lo for a in STRIKE_SHAPE]
 
 STRIKE = solve_strike()
-HIT = snout(STRIKE, BODY_X[1][1])
-print('UNIT strike angles', [round(a) for a in STRIKE], 'snout', [round(x, 2) for x in HIT], flush=True)
+HIT = snout(STRIKE)
+print('UNIT strike angles', [round(a) for a in STRIKE], 'snout', [round(x, 2) for x in HIT], 'travel', round(TRAVEL, 2), flush=True)
 
 def ac(keys, f, lag=0.0):
     return curve([(0, 0, 's')] + keys + [(NA, 0, 's')], f - lag)
 
 def attack(f):
     """Ossuary Spines: the neck rears up and back with the jaws wide (frames 0-7), the head slams into the ground
-    in front (hit at 10) and stays there while the spines run forward, then the neck lifts back into rest at 24."""
+    in front of the coil (hit at 10) and stays there while the spines run forward, then the neck lifts back into
+    rest at 24. The coil tightens for the strike and the tail blade flicks."""
     d = radians
-    coil = ac([(F_WIND, 0.07, 's'), (F_HIT + 0.5, -0.05, 'i'), (16, 0.02, 'o')], f)
-    fk, y0 = tail_fk(lambda x: coil * env(x) * sin(2 * pi * (x / 1.1) + 0.6))
-    fk['body'] = (Ry(d(ac([(F_WIND, -2, 's'), (F_HIT, 2, 'i'), (F_HOLD, 1.5, 'o')], f))), (ac(BODY_X, f), y0, 0))
+    fk = {'body': (Rz(0.0),)}
+    coil = ac([(F_WIND, 1.1, 's'), (F_HIT + 0.5, -0.9, 'i'), (16, 0.3, 'o')], f)
+    flick = ac([(F_WIND, 5.0, 's'), (F_HIT + 1.0, -7.0, 'i'), (17, 2.0, 'o')], f)
+    for i, n in enumerate(TAILB):
+        if i >= NTAIL - 6:
+            fk[n] = (Matrix.Rotation(d(flick), 4, V((TDIR[i].y, -TDIR[i].x, 0)).normalized()),)
+        else:
+            fk[n] = (Rz(d(coil) if 3 <= i else 0.0),)
     prev = 0.0
     for i, nm in enumerate(NCH):
-        lag = 0.10 * i
+        lag = 0.07 * i
         a = curve([(0, 0, 's'), (F_WIND, WIND[i], 's'), (F_HIT, STRIKE[i], 'i'), (F_HOLD, STRIKE[i] * 0.985, 'o'),
                    (19.0, STRIKE[i] * 0.30 + WIND[i] * 0.15, 's'), (NA, 0, 's')], f - (lag if f < F_HIT - 1 else 0))
         fk[nm] = (Ry(-d(a - prev)),)
@@ -412,19 +496,19 @@ def attack(f):
 # ------------------------------------------------------------------ strike effect
 FXC = (1.0, 0.07, 0.03)          # linear: the red of the eyes and runes
 FXBONE = (1.0, 0.78, 0.50)
-NSPIKE, SPIKE_DX, SPIKE_T0, SPIKE_DT, SPIKE_SWEEP = 5, 0.23, F_HIT + 1.0, 1.0, 1.5
+NSPIKE, SPIKE_DX, SPIKE_T0, SPIKE_DT, SPIKE_SWEEP = 4, 0.23, F_HIT + 1.0, 1.0, 1.5
 
 def spike(i, plane):
     """A bone spine bursting from the ground as a ribbon: the outer point runs up one flank to the apex and down
     the other while the inner point crosses the base, so the ribbon between them fills a pointed blade.
     Planes 0 and 1 are the crossed red blades, plane 2 a narrower bone-coloured core."""
-    x = HIT.x + 0.20 + SPIKE_DX * i
-    h, wd = 0.62 + 0.10 * i, 0.50 + 0.04 * i
+    x = HIT.x + 0.22 + SPIKE_DX * i
+    h, wd = 0.80 + 0.13 * i, 0.62 + 0.05 * i
     f0 = SPIKE_T0 + SPIKE_DT * i
     ax = (V((0.6, 0.8, 0)), V((0.8, -0.6, 0)), V((0.3, -0.95, 0)))[plane]
     if plane == 2:
         h, wd = h * 0.9, wd * 0.7
-    side = 0.06 if i % 2 == 0 else -0.06
+    side = 0.07 if i % 2 == 0 else -0.07
 
     def seg(f):
         u = max(0.0, min(1.0, (f - f0) / SPIKE_SWEEP))
@@ -441,7 +525,7 @@ def crack(f):
     """The glowing line that runs along the ground ahead of the spines."""
     u = max(0.0, min(1.0, (f - (F_HIT + 1.0)) / (SPIKE_DT * NSPIKE)))
     x = HIT.x + (0.25 + SPIKE_DX * NSPIKE) * u
-    return V((x, -0.075, 0.015)), V((x, 0.075, 0.015))
+    return V((x, -0.09, 0.015)), V((x, 0.09, 0.015))
 
 FX = dict(clip='Attack', color=FXC,
           trails=[dict(bone='head', window=(F_WIND + 1.0, F_HIT + 1.3), reach=0.7),
@@ -461,15 +545,71 @@ def red_bloom(path):
 
 unitkit.bloom = red_bloom
 
+# ------------------------------------------------------------------ paint views
+# The coiled pose has no mirror plane, so the kit's mirrored side view would paint ghost detail on the far half.
+# Six plain views instead: the game camera's own, its opposite, both sides, top and front.
+PVIEWS = dict(game=(unitkit.GAME_VIEW, 'a three-quarter view from the front right and from above'),
+              rear=((-0.5, 0.62, 0.6), 'a three-quarter view from behind on the left and from above'),
+              side=((0, -1, 0), 'an exact side view from the right, the head on the right'),
+              left=((0, 1, 0), 'an exact side view from the left, the head on the left'),
+              top=((0, 0, 1), 'an exact top-down view'),
+              front=((1, 0, 0), 'an exact front view'))
+
+def wyrm_views(ob, limb_bones):
+    unitkit.LIMB_BONES = ()
+    cs = [v.co for v in ob.data.vertices]
+    unitkit.VIEWS.clear()
+    for name, (back, _) in PVIEWS.items():
+        back = V(back).normalized()            # from the model toward the camera
+        right = (Z3.cross(back) if abs(back.z) < 0.99 else V((1, 0, 0))).normalized()
+        up = back.cross(right)
+        us, vs = [c.dot(right) for c in cs], [c.dot(up) for c in cs]
+        W = max(max(us) - min(us), (max(vs) - min(vs)) * 16 / 9) * 1.1
+        unitkit.VIEWS[name] = (right, up, (max(us) + min(us)) / 2, (max(vs) + min(vs)) / 2, W, False, False)
+
+_kit_jobs = unitkit.write_jobs
+
+def wyrm_jobs(unit):
+    """The kit's job file knows only its own view names: let it write those, then add one job per view here."""
+    VW = unitkit.VIEWS
+    keep = dict(VW)
+    VW.clear(); VW.update({k: keep[k] for k in ('side', 'top', 'front')})
+    _kit_jobs(unit)
+    VW.clear(); VW.update(keep)
+    path = os.path.join(unitkit.OUT, 'flow', 'jobs_paint.json')
+    base = json.load(open(path))['paint_side']
+    jobs = {'paint_' + n: {'ref': [os.path.join(unitkit.OUT, 'paint', 'ref_%s.png' % n), base['ref'][1]],
+                           'prompt': base['prompt'].replace('an exact side view', desc)} for n, (_, desc) in PVIEWS.items()}
+    assert all(desc in jobs['paint_' + n]['prompt'] for n, (_, desc) in PVIEWS.items())
+    json.dump(jobs, open(path, 'w'), indent=1)
+
+# The slither pays the coil out to twice the rest pose's length: the Walk clip is framed wider and further back.
+_kit_scroll, _kit_aim, _wide = unitkit.scroll_ground, unitkit.aim, [False]
+
+def wyrm_scroll(clip):
+    _wide[0] = bool(clip['travel'])
+    _kit_scroll(clip)
+
+def wyrm_aim(cam, direction, target, scale):
+    if _wide[0]:
+        target, scale = V(target) + V((-0.8, 0, -0.25)), scale * 1.4
+    _kit_aim(cam, direction, target, scale)
+
+unitkit.scroll_ground = wyrm_scroll
+unitkit.aim = wyrm_aim
+unitkit.set_views = wyrm_views
+unitkit.write_jobs = wyrm_jobs
+
 UNIT = dict(
     slug='grave_burrower',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/grave_burrower_idle.png',
-    describe='one long serpent wyrm of dark segmented bone plates and black scales with bone spines along its back and flanks, a pale bone belly, a horned skull head with glowing red eyes and open fanged jaws, and a bladed tail tip',
+    describe='one thick heavy bone wyrm, coiled on the ground with its front reared up in an S-curve: dark segmented bone plates and black scales with big bone spines along its back and flanks, a pale bone belly with rib claws, a big horned dragon skull with glowing red eyes and open fanged jaws, and a bladed tail tip',
     paint_style='black iron-like overlapping back plates with rivets and glowing red runes and cracks, black scales on the flanks, pale ivory bone ribs and belly plates with brown shading, bone-coloured spines, dark curved horns, a pale skull head, glowing red eyes, dark red leather straps.',
     build=build,
     materials=MATS,
     legs=[],
-    clips={'Walk': dict(frames=NW, pose=walk, loop=True, travel=LAM),
+    frame=((-0.1, 0.25, 1.15), 3.4),
+    clips={'Walk': dict(frames=NW, pose=walk, loop=True, travel=TRAVEL),
            'Attack': dict(frames=NA, pose=attack)},
     fx=FX,
 )
