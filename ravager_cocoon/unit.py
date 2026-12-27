@@ -18,14 +18,15 @@ RIMC = L(0.86, 0.54, 0.24); RIM_D = L(0.46, 0.28, 0.16)
 BARK = L(0.60, 0.42, 0.24); BARK_L = L(0.80, 0.60, 0.36); BARK_D = L(0.34, 0.23, 0.15); HOLE = L(0.10, 0.07, 0.05)
 MOSS = L(0.50, 0.66, 0.16); MOSS_L = L(0.72, 0.84, 0.26)
 HORN_D = L(0.22, 0.15, 0.14); HORN_M = L(0.44, 0.27, 0.18); HORN_L = L(0.95, 0.62, 0.28)
+SEG = L(0.20, 0.46, 0.24); SEG_L = L(0.34, 0.58, 0.28); SEG_D = L(0.09, 0.24, 0.16)
 BILE = L(0.36, 0.95, 0.16); BILE_L = L(0.80, 1.0, 0.45); BILE_D = L(0.10, 0.34, 0.12)
 BELLYC = L(0.36, 0.26, 0.20); BELLY_D = L(0.20, 0.15, 0.13)
 LEG = L(0.26, 0.50, 0.40); LEG_L = L(0.50, 0.70, 0.54); LEG_D = L(0.13, 0.26, 0.24)
 
 MATS = [
     dict(name='Chitin', rough=0.34, coat=0.6),
-    dict(name='Glowskin', rough=0.30, coat=0.5, emit=0.9),
-    dict(name='Glow', color=L(0.45, 1.0, 0.22), emit=1.6, rough=0.3),
+    dict(name='Glowskin', rough=0.45, coat=0.2, emit=0.25),
+    dict(name='Glow', rough=0.3, coat=0.5, emit=0.8),      # vertex colours, so the orbs and knots take paint
     dict(name='Leaf', tex='leaf', normal=1.5, rough=0.5, coat=0.15),
     dict(name='Bark', rough=0.7, coat=0.05),
     dict(name='Horn', rough=0.30, coat=0.5),
@@ -122,7 +123,14 @@ def inner(t, th, co):
     under = max(ss(0.72, 0.50, d.angle(pd) / r) for pd, r in PDIR)
     hot = max(ss(0.42, 0.10, d.angle(h)) for h in HOT)
     c = mix(mix(BILE_D, PL_D, 0.5), BILE, 0.03 + 0.97 * hot)
-    c = mix(c, mix(BILE, BILE_L, 0.5), under)
+    # under the plates (no paint view sees it; the Hatch clip bares it): one dark pupal segment per plate, mottled,
+    # with the bile glowing in the furrows between the segments
+    j = min(range(len(PDIR)), key=lambda i: d.angle(PDIR[i][0]) / PDIR[i][1])
+    rr = d.angle(PDIR[j][0]) / PDIR[j][1]
+    seg = mix(SEG_D, SEG, 0.5 + 0.5 * sin(2.3 * j + 1.0))
+    seg = mix(seg, SEG_L, 0.6 * ss(0.45, 0.0, rr) * (0.6 + 0.4 * sin(5.1 * j)))
+    seg = mix(seg, PLUM, 0.25 * (0.5 + 0.5 * sin(7 * co.x + 5 * co.z + j)))
+    c = mix(c, mix(seg, BILE, 0.9 * ss(0.62, 0.85, rr)), under)
     return mix(c, BELLY_D, ss(0.74, 0.56, co.z))
 
 def husk(b):
