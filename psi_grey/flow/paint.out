@@ -1,6 +1,6 @@
-done paint_side 67 (2720, 1530) RGB transparent share 0.00
-done paint_side_body 78 (2720, 1530) RGB transparent share 0.00
-done paint_top 90 (2720, 1530) RGB transparent share 0.00
-done paint_front 79 (2720, 1530) RGB transparent share 0.00
-done paint_back 79 (2720, 1530) RGB transparent share 0.00
+done paint_side 89 (2720, 1530) RGB transparent share 0.00
+done paint_side_body 93 (2720, 1530) RGB transparent share 0.00
+done paint_top 93 (2720, 1530) RGB transparent share 0.00
+done paint_front 78 (2720, 1530) RGB transparent share 0.00
+FAIL paint_back RuntimeError('no new image after 400 s')
 ALL_DONE
