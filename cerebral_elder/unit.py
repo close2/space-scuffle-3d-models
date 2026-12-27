@@ -46,7 +46,7 @@ K.bloom = violet_bloom
 
 if 'zoom' in K.ARGS:    # close-up stills of the head and chest, for checking the face
     _aim = K.aim
-    K.aim = lambda cam, direction, target, scale: _aim(cam, direction, (0.05, 0, 1.85), 1.3)
+    K.aim = lambda cam, direction, target, scale: _aim(cam, direction, (0.05, 0, 1.80), 1.3)
 
 # ------------------------------------------------------------------ colours and materials
 SILVER = L(0.80, 0.82, 0.87); SILVER_D = L(0.56, 0.58, 0.64); SILVER_L = L(0.92, 0.93, 0.96)
@@ -56,7 +56,8 @@ CLOTH = L(0.84, 0.81, 0.76); CLOTH_D = L(0.66, 0.62, 0.62); LINING = L(0.46, 0.3
 SKIN = L(0.66, 0.58, 0.68); SKIN_D = L(0.47, 0.40, 0.52); SKIN_L = L(0.76, 0.69, 0.77)
 GEM = L(0.74, 0.40, 1.0); GEM_L = L(0.90, 0.72, 1.0)
 PSI = (0.42, 0.11, 1.0); CORE = (0.85, 0.62, 1.0)   # linear: the keyframe's glow is violet with a pale core
-ARM, SKINM, CLOTHM, SUITM, GEMM, EYEM, GLOWM = range(7)
+ARM, SKINM, CLOTHM, SUITM, GEMM, EYEM, GLOWM, AURAM = range(8)
+AURA_C, AURA_E = L(0.80, 0.62, 0.95), L(0.56, 0.30, 0.80)
 MATS = [
     dict(name='Armour', rough=0.32, coat=0.5, metallic=0.25),
     dict(name='Skin', rough=0.55, coat=0.1),
@@ -65,6 +66,7 @@ MATS = [
     dict(name='Crystal', rough=0.12, coat=1.0, emit=0.9),
     dict(name='Eye', color=(0.006, 0.004, 0.012), rough=0.03, coat=1.0),
     dict(name='Glow', color=PSI, emit=3.0, rough=0.3),
+    dict(name='Aura', color=L(0.72, 0.52, 0.93), rough=0.6, coat=0.0, emit=0.45),   # constant: takes no paint
 ]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 d = radians
@@ -107,7 +109,7 @@ def build_torso(b):
     bone('spine', (0, 0, 1.16), (0, 0, 1.36), 'pelvis')
     bone('chest', (0, 0, 1.36), (0, 0, 1.72), 'spine')
     bone('neck', (0.0, 0, 1.72), (0.02, 0, 1.82), 'chest')
-    bone('head', (0.02, 0, 1.82), (0.02, 0, 2.36), 'neck')
+    bone('head', (0.02, 0, 1.82), (0.02, 0, 2.25), 'neck')
     # seat and lap: dark trousers
     b.tube([(0.02, 0, 0.87), (0.02, 0, 0.94), (0.0, 0, 1.06), (0, 0, 1.18)],
            [(0.12, 0.13), (0.22, 0.20), (0.20, 0.15), (0.145, 0.11)], 'pelvis',
@@ -154,25 +156,26 @@ def build_torso(b):
     cloth(b, [(-0.10, 0, 1.78), (-0.20, 0, 1.60), (-0.175, 0, 1.36), (-0.15, 0, 1.12)],
           [(0.15, 0.03), (0.24, 0.035), (0.215, 0.03), (0.20, 0.03)], blend('chest', 'pelvis', 0.5, 0.95), up=-X, hem=2, bend=-0.35, k=14, n=18)
     # standing collar, open in front and higher behind; the neck inside it
-    b.tube([(0.0, 0, 1.70), (-0.01, 0, 1.78), (-0.035, 0, 1.87)], [(0.125, 0.12), (0.145, 0.14), (0.165, 0.155)], 'chest',
+    b.tube([(0.0, 0, 1.70), (-0.01, 0, 1.77), (-0.035, 0, 1.85)], [(0.125, 0.12), (0.14, 0.135), (0.155, 0.148)], 'chest',
            lambda t, th, co: mix(mix(CLOTH, VIO, ss(0.75, 0.92, t)), SUIT, ss(0.985, 1.0, t)),
            up=(1, 0, 0.55), k=8, n=18, e=2.3, capk=-0.3, mat=CLOTHM)
     b.tube([(0.0, 0, 1.70), (0.02, 0, 1.86)], [(0.05, 0.055), (0.042, 0.048)], 'neck',
            lambda t, th, co: mix(SKIN_D, SKIN, 0.3 + 0.4 * abs(cos(th * 2))), up=X, k=9, n=10, mat=SKINM)
 
 # ------------------------------------------------------------------ head
-#     height above the chin, centre x, (half width, half depth)
+#     height above the chin, centre x, (half width, half depth); all in the profile's own units
 _H = [(0.00, 0.075, (0.030, 0.035)), (0.045, 0.072, (0.058, 0.062)), (0.11, 0.058, (0.082, 0.095)),
       (0.19, 0.042, (0.102, 0.122)), (0.27, 0.026, (0.122, 0.148)), (0.35, 0.002, (0.146, 0.178)),
       (0.43, -0.03, (0.162, 0.208)), (0.50, -0.045, (0.158, 0.205)), (0.56, -0.05, (0.134, 0.176)),
       (0.603, -0.05, (0.096, 0.126)), (0.632, -0.05, (0.04, 0.052))]
-HS = 0.96
+HX, HY, HZ = 0.80, 0.84, 0.72     # the keyframe's head is a gaunt human-sized one: 0.455 tall, 0.27 wide
+HEAD_Z = 1.795
 
 def hp(x, y, z):
     """A point of the head profile's own frame (chin at z = 0) in model space."""
-    return V((x * HS + 0.02, y * HS, 1.785 + z * HS))
+    return V((x * HX + 0.02, y * HY, HEAD_Z + z * HZ))
 
-EYE_C, EYE_N = (0.128, 0.086, 0.285), V((0.66, 0.74, -0.12)).normalized()
+EYE_C, EYE_N = (0.150, 0.064, 0.288), V((0.88, 0.45, -0.10)).normalized()
 
 def build_head(b):
     b.side = 1
@@ -180,53 +183,57 @@ def build_head(b):
     def hcol(t, th, co):
         c = mix(SKIN_D, SKIN, ss(0.0, 0.3, t))
         c = mix(c, SKIN_L, ss(0.5, 0.9, t) * ss(-0.2, 0.6, sin(th)))
-        # sunken cheeks below the cheekbones
+        # sunken cheeks below the cheekbones, shadowed eye sockets
         dd = (V((co.x, abs(co.y), co.z)) - hp(0.12, 0.085, 0.15)).length
-        return mix(c, SKIN_D, ss(0.09, 0.03, dd) * 0.6)
-    b.tube([hp(cx, 0, z) for z, cx, _ in _H], [(r[0] * HS, r[1] * HS) for _, _, r in _H], 'head', hcol, up=X, k=28, n=24,
+        c = mix(c, SKIN_D, ss(0.08, 0.025, dd) * 0.6)
+        de = (V((co.x, abs(co.y), co.z)) - hp(*EYE_C)).length
+        return mix(c, SKIN_D, ss(0.06, 0.02, de) * 0.8)
+    b.tube([hp(cx, 0, z) for z, cx, _ in _H], [(r[0] * HY, r[1] * HX) for _, _, r in _H], 'head', hcol, up=X, k=28, n=24,
            mat=SKINM, capk=0.1)
-    # nose, mouth line, chin, forehead crystal
-    b.tube([hp(0.166, 0, 0.31), hp(0.172, 0, 0.23), hp(0.168, 0, 0.18)], [(0.013, 0.012), (0.016, 0.02), (0.021, 0.016)],
-           'head', SKIN, up=X, mat=SKINM, n=8, k=7)
-    b.blob(hp(0.146, 0, 0.115), (0, 0.036 * HS, 0), 0.006, 0.012, 'head', SUIT, up=X, mat=SKINM, n=6, k=6)
-    b.blob(hp(0.118, 0, 0.035), (0, 0, 0.03), 0.03, 0.03, 'head', SKIN, up=X, mat=SKINM, n=8, k=6)
-    crystal(b, hp(0.192, 0, 0.445), (1, 0, 0.25), (-0.25, 0, 1), 0.022, 0.045, 'head', depth=0.02)
+    # long nose, thin mouth line, chin, forehead crystal
+    b.tube([hp(0.168, 0, 0.33), hp(0.186, 0, 0.23), hp(0.176, 0, 0.175)], [(0.010, 0.010), (0.013, 0.017), (0.017, 0.013)],
+           'head', mix(SKIN, SKIN_L, 0.3), up=X, mat=SKINM, n=8, k=7)
+    b.blob(hp(0.150, 0, 0.115), (0, 0.034 * HY, 0), 0.005, 0.010, 'head', SUIT, up=X, mat=SKINM, n=6, k=6)
+    b.blob(hp(0.118, 0, 0.035), (0, 0, 0.024), 0.026, 0.026, 'head', SKIN, up=X, mat=SKINM, n=8, k=6)
+    crystal(b, hp(0.186, 0, 0.455), (1, 0, 0.25), (-0.25, 0, 1), 0.019, 0.04, 'head', depth=0.018)
     for s in (1, -1):
         b.side = s
-        # eyes: large dark glossy almonds that bulge from the skull and wrap round to the temples, a violet glint in each
+        # eyes: narrow slanted slits glowing violet in dark sockets under a heavy brow
         c = hp(*EYE_C)
-        half = V((-0.05, 0.044, 0.022)) * HS
-        b.blob(c - EYE_N * 0.012, half * 1.17, 0.046 * HS, 0.014, 'head', SKIN_D, up=EYE_N, n=14, k=10, mat=SKINM)
-        b.blob(c, half, 0.038 * HS, 0.024, 'head', (0.006, 0.004, 0.012), up=EYE_N, n=14, k=10, mat=EYEM)
-        b.blob(c + EYE_N * 0.0195 + V((0.012, -0.012, 0.0)), (0, 0, 0.009), 0.009, 0.005, 'head', PSI, up=EYE_N, n=8, k=6, mat=GLOWM)
-        # brow ridge above the eye, cheekbone below it
-        b.tube([hp(0.168, 0.012, 0.335), hp(0.152, 0.07, 0.35), hp(0.095, 0.132, 0.34)], [(0.014, 0.013), (0.017, 0.015), (0.01, 0.009)],
+        lat = V((-EYE_N.y, EYE_N.x, 0.22)).normalized()
+        b.blob(c - EYE_N * 0.006, lat * 0.036, 0.019, 0.010, 'head', mix(SKIN_D, SUIT, 0.6), up=EYE_N, n=10, k=8, mat=SKINM)
+        b.blob(c + EYE_N * 0.002, lat * 0.027, 0.0105, 0.008, 'head', PSI, up=EYE_N, n=10, k=8, mat=GLOWM)
+        # brow ridge above the eye (drawn down toward the nose), cheekbone below it
+        b.tube([hp(0.172, 0.010, 0.318), hp(0.160, 0.066, 0.348), hp(0.095, 0.132, 0.345)], [(0.011, 0.011), (0.015, 0.014), (0.008, 0.008)],
                'head', mix(SKIN, SKIN_L, 0.4), up=(0.7, 0.6, 0.3), mat=SKINM, n=8, k=8)
-        b.tube([hp(0.15, 0.045, 0.225), hp(0.12, 0.098, 0.215), hp(0.06, 0.122, 0.235)], [(0.012, 0.01), (0.018, 0.013), (0.01, 0.008)],
+        b.tube([hp(0.15, 0.045, 0.225), hp(0.12, 0.098, 0.215), hp(0.06, 0.122, 0.235)], [(0.010, 0.009), (0.015, 0.011), (0.008, 0.007)],
                'head', mix(SKIN, SKIN_L, 0.3), up=(0.6, 0.75, 0), mat=SKINM, n=8, k=8)
         # pointed ear
-        b.tube([hp(0.0, 0.118, 0.24), hp(-0.03, 0.15, 0.29), hp(-0.085, 0.172, 0.375)], [(0.022, 0.012), (0.027, 0.011), (0.004, 0.004)],
+        b.tube([hp(0.0, 0.118, 0.24), hp(-0.03, 0.155, 0.30), hp(-0.095, 0.185, 0.40)], [(0.020, 0.010), (0.024, 0.010), (0.004, 0.004)],
                'head', lambda t, th, co: mix(SKIN_D, SKIN, ss(-0.3, 0.5, sin(th))), up=(0.3, 0.95, 0), mat=SKINM, n=8, k=9, e=1.6, capk=1.5)
         # raised veins over the cranium
         for pts in ([(0.13, 0.05, 0.42), (0.07, 0.085, 0.53), (-0.02, 0.07, 0.585), (-0.11, 0.05, 0.595)],
                     [(0.10, 0.12, 0.40), (0.02, 0.148, 0.47), (-0.07, 0.14, 0.50), (-0.14, 0.11, 0.46)]):
-            b.tube([hp(*p) for p in pts], [0.004, 0.0075, 0.0065, 0.003], 'head', SKIN_L, up=Y, mat=SKINM, n=6, k=10)
-        b.blob(hp(0.180, 0.011, 0.178), (0.0, 0.0, 0.006), 0.004, 0.005, 'head', SUIT, up=X, mat=SKINM, n=6, k=5)
+            b.tube([hp(*p) for p in pts], [0.003, 0.006, 0.005, 0.0025], 'head', SKIN_L, up=Y, mat=SKINM, n=6, k=10)
+        b.blob(hp(0.190, 0.010, 0.178), (0.0, 0.0, 0.005), 0.0035, 0.004, 'head', SUIT, up=X, mat=SKINM, n=6, k=5)
     b.side = 1
 
 # ------------------------------------------------------------------ halo: two floating crescents and three crystals
-HC = V((-0.30, 0, 2.08))   # centre of the halo ring, in a plane behind the head
+HC = V((-0.27, 0, 2.03))   # centre of the halo ring, in a plane behind the head
 
 def hpt(a, r, dx=0.0):
     """Point of the halo ring of radius r at angle a (degrees from straight up, toward +Y)."""
     return HC + V((dx, sin(radians(a)) * r, cos(radians(a)) * r))
 
-ARC = (17, 112, 0.42)                                 # first and last angle, ring radius (left crescent)
-SHARDS = (('shardT', 0, 0.66, 0.062, 0.135), ('shardS', 88, 0.61, 0.05, 0.075))   # name, angle, radius, half width, half height
+ARC = (17, 112, 0.40)                                 # first and last angle, ring radius (left crescent)
+SHARDS = (('shardT', 0, 0.60, 0.062, 0.135), ('shardS', 92, 0.57, 0.052, 0.08))   # name, angle, radius, half width, half height
 
 def build_halo(b):
     b.side = 1
     bone('halo', HC, HC + V((0, 0, 0.3)), 'chest')
+    # the glow inside the ring: a thin lens, pale at the centre and violet at the rim
+    b.blob(HC - X * 0.02, (0.014, 0, 0), 0.37, 0.37, 'halo',
+           lambda t, th, co: mix(AURA_C, AURA_E, ss(0.05, 0.34, V((0, co.y, co.z - HC.z)).length)), up=Z, n=28, k=10, mat=AURAM)
     a0, a1, R = ARC
     am = (a0 + a1) / 2
     for s in (1, -1):
@@ -265,8 +272,8 @@ def build_halo(b):
         crystal(b, hpt(a, r), X * sx, Z, w, h, name, depth=w * 0.8, setting=False)
 
 # ------------------------------------------------------------------ arms: wide sleeves, plated forearms, hands on the knees
-SH, EL, WR = V((0, 0.335, 1.66)), V((-0.03, 0.555, 1.33)), V((0.27, 0.535, 1.135))
-HN, FT = V((0.365, 0.52, 1.10)), V((0.455, 0.51, 1.045))
+SH, EL, WR = V((0, 0.335, 1.66)), V((0.0, 0.56, 1.335)), V((0.39, 0.535, 1.14))
+HN, FT = V((0.485, 0.52, 1.105)), V((0.575, 0.51, 1.05))
 FD = (WR - EL).normalized()
 OUT_ = V((0.2, 0.9, 0.4)).normalized()      # the outer face of the forearm
 
@@ -278,14 +285,14 @@ def build_arm(b, s):
     bone(ua, SH, EL, sh, s); bone(fa, EL, WR, ua, s); bone(ha, WR, HN, fa, s); bone(fi, HN, FT, ha, s)
     bone(sl, EL + V((0, 0.02, -0.02)), EL + V((-0.02, 0.05, -0.30)), ua, s)
     # pauldron: three layered plates sweeping out to a point, a crystal on the top one and one on the lame
-    plate(b, [(0, 0.15, 1.78), (0, 0.29, 1.86), (0, 0.48, 1.84), (0, 0.70, 1.83)],
-          [(0.11, 0.03), (0.185, 0.038), (0.18, 0.036), (0.03, 0.02)], sh, up=(0, 0.45, 0.9), bend=-0.36, k=16, n=20, e=3.4)
-    plate(b, [(0, 0.34, 1.80), (0, 0.50, 1.745), (0, 0.615, 1.635)], [(0.165, 0.028), (0.17, 0.03), (0.05, 0.022)], sh,
-          up=(0, 0.8, 0.6), bend=-0.34, k=10, n=16, c=SILVER_D, e=3.2)
-    plate(b, [(0, 0.42, 1.69), (0, 0.515, 1.61), (0, 0.535, 1.51)], [(0.135, 0.024), (0.13, 0.026), (0.045, 0.02)], sh,
+    plate(b, [(0, 0.14, 1.79), (0, 0.28, 1.865), (0, 0.46, 1.845), (0, 0.61, 1.80), (0, 0.73, 1.85)],
+          [(0.10, 0.028), (0.175, 0.034), (0.175, 0.034), (0.10, 0.028), (0.015, 0.012)], sh, up=(0, 0.35, 0.94), bend=-0.34, k=18, n=22, e=3.8)
+    plate(b, [(0, 0.35, 1.795), (0, 0.52, 1.735), (0, 0.645, 1.62)], [(0.16, 0.028), (0.165, 0.03), (0.05, 0.022)], sh,
+          up=(0, 0.8, 0.6), bend=-0.34, k=10, n=16, c=SILVER_D, e=3.4)
+    plate(b, [(0, 0.43, 1.685), (0, 0.53, 1.605), (0, 0.55, 1.50)], [(0.135, 0.024), (0.13, 0.026), (0.045, 0.02)], sh,
           up=(0, 1, 0.2), bend=-0.36, k=8, n=14, e=3.0)
-    crystal(b, (0.0, 0.375, 1.898), (0, 0.15, 1), (0, 1, -0.1), 0.06, 0.10, sh)
-    crystal(b, (0.0, 0.535, 1.725), (0, 0.75, 0.66), (0, 0.66, -0.75), 0.04, 0.06, sh)
+    crystal(b, (0.06, 0.385, 1.893), (0.4, 0.1, 1), (0, 1, -0.12), 0.062, 0.11, sh)
+    crystal(b, (0.045, 0.56, 1.722), (0.3, 0.72, 0.62), (0, 0.66, -0.75), 0.042, 0.065, sh)
     b.blob(SH, (0, 0.03, -0.06), 0.085, 0.085, ua, CLOTH_D, mat=CLOTHM, n=12)
     # sleeve: cream, widening to the elbow, with a violet cuff and a pointed fall hanging below the elbow
     def scol(t, th, co):
@@ -305,21 +312,21 @@ def build_arm(b, s):
     b.tube([WR - FD * 0.03, WR + FD * 0.035], [(0.062, 0.066), (0.052, 0.054)], ha, VIO, up=OUT_, k=4, n=12, e=2.4)
     # hand: long bony fingers draped over the knee
     HU = V((0.1, 0.25, 0.96)).normalized()       # back of the hand
-    b.blob(WR.lerp(HN, 0.55), (HN - WR) * 0.75, 0.052, 0.024, ha, SKIN, up=HU, mat=SKINM, n=10)
+    b.blob(WR.lerp(HN, 0.55), (HN - WR) * 0.85, 0.064, 0.028, ha, SKIN, up=HU, mat=SKINM, n=10)
     fcol = lambda t, th, co: mix(SKIN, SKIN_D, 0.5 * sin(t * pi * 3) ** 6)
     side = (HN - WR).normalized().cross(HU)
     fd = (FT - HN).normalized()
-    for o, ln, sp in ((-0.036, 0.13, -0.022), (-0.012, 0.155, -0.006), (0.013, 0.15, 0.008), (0.037, 0.125, 0.024)):
+    for o, ln, sp in ((-0.046, 0.16, -0.03), (-0.016, 0.19, -0.008), (0.016, 0.185, 0.01), (0.047, 0.155, 0.032)):
         p = HN + side * o
         b.tube([p - fd * 0.025, p + fd * ln * 0.5 + side * sp * 0.5 + HU * 0.006, p + fd * ln + side * sp - HU * 0.035],
-               [0.0155, 0.0135, 0.009], fi, fcol, k=8, n=7, mat=SKINM, capk=1.0, up=HU)
-    p = WR.lerp(HN, 0.25) - side * 0.045
-    b.tube([p, p + fd * 0.06 - side * 0.03, p + fd * 0.125 - side * 0.035 - HU * 0.02], [0.018, 0.015, 0.01], ha, SKIN, k=7, n=7,
+               [0.019, 0.016, 0.0105], fi, fcol, k=8, n=7, mat=SKINM, capk=1.0, up=HU)
+    p = WR.lerp(HN, 0.25) - side * 0.055
+    b.tube([p, p + fd * 0.07 - side * 0.035, p + fd * 0.15 - side * 0.04 - HU * 0.025], [0.021, 0.018, 0.011], ha, SKIN, k=7, n=7,
            mat=SKINM, capk=1.0, up=HU)
 
 # ------------------------------------------------------------------ legs, crossed (left shin in front and lower)
-HIP, KNEE = V((0.03, 0.13, 1.02)), V((0.37, 0.52, 0.99))
-ANKLE = {1: V((0.31, -0.19, 0.875)), -1: V((0.47, -0.17, 0.905))}   # in the leg's own (left-side) coordinates
+HIP, KNEE = V((0.03, 0.13, 1.02)), V((0.49, 0.52, 1.0))
+ANKLE = {1: V((0.43, -0.19, 0.875)), -1: V((0.59, -0.17, 0.905))}   # in the leg's own (left-side) coordinates
 
 def build_leg(b, s):
     b.side = s
@@ -355,47 +362,47 @@ def build_leg(b, s):
 def build_robe(b):
     b.side = 1
     # tabard: from the belt forward over the crossed shins, then hanging to a point
-    bone('tab1', (0.16, 0, 1.08), (0.56, 0, 0.99), 'pelvis')
-    bone('tab2', (0.56, 0, 0.99), (0.59, 0, 0.62), 'tab1')
-    bone('tab3', (0.59, 0, 0.62), (0.57, 0, 0.22), 'tab2')
+    bone('tab1', (0.16, 0, 1.08), (0.68, 0, 0.99), 'pelvis')
+    bone('tab2', (0.68, 0, 0.99), (0.71, 0, 0.62), 'tab1')
+    bone('tab3', (0.71, 0, 0.62), (0.69, 0, 0.26), 'tab2')
     def tw(t, co):
         z = co.z
-        a, c = ss(0.92, 0.80, z) * (1 if co.x > 0.45 else 0), ss(0.68, 0.50, z) * (1 if co.x > 0.45 else 0)
+        a, c = ss(0.92, 0.80, z) * (1 if co.x > 0.57 else 0), ss(0.68, 0.50, z) * (1 if co.x > 0.57 else 0)
         return [('tab1', 1 - a), ('tab2', a - c), ('tab3', c)]
     def tcol(t, th, co):
         c = mix(CLOTH, CLOTH_D, 0.4 * ss(0.3, 1.0, abs(cos(th))))
         c = mix(c, VIO, max(ss(0.70, 0.80, abs(cos(th))), ss(0.86, 0.90, t)))
         c = mix(c, CLOTH_D, ss(0.03, 0.0, abs(abs(cos(th)) - 0.25)) * ss(0.3, 0.5, t) * 0.6)   # a fine inner line
         return mix(c, LINING, ss(-0.3, -0.7, sin(th)))
-    b.tube([(0.165, 0, 1.085), (0.36, 0, 1.03), (0.535, 0, 1.005), (0.60, 0, 0.93), (0.605, 0, 0.75), (0.60, 0, 0.50), (0.585, 0, 0.30),
-            (0.58, 0, 0.19)],
+    b.tube([(0.165, 0, 1.085), (0.42, 0, 1.035), (0.655, 0, 1.005), (0.72, 0, 0.93), (0.725, 0, 0.75), (0.72, 0, 0.52), (0.705, 0, 0.34),
+            (0.70, 0, 0.24)],
            [(0.085, 0.016), (0.10, 0.016), (0.105, 0.018), (0.105, 0.018), (0.10, 0.016), (0.105, 0.016), (0.11, 0.016), (0.012, 0.01)],
            tw, tcol, up=(0.8, 0, 0.6), k=30, n=14, e=3.2, capk=0.5, mat=CLOTHM)
     # back skirt: one broad pointed panel
-    bone('robeB1', (-0.16, 0, 1.10), (-0.33, 0, 0.72), 'pelvis')
-    bone('robeB2', (-0.33, 0, 0.72), (-0.36, 0, 0.22), 'robeB1')
-    cloth(b, [(-0.15, 0, 1.16), (-0.27, 0, 0.98), (-0.34, 0, 0.72), (-0.37, 0, 0.45), (-0.36, 0, 0.18)],
+    bone('robeB1', (-0.16, 0, 1.10), (-0.40, 0, 0.74), 'pelvis')
+    bone('robeB2', (-0.40, 0, 0.74), (-0.50, 0, 0.26), 'robeB1')
+    cloth(b, [(-0.15, 0, 1.16), (-0.30, 0, 0.99), (-0.41, 0, 0.74), (-0.47, 0, 0.48), (-0.50, 0, 0.22)],
           [(0.19, 0.03), (0.30, 0.03), (0.34, 0.028), (0.30, 0.024), (0.015, 0.012)], blend('robeB1', 'robeB2', 0.35, 0.7), up=(-1, 0, -0.2),
           bend=-0.3, k=18, n=20)
     for s in (1, -1):
         b.side = s
         sfx = '.L' if s > 0 else '.R'
         # side skirt: from the hip out over the back of the thigh, hanging long behind the knee
-        bone('robeS1' + sfx, (-0.08, 0.20, 1.10), (-0.10, 0.52, 0.80), 'pelvis', s)
-        bone('robeS2' + sfx, (-0.10, 0.52, 0.80), (-0.12, 0.58, 0.14), 'robeS1' + sfx, s)
-        cloth(b, [(-0.06, 0.17, 1.16), (-0.08, 0.40, 1.02), (-0.10, 0.54, 0.80), (-0.12, 0.60, 0.50), (-0.13, 0.60, 0.10)],
-              [(0.17, 0.03), (0.25, 0.03), (0.27, 0.028), (0.24, 0.024), (0.015, 0.012)], blend('robeS1' + sfx, 'robeS2' + sfx, 0.35, 0.7),
+        bone('robeS1' + sfx, (-0.08, 0.20, 1.10), (-0.13, 0.52, 0.80), 'pelvis', s)
+        bone('robeS2' + sfx, (-0.13, 0.52, 0.80), (-0.20, 0.60, 0.18), 'robeS1' + sfx, s)
+        cloth(b, [(-0.06, 0.17, 1.16), (-0.09, 0.40, 1.02), (-0.13, 0.54, 0.80), (-0.17, 0.61, 0.50), (-0.21, 0.62, 0.14)],
+              [(0.14, 0.03), (0.20, 0.03), (0.215, 0.028), (0.18, 0.024), (0.015, 0.012)], blend('robeS1' + sfx, 'robeS2' + sfx, 0.35, 0.7),
               up=(-0.35, 0.9, 0.2), bend=-0.3, k=18, n=18)
         # front skirt: the open coat's edge lying over the knee and falling outside it
-        bone('robeF1' + sfx, (0.14, 0.24, 1.10), (0.24, 0.60, 1.00), 'pelvis', s)
-        bone('robeF2' + sfx, (0.24, 0.60, 1.00), (0.22, 0.68, 0.30), 'robeF1' + sfx, s)
-        cloth(b, [(0.15, 0.20, 1.15), (0.20, 0.38, 1.115), (0.235, 0.56, 1.05), (0.245, 0.655, 0.90), (0.235, 0.68, 0.62), (0.22, 0.67, 0.30)],
+        bone('robeF1' + sfx, (0.14, 0.24, 1.10), (0.30, 0.61, 1.00), 'pelvis', s)
+        bone('robeF2' + sfx, (0.30, 0.61, 1.00), (0.27, 0.69, 0.30), 'robeF1' + sfx, s)
+        cloth(b, [(0.15, 0.20, 1.15), (0.22, 0.38, 1.125), (0.29, 0.57, 1.075), (0.305, 0.665, 0.92), (0.29, 0.69, 0.62), (0.27, 0.68, 0.30)],
               [(0.06, 0.02), (0.09, 0.022), (0.105, 0.022), (0.11, 0.022), (0.105, 0.02), (0.012, 0.01)],
               blend('robeF1' + sfx, 'robeF2' + sfx, 0.45, 0.7), up=(0.3, 0.7, 0.66), bend=-0.2, k=20, n=16)
     b.side = 1
 
 # ------------------------------------------------------------------ floating trident ornaments
-OC = V((0.05, 0.90, 0.88))                       # centre of the ornament's crystal
+OC = V((0.12, 0.93, 0.90))                       # centre of the ornament's crystal
 OA = V((0, 0.36, -0.93)).normalized()           # its long axis: down and outward
 OL = (X * cos(radians(25)) - OA.cross(X).normalized() * sin(radians(25))).normalized()   # across: forward and a little outward
 O = lambda t, n=0.0: OC + OA * t + OL * n       # t along the axis, n across
@@ -600,5 +607,6 @@ UNIT = dict(
     clips={'Walk': dict(frames=WALK_FRAMES, pose=walk, loop=True, travel=TRAVEL),
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
     fx=FX,
+    frame=((0.08, 0, 1.42), 2.05),   # the figure fills the picture; the kit would frame the full halo-to-hem height
 )
 run(UNIT, __file__)
