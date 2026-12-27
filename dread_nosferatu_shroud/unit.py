@@ -16,6 +16,54 @@ import sys, os, random
 from math import exp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+import json
+import unitkit as K
+
+# ------------------------------------------------------------------ paint views
+# The model is turned by AZF, so the kit's world-axis views are oblique: 'side' looks at the front from a little to
+# the picture's left, 'front' is a three-quarter view from the other side. Together they bracket the game camera.
+# The kit mirrors the side paint onto the far half, which is wrong for this turned, asymmetric model: no mirror
+# here, and a fifth view from straight behind paints the back instead.
+_set_views, _write_jobs, _pack = K.set_views, K.write_jobs, Builder.pack_atlas
+
+def set_views(ob, limb_bones):
+    _set_views(ob, limb_bones)
+    for n in ('side', 'side_body'):
+        v = VIEWS[n]
+        VIEWS[n] = (*v[:5], False, v[6])
+    lo, hi = bounds(ob)
+    back = V((-CF, -SF, 0))
+    VIEWS['back'] = (V((0, 0, 1)).cross(back), V((0, 0, 1)), 0.0, (lo.z + hi.z) / 2, VIEWS['side'][4], False, False)
+
+def write_jobs(unit):
+    back = VIEWS.pop('back', None)
+    _write_jobs(unit)
+    if back is None:
+        return
+    VIEWS['back'] = back
+    p = os.path.join(K.OUT, 'flow', 'jobs_paint.json')
+    jobs = json.load(open(p))
+    turn = {'paint_side': 'a front view, the subject turned a little to the right',
+            'paint_side_body': 'a front view, the subject turned a little to the right',
+            'paint_front': 'a three-quarter view, the subject turned to the left'}
+    for n, t in turn.items():
+        jobs[n]['prompt'] = jobs[n]['prompt'].replace('an exact side view', t).replace('an exact front view', t)
+    jobs['paint_back'] = {'ref': [os.path.join(K.OUT, 'paint', 'ref_back.png'), jobs['paint_front']['ref'][1]],
+                          'prompt': jobs['paint_front']['prompt'].replace(turn['paint_front'], 'an exact rear view: the camera is directly behind the subject, which faces away from the viewer. The ears, the steel ornaments and the small wing are on the far side and NOT visible; we see the plain back of the wrapped cocoon and the backs of the two folded wings')}
+    json.dump(jobs, open(p, 'w'), indent=1)
+
+FACING = []   # (chart, fn(face centre) -> the direction its faces must look in)
+def pack_atlas(self):
+    """The membranes are single sheets, and the kit's normal recalculation may leave them facing away from every
+    paint view (the projection only paints faces that look at the camera): turn them before the atlas is packed."""
+    for chart, want in FACING:
+        for f in chart[2]:
+            f.normal_update()
+            if f.normal.dot(want(f.calc_center_median())) < 0:
+                f.normal_flip()
+    _pack(self)
+
+K.set_views, K.write_jobs, Builder.pack_atlas = set_views, write_jobs, pack_atlas
 
 # ------------------------------------------------------------------ frame
 AZF = radians(-60)
@@ -32,12 +80,12 @@ def RL(axis, deg):
     return Matrix.Rotation(radians(deg), 4, axis)
 
 # ------------------------------------------------------------------ colours and materials
-WRAP_D = L(0.15, 0.13, 0.18); WRAP = L(0.29, 0.26, 0.33); WRAP_L = L(0.46, 0.42, 0.50); WRAP_V = L(0.36, 0.24, 0.36)
+WRAP_D = L(0.10, 0.09, 0.12); WRAP = L(0.20, 0.18, 0.23); WRAP_L = L(0.32, 0.29, 0.35); WRAP_V = L(0.25, 0.17, 0.25)
 CRACK = L(0.20, 0.05, 0.08); RIMRED = L(0.80, 0.12, 0.14)
 RED_D = L(0.78, 0.06, 0.10); RED_HOT = L(1.0, 0.30, 0.22)
-LIN_D = L(0.52, 0.05, 0.10); LIN_L = L(0.95, 0.16, 0.16)
+LIN_D = L(0.13, 0.03, 0.05); LIN_L = L(0.32, 0.05, 0.07)
 BONE = L(0.80, 0.74, 0.58); BONE_D = L(0.48, 0.42, 0.35); HORN = L(0.95, 0.90, 0.74)
-MEM_D = L(0.20, 0.17, 0.23); MEM = L(0.36, 0.31, 0.39); CRIM = L(0.56, 0.11, 0.16); CRIM_D = L(0.34, 0.10, 0.15)
+MEM_D = L(0.14, 0.12, 0.16); MEM = L(0.25, 0.22, 0.27); CRIM = L(0.34, 0.08, 0.11); CRIM_D = L(0.20, 0.07, 0.10)
 VEIN = L(0.85, 0.14, 0.16)
 STRAP = L(0.82, 0.16, 0.17); STRAP_D = L(0.55, 0.10, 0.12)
 STEEL = L(0.44, 0.44, 0.52); STEEL_L = L(0.78, 0.78, 0.86); STEEL_D = L(0.22, 0.21, 0.28)
@@ -45,12 +93,12 @@ EAR = L(0.42, 0.36, 0.48); EAR_IN = L(0.72, 0.40, 0.50); FACE = L(0.50, 0.38, 0.
 
 MATS = [
     dict(name='Wrap', rough=0.55, coat=0.25, emit=0.10),
-    dict(name='Seam', rough=0.40, emit=2.6),
-    dict(name='Lining', rough=0.50, emit=0.60),
+    dict(name='Seam', rough=0.40, emit=0.9),
+    dict(name='Lining', rough=0.50, emit=0.15),
     dict(name='Bone', rough=0.45, coat=0.3, emit=0.06),
     dict(name='Membrane', rough=0.60, coat=0.15, emit=0.10),
     dict(name='Metal', rough=0.30, coat=0.6, emit=0.05),
-    dict(name='Core', rough=0.40, emit=1.15),
+    dict(name='Core', rough=0.40, emit=0.30),
 ]
 WRAPM, SEAM, LINING, BONEM, MEMB, METAL, COREM = range(7)
 
@@ -142,9 +190,11 @@ def shell(b):
             b.face(vs if j else vs[::-1], [(0, 0), (1, 0), (0.5, 1)], WRAPM,
                    [(i / NU * circ, j / NV * hgt), ((i + 1) / NU * circ, j / NV * hgt), ((i + 0.5) / NU * circ, j / NV * hgt)])
 
-def sheet(b, pt, col, bone, mat, ku, kv, size=(1.0, 1.0)):
-    """A single-layer quad sheet from pt(u, v), u and v in 0..1."""
+def sheet(b, pt, col, bone, mat, ku, kv, size=(1.0, 1.0), want=None):
+    """A single-layer quad sheet from pt(u, v), u and v in 0..1; want(centre) is the way its faces must look."""
     b.charts.append([size[0], size[1], []])
+    if want:
+        FACING.append((b.charts[-1], want))
     g = {}
     for j in range(kv + 1):
         for i in range(ku + 1):
@@ -160,13 +210,15 @@ def lining(b, s, bone):
     """The crimson inside of one half of the cocoon, seen when it opens."""
     a0, a1 = (0.05, pi - 0.05) if s > 0 else (-0.05, -pi + 0.05)
     sheet(b, lambda u, v: coc(a0 + (a1 - a0) * u, 0.08 + 0.88 * v, k=0.90),
-          lambda u, v: mix(LIN_D, LIN_L, 0.5 + 0.5 * sin(11 * v + 5 * u)), bone, LINING, 12, 13, (pi * CR, CH))
+          lambda u, v: mix(mix(LIN_D, LIN_L, 0.5 + 0.5 * sin(11 * v + 5 * u)), VEIN, 0.55 * ss(0.80, 1.0, abs(sin(9 * u + 3 * sin(7 * v))))),
+          bone, LINING, 12, 13, (pi * CR * 0.4, CH * 0.4),
+          want=lambda c: W(0, 0, c.z) - c)   # no paint view sees it: a small chart is enough
 
 def core(b):
     k = 12
     pts = [W(0, 0, Z0 + CH * (0.08 + 0.74 * (i + 0.5) / k)) for i in range(k)]
     rad = [prof(0.08 + 0.74 * (i + 0.5) / k) * 0.72 for i in range(k)]
-    b.tube(pts, rad, 'core', lambda t, th, co: mix(L(0.60, 0.03, 0.07), L(1.0, 0.24, 0.12), ss(0.2, 0.8, 0.5 + 0.5 * cos(2 * th + 13 * t))),
+    b.tube(pts, rad, 'core', lambda t, th, co: mix(L(0.14, 0.03, 0.06), L(0.40, 0.06, 0.09), 0.5 + 0.5 * cos(2 * th + 5 * t)),   # dark flesh, no neon
            n=12, up=XL, mat=COREM, capk=0.3)
 
 # ------------------------------------------------------------------ wings
@@ -212,7 +264,7 @@ def membrane(b, A, B, bone, front, seed, sc=0.22, bulge=0.07, ku=11, kv=6):
         c = mix(front[0], front[1], 0.35 + 0.65 * sin(pi * v) * (0.6 + 0.4 * sin(7 * u + seed)))
         c = mix(c, front[2], 0.65 * ss(0.35, 1.0, u))
         return mix(c, VEIN, 0.40 * ss(0.10, 0.0, abs(v - 0.5)) * ss(0.05, 0.3, u))
-    sheet(b, pt, col, bone, MEMB, ku, kv, (1.4, 0.7))
+    sheet(b, pt, col, bone, MEMB, ku, kv, (1.4, 0.7), want=lambda c: XL)
 
 def charm(b, H, bone):
     """A strap hanging from H with a steel hook charm."""
@@ -239,7 +291,7 @@ def wing(b, s, S):
     tone = (MEM_D, MEM, mix(CRIM_D, MEM_D, 0.35)) if s < 0 else (MEM_D, mix(MEM, CRIM, 0.35), CRIM_D)
     membrane(b, c3, c2, fb, tone, 3 + s, sc=0.13)
     membrane(b, c2, c1, fb, tone, 7 + s, sc=0.15)
-    membrane(b, c1, c0, fb, (CRIM_D, CRIM, MEM_D), 11 + s, sc=0.10, bulge=0.03, kv=4)
+    membrane(b, c1, c0, fb, (MEM_D, mix(MEM, CRIM, 0.35), mix(CRIM_D, MEM_D, 0.5)), 11 + s, sc=0.10, bulge=0.03, kv=4)
     # straps: a wrap round the leading finger, a band sagging to the cocoon, a hanging charm
     K = pl(c1, 0.36)
     kd = (pl(c1, 0.40) - pl(c1, 0.32)).normalized()
@@ -298,7 +350,7 @@ def small_wing(b, bone):
             return on(tip, ue, 0.045)
         col = lambda u, v, seed=seed: mix(mix(mix(mix(MEM, BONE_D, 0.55), WRAP_L, 0.5 * sin(pi * v)), CRIM, 0.40 * ss(0.5, 1.0, u)),
                                           VEIN, 0.6 * ss(0.12, 0.0, abs(v - 0.5)) * ss(0.1, 0.3, u))
-        sheet(b, pt, col, bone, MEMB, 9, 6 if seed == 2 else 4, (0.9, 0.5))
+        sheet(b, pt, col, bone, MEMB, 9, 6 if seed == 2 else 4, (0.9, 0.5), want=lambda c: c - W(0, 0, c.z))
 
 def head(b):
     """The gargoyle's ears poking out of the wraps, and a patch of its face between them."""
@@ -314,6 +366,7 @@ def head(b):
            lambda t, th, co: mix(FACE, WRAP_D, 0.6 * ss(0.3, -0.5, sin(th))), up=nrm(az), n=8, k=6, mat=WRAPM)
 
 def build(b):
+    del FACING[:]
     bone('root', (0, 0, 0), (0, 0, 0.4), None)
     bone('body', W(0, 0, Z0), W(0, 0, Z0 + 1.0), 'root')
     bone('core', W(0, 0, Z0 + 0.1), W(0, 0, Z0 + 1.1), 'root')
