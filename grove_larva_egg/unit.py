@@ -21,14 +21,15 @@ EARTH = L(0.44, 0.38, 0.32); EARTH_L = L(0.56, 0.52, 0.46)
 THORN = L(0.80, 0.68, 0.42)
 
 MATS = [
-    dict(name='Shell', rough=0.30, coat=0.7, emit=0.30),
-    dict(name='Glowskin', rough=0.30, coat=0.5, emit=0.55),
+    dict(name='Shell', rough=0.34, coat=0.45, emit=0.15),
+    dict(name='Glowskin', rough=0.30, coat=0.4, emit=0.35),
     dict(name='Glow', color=L(0.45, 1.0, 0.25), emit=1.4, rough=0.3),
     dict(name='Leaf', tex='leaf', normal=1.5, rough=0.5, coat=0.15),
     dict(name='Bark', rough=0.62, coat=0.1),
     dict(name='Crystal', rough=0.25, coat=0.7),
+    dict(name='Sac', rough=0.35, coat=0.5, emit=0.12),   # no paint view sees it: dim, so it does not read as a neon blob
 ]
-SHELL, GLOWSKIN, GLOW, LEAF, BARKM, CRYSTAL = range(6)
+SHELL, GLOWSKIN, GLOW, LEAF, BARKM, CRYSTAL, SAC = range(7)
 
 # ------------------------------------------------------------------ egg layout
 CZ, EH, ER = 1.30, 1.08, 0.84          # centre height, half height, radius scale
@@ -132,8 +133,9 @@ def swirl(centre, normal, r, spot=(-0.3, 0.3)):
         x, y = d.dot(ax) / r, d.dot(ay) / r
         rr = sqrt(x * x + y * y)
         band = 0.5 + 0.5 * cos(2 * atan2(y, x) + 7.5 * rr)
-        c = mix(GLOW_C, GLOW_D, ss(0.25, 0.75, band))
-        c = mix(L(1.0, 1.0, 0.80), c, ss(0.05, 0.42, sqrt((x - spot[0]) ** 2 + (y - spot[1]) ** 2)))
+        # muted: the paint covers the outer face, these colours show on the inner face once the plate has fallen
+        c = mix(L(0.42, 0.74, 0.26), L(0.12, 0.38, 0.14), ss(0.25, 0.75, band))
+        c = mix(L(0.66, 0.90, 0.42), c, ss(0.05, 0.42, sqrt((x - spot[0]) ** 2 + (y - spot[1]) ** 2)))
         return mix(c, P_MID, ss(0.82, 1.0, rr))
     return fn
 
@@ -144,10 +146,15 @@ def sac(b):
     rad = [egg_r(CZ - EH * cos(pi * (i + 0.5) / k)) * 0.80 for i in range(k)]
 
     def col(t, th, co):
-        band = ss(0.3, 0.7, 0.5 + 0.5 * cos(3 * th + 11 * t))     # spiral bands: the coiled shape of what grows inside
-        c = mix(L(0.22, 0.60, 0.20), L(0.50, 0.90, 0.26), band)
-        return mix(c, L(0.80, 1.0, 0.45), 0.55 * ss(0.72, 1.0, t))
-    b.tube(pts, rad, 'core', col, n=16, mat=GLOWSKIN, capk=0.3)
+        # no paint view sees the sac, so its vertex colours carry the painted look: deep green coils (the shape of
+        # what grows inside), thin pale veins, dark toward the nest, a lighter crown
+        band = ss(0.3, 0.7, 0.5 + 0.5 * cos(3 * th + 11 * t))
+        c = mix(L(0.10, 0.30, 0.12), L(0.30, 0.62, 0.18), band)
+        c = mix(c, L(0.62, 0.84, 0.34), 0.7 * ss(0.80, 0.97, 0.5 + 0.5 * cos(5 * th - 23 * t)))
+        c = mix(c, L(0.86, 0.66, 0.26), 0.5 * ss(0.90, 1.0, 0.5 + 0.5 * cos(2 * th + 31 * t)))
+        c = mix(c, L(0.05, 0.14, 0.08), 0.55 * ss(0.55, 0.0, t))
+        return mix(c, L(0.58, 0.86, 0.36), 0.40 * ss(0.78, 1.0, t))
+    b.tube(pts, rad, 'core', col, n=28, k=30, mat=SAC, capk=0.3)
 
 # ------------------------------------------------------------------ nest
 def P(az, r, z):
@@ -350,6 +357,36 @@ def hatch(f):
     fk['vineL'] = (tilt(AZL, 20 * push + 2 * shake * sin(f * 2.6)), (0, 0, 0))
     fk['vineR'] = (tilt(AZR, 20 * push + 2 * shake * sin(f * 2.6 + 1)), (0, 0, 0))
     return fk, planted, scales
+
+# ------------------------------------------------------------------ paint views
+# The egg is not mirror-symmetric (plate pattern, the glowing plate, the front vine), so the side paint must not be
+# mirrored onto the far half: that would paint a second glowing plate and seams across the plates there. The far
+# half gets its own paint view 'back' (seen from +Y) instead.
+import json
+import unitkit as _kit
+_set_views, _write_jobs = _kit.set_views, _kit.write_jobs
+
+def _views(ob, limb_bones):
+    _set_views(ob, limb_bones)
+    for n in ('side', 'side_body'):
+        VIEWS[n] = VIEWS[n][:5] + (False,) + VIEWS[n][6:]
+    _, up, cr_, cu, w, _, _ = VIEWS['side']
+    VIEWS['back'] = (V((-1, 0, 0)), up, -cr_, cu, w, False, False)
+
+def _jobs(unit):
+    back = VIEWS.pop('back')
+    _write_jobs(unit)
+    VIEWS['back'] = back
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'flow', 'jobs_paint.json')
+    jobs = json.load(open(path))
+    side = jobs['paint_side']
+    jobs['paint_back'] = {'ref': [r.replace('ref_side.png', 'ref_back.png') for r in side['ref']],
+                          'prompt': side['prompt'].replace('an exact side view', 'an exact view of the far side')
+                          .replace(' one translucent plate with a bright green glow and a curled shape inside,', '')
+                          .replace('Flat even', 'This far side shows only ordinary green plates: no translucent or glowing plate, '
+                                   'no window, nothing inside the egg visible, and the seams run exactly where the render has them. Flat even')}
+    json.dump(jobs, open(path, 'w'), indent=1)
+_kit.set_views, _kit.write_jobs = _views, _jobs
 
 UNIT = dict(
     slug='grove_larva_egg',
