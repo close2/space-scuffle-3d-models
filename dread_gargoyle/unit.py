@@ -10,22 +10,22 @@ GLOWC = L(0.92, 0.10, 0.07)
 MATS = [
     dict(name='Stone', rough=0.62, coat=0.08),
     dict(name='Cloth', rough=0.85, coat=0.0),
-    dict(name='Glow', color=GLOWC, emit=1.2, rough=0.3),
+    dict(name='Glow', color=GLOWC, emit=0.7, rough=0.3),
     dict(name='Membrane', rough=0.72, coat=0.05),
-    dict(name='Armour', rough=0.45, coat=0.15, metallic=0.5),
+    dict(name='Armour', rough=0.5, coat=0.1, metallic=0.25),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.4, coat=0.3, tile=0.35),
     dict(name='Bone', rough=0.55, coat=0.1),
 ]
 STONEM, CLOTHM, GLOWM, MEMBM, ARMM, HORNM, BONEM = range(7)
 
-STONE = L(0.34, 0.34, 0.37); STONE_L = L(0.54, 0.54, 0.57); STONE_D = L(0.185, 0.185, 0.21); CRACK = L(0.09, 0.09, 0.11)
-ARM = L(0.21, 0.20, 0.21); ARM_D = L(0.12, 0.115, 0.12); STEEL = L(0.56, 0.55, 0.54)
-RED = L(0.50, 0.10, 0.10); RED_D = L(0.28, 0.05, 0.06)
+STONE = L(0.39, 0.39, 0.44); STONE_L = L(0.60, 0.60, 0.66); STONE_D = L(0.25, 0.25, 0.29); CRACK = L(0.14, 0.14, 0.17)
+ARM = L(0.27, 0.26, 0.27); ARM_D = L(0.17, 0.165, 0.17); STEEL = L(0.70, 0.69, 0.68)
+RED = L(0.62, 0.13, 0.13); RED_D = L(0.38, 0.07, 0.08)
 LEATH = L(0.40, 0.24, 0.15); LEATH_D = L(0.22, 0.13, 0.09)
 BONE = L(0.90, 0.83, 0.62); BONE_D = L(0.55, 0.47, 0.32)
 HORNC = L(0.74, 0.66, 0.50); HORN_D = L(0.22, 0.19, 0.17)
-MEMB = L(0.27, 0.25, 0.26); MEMB_D = L(0.15, 0.14, 0.15); MEMB_R = L(0.31, 0.22, 0.21)   # charcoal, as the paint
-WBONE = L(0.19, 0.19, 0.215); WBONE_L = L(0.38, 0.38, 0.42)
+MEMB = L(0.36, 0.33, 0.34); MEMB_D = L(0.23, 0.21, 0.22); MEMB_R = L(0.42, 0.29, 0.27)   # charcoal with a brown-red cast
+WBONE = L(0.23, 0.23, 0.26); WBONE_L = L(0.41, 0.41, 0.46)
 MOUTH = L(0.30, 0.03, 0.04)
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 d = radians
@@ -33,11 +33,11 @@ d = radians
 # ------------------------------------------------------------------ bulk: every body part is built in the old slim
 # coordinates and passes through a transform on the way into the mesh (and its bones likewise): G widens and deepens
 # the whole body, about(c, k) also enlarges a part (head, forearm, shin, pauldron) about its joint c.
-SX, SY = 1.24, 1.12
+SX, SY, ZUP = 1.30, 1.18, 0.22        # ZUP lifts the whole unit to its hover height
 
 def G(p):
     p = V(p)
-    return V((p.x * SX, p.y * SY, p.z))
+    return V((p.x * SX, p.y * SY, p.z + ZUP))
 
 def about(c, k):
     c = V(c)
@@ -51,28 +51,12 @@ _xf = [G]
 def bone(name, head, tail, parent, s=1):
     unitkit.bone(name, _xf[0](head), _xf[0](tail), parent, s)
 
-# Framing: the kit frames on the largest extent, which is the wing span; the game camera sees the span at about two
-# thirds of its length, so the span counts less when run() asks (the paint views keep the true bounds).
-FRAME = 0.80
-_bounds = unitkit.bounds
-
-def _frame_bounds(ob):
-    lo, hi = _bounds(ob)
-    if sys._getframe(1).f_code.co_name == 'run':
-        c, h = (lo + hi) / 2, (hi - lo) / 2
-        h.y *= FRAME
-        lo, hi = c - h, c + h
-    return lo, hi
-unitkit.bounds = _frame_bounds
-
-# Paint reference without wings (`unit.sh dread_gargoyle refviews sidenowing`): from the side the wings are an edge-on
-# streak that makes Flow redraw the whole view, so the 'side' reference alone is rendered again with them masked out.
-# The view framing and all other references stay as the normal `refviews` run made them.
+# Paint reference without wings: from the side the wings are an edge-on streak that makes Flow redraw the whole view,
+# so after the normal references the 'side' one is rendered again with the wings masked out.
 _refviews = unitkit.render_refviews
 
 def _refviews_side_nowing(ob, cam):
-    if 'sidenowing' not in unitkit.ARGS:
-        return _refviews(ob, cam)
+    _refviews(ob, cam)
     keep = dict(unitkit.VIEWS)
     vg = ob.vertex_groups.new(name='paint_wings')
     idx = {g.index for g in ob.vertex_groups if g.name.startswith('wing')}
@@ -82,6 +66,7 @@ def _refviews_side_nowing(ob, cam):
     unitkit.VIEWS.clear(); unitkit.VIEWS['side'] = keep['side']
     _refviews(ob, cam)
     unitkit.VIEWS.clear(); unitkit.VIEWS.update(keep)
+    unitkit.strip([os.path.join(unitkit.OUT, 'paint', 'ref_%s.png' % n) for n in keep], os.path.join(unitkit.OUT, 'paint', 'refs.jpg'), 800, 2)
 unitkit.render_refviews = _refviews_side_nowing
 
 def perp(v, a):
@@ -142,7 +127,7 @@ RUNES = [[[(-0.9, 0.7), (0.0, 0.1), (0.9, 0.8)], [(0.0, 0.1), (-0.1, -0.9)]],
          [[(-0.8, -0.8), (0.8, 0.8)], [(-0.8, 0.8), (0.8, -0.8)]],
          [[(-0.9, 0.5), (-0.2, 0.9), (0.3, 0.1), (0.9, 0.4)], [(-0.5, -0.8), (0.6, -0.6)]]]
 
-def rune(b, c, n, sz, bone_, kind=0, w=0.011):
+def rune(b, c, n, sz, bone_, kind=0, w=0.007):
     """Angular glowing strokes lying on a surface with normal n."""
     c, n = V(c), V(n).normalized()
     u = perp(Z if abs(n.z) < 0.9 else X, n)
@@ -165,7 +150,7 @@ def skull(b, c, n, r, bone_, up=Z, horns=False):
             b.spine(p, p + sd * sg * r * 0.9 + u * r * 0.9, r * 0.3, bone_, c0=BONE_D, c1=BONE, mat=BONEM)
     b.blob(c + n * r * 0.88 - u * r * 0.22, u * r * 0.14, r * 0.10, r * 0.12, bone_, CRACK, up=n, n=6, k=4, mat=BONEM)
 
-def sheet(b, P, k, m, wf, cf, mat, th=0.008, size=(1.0, 1.0)):
+def sheet(b, P, k, m, wf, cf, mat, th=0.02, size=(1.0, 1.0)):
     """A two-sided surface P(u, t), u across and t along; wf(u, t) -> bone or weights, cf(u, t, face) -> colour
     with face +1 / -1 for the two sides and 0 for the edges."""
     b.charts.append([2 * size[0], size[1], []])
@@ -277,14 +262,14 @@ def build_torso(b):
            'pelvis', cloth, up=-X, k=11, n=10, mat=CLOTHM, capk=2.0, mod=lambda t, th: 1 + 0.2 * ss(0.6, 1.0, t) * sin(th * 5) * abs(cos(th)))
 
 # ------------------------------------------------------------------ head
-HC = V((0.42, 0, 2.23))
-FD = V((0.93, 0, -0.37)).normalized()       # from the back of the skull to the snout
+HC = V((0.36, 0, 2.27))
+FD = V((0.95, 0, -0.30)).normalized()       # from the back of the skull to the snout
 HU = V((-FD.z, 0, FD.x))                    # crown side
 JP, JT = HC + FD * 0.03 - HU * 0.085, HC + FD * 0.27 - HU * 0.215     # jaw hinge and chin (the jaw hangs open at rest)
 MAW = HC + FD * 0.26 - HU * 0.10
 
 NB = V((0.14, 0, 2.08))      # neck base: the head is enlarged about it
-HEADK = 1.24
+HEADK = 1.30
 
 def build_head(b):
     b.side = 1
@@ -332,17 +317,17 @@ def build_head(b):
                lambda t, th, co: mix(STONE_D, STONE, ss(0.3, 0.9, abs(cos(th)))), up=(0.3, 0.6, -0.4), k=9, n=8, mat=STONEM, capk=2.0)
         # great ridged horn: out and up from the temple, the tip curling in and forward
         hb = HC - FD * 0.02 + HU * 0.125 + Y * 0.095
-        HP = [hb - HU * 0.03, hb + V((-0.03, 0.09, 0.15)), hb + V((-0.05, 0.13, 0.33)), hb + V((0.0, 0.10, 0.50)), hb + V((0.08, 0.04, 0.60))]
+        HP = [hb - HU * 0.03, hb + V((-0.04, 0.10, 0.11)), hb + V((-0.07, 0.16, 0.26)), hb + V((-0.04, 0.15, 0.40)), hb + V((0.04, 0.08, 0.50))]
         b.blob(hb, (HP[1] - HP[0]).normalized() * 0.05, 0.075, 0.075, 'head', STONE_D, n=10, mat=STONEM)
-        b.tube(HP, [0.062, 0.056, 0.045, 0.028, 0.006], 'head',
+        b.tube(HP, [0.072, 0.066, 0.052, 0.032, 0.006], 'head',
                lambda t, th, co: mix(mix(HORN_D, HORNC, ss(0.05, 0.75, t)), HORN_D, 0.45 * sin(t * pi * 11) ** 2 * ss(1.0, 0.5, t)),
                n=10, k=34, mat=HORNM, capk=2.0, mod=lambda t, th: 1 + 0.10 * sin(t * pi * 11) ** 2 * ss(1.0, 0.6, t))
     b.side = 1
     _xf[0] = G
 
 # ------------------------------------------------------------------ arms
-SH, EL, WRI, HT = V((0.07, 0.50, 1.97)), V((0.02, 0.69, 1.56)), V((0.25, 0.71, 1.22)), V((0.37, 0.68, 0.98))
-ARMK, LEGK, PAULK = 1.22, 1.14, 1.08       # enlargement of forearm and hand, shin and foot, pauldron
+SH, EL, WRI, HT = V((0.06, 0.52, 1.97)), V((0.00, 0.80, 1.55)), V((0.20, 0.90, 1.15)), V((0.30, 0.88, 0.90))
+ARMK, LEGK, PAULK = 1.38, 1.24, 1.22       # enlargement of forearm and hand, shin and foot, pauldron
 PA_C, PA_H, PA_A, PA_B = V((0.07, 0.60, 2.08)), V((0.0, 0.27, -0.10)), 0.25, 0.17       # main pauldron ellipsoid
 
 def build_arm(b, s):
@@ -353,7 +338,7 @@ def build_arm(b, s):
     bone(ua, SH, EL, 'chest', s)
     out = perp(Y, EL - SH)
     b.blob(SH, (0, 0.05, -0.05), 0.18, 0.18, ua, stone(0.3, 0.8), n=12, mat=STONEM)
-    b.seg(SH, EL, [(0, (0.16, 0.17)), (0.35, (0.175, 0.185)), (0.8, (0.14, 0.145)), (1, (0.13, 0.13))], 10, ua, stone(0.15, 0.9),
+    b.seg(SH, EL, [(0, (0.18, 0.19)), (0.35, (0.20, 0.21)), (0.8, (0.16, 0.165)), (1, (0.14, 0.14))], 10, ua, stone(0.15, 0.9),
           up=out, n=14, e=2.3, mat=STONEM)
     _xf[0] = about(EL, ARMK)
     bone(fa, EL, WRI, ua, s); bone(ha, WRI, HT, fa, s)
@@ -415,15 +400,18 @@ def build_pauldron(b, s):
         p, n = ell(PA_C, PA_H, PA_A, PA_B, up, -0.35, 0.50, 0.75)
         u = perp(Z, n)
         r = u.cross(n)
+        # (on a bone of its own that counts as a limb: the body-only side paint view, which is mirrored onto both
+        # shoulders, then shows a plain pauldron and the left shoulder gets no painted skull)
+        bone('trophy', PA_C, PA_C + Z * 0.2, 'chest')
         for sg in (1, -1):
             a, c = p + n * 0.015 + (r * sg + u * 0.55) * 0.16, p + n * 0.015 - (r * sg + u * 0.55) * 0.16
-            b.tube([a, c], [0.022, 0.022], 'chest', lambda t, th, co: mix(BONE_D, BONE, ss(-0.3, 0.6, sin(th))), n=6, mat=BONEM,
+            b.tube([a, c], [0.022, 0.022], 'trophy', lambda t, th, co: mix(BONE_D, BONE, ss(-0.3, 0.6, sin(th))), n=6, mat=BONEM,
                    mod=lambda t, th: 1 + 0.7 * max(ss(0.12, 0.0, t), ss(0.88, 1.0, t)), k=9)
-        skull(b, p + n * 0.05, n, 0.085, 'chest')
+        skull(b, p + n * 0.05, n, 0.085, 'trophy')
     _xf[0] = G
 
 # ------------------------------------------------------------------ legs
-HIP, KNEE, ANK, TOE = V((0.0, 0.20, 1.28)), V((0.18, 0.30, 0.95)), V((0.02, 0.30, 0.61)), V((0.20, 0.31, 0.44))
+HIP, KNEE, ANK, TOE = V((0.0, 0.21, 1.28)), V((0.11, 0.31, 0.88)), V((0.07, 0.32, 0.52)), V((0.21, 0.33, 0.33))
 
 def build_leg(b, s):
     b.side = s
@@ -434,7 +422,7 @@ def build_leg(b, s):
     td = (KNEE - HIP).normalized()
     fr = perp(V((1, 0.25, 0.3)), td)            # front-outer face of the thigh
     b.blob(HIP, td * 0.08, 0.20, 0.20, th_, stone(0.2, 0.7), n=12, mat=STONEM)
-    b.seg(HIP, KNEE, [(0, (0.19, 0.20)), (0.3, (0.20, 0.21)), (0.85, (0.15, 0.155)), (1, (0.135, 0.135))], 10, th_, stone(0.15, 0.9),
+    b.seg(HIP, KNEE, [(0, (0.21, 0.22)), (0.3, (0.225, 0.235)), (0.85, (0.17, 0.175)), (1, (0.15, 0.15))], 10, th_, stone(0.15, 0.9),
           up=fr, n=14, e=2.3, mat=STONEM)
     # cuisse plate on the thigh, a red strap around it
     b.tube([HIP.lerp(KNEE, 0.10) + fr * 0.165, HIP.lerp(KNEE, 0.5) + fr * 0.185, HIP.lerp(KNEE, 0.88) + fr * 0.14],
@@ -468,16 +456,17 @@ def build_leg(b, s):
 # ------------------------------------------------------------------ wings
 # The wings are built in their final place (no bulk transform): laid out flat in (span, height) as in the keyframe's
 # front view, then tilted back so the membranes face up and forward toward the game camera, raised and swept a little.
-WR_ = V((-0.27, 0.22, 2.04))        # shoulder joint on the back
-WTILT, WDIH, WSWEEP = -34, 12, 12   # degrees: top edge back / tips up / tips back
+WR_ = V((-0.36, 0.26, 2.04 + ZUP))        # shoulder joint on the back
+WTILT, WDIH, WSWEEP = -46, 10, 6    # degrees: top edge back / tips up / tips back
+WS = 0.90                           # size of the wing against the body
 WM = Rz(radians(WSWEEP)) @ Rx(radians(WDIH)) @ Ry(radians(WTILT))
 
 def W(span, h, x=0.0):
-    return WR_ + (WM @ V((x, span, h)))
+    return WR_ + (WM @ (V((x, span, h)) * WS))
 
 WE = W(0.70, 0.50, -0.05)           # elbow
 WW = W(1.30, 1.00)                  # wrist, the top of the wing
-WBODY = V((-0.24, 0.20, 1.50))
+WBODY = V((-0.33, 0.22, 1.50 + ZUP))
 FING = [[WW, W(2.00, 1.02), W(2.55, 0.72), W(2.90, 0.12)],
         [WW, W(1.85, 0.62), W(2.25, 0.12), W(2.42, -0.45)],
         [WW, W(1.62, 0.42), W(1.82, -0.08), W(1.85, -0.60)],
@@ -507,7 +496,7 @@ def build_wing(b, s):
     b.tube([WW + WM @ V((0, 0, 0.03)), WW + WM @ V((0.02, -0.03, 0.18)), WW + WM @ V((0.03, 0.03, 0.33)), WW + WM @ V((0.03, 0.14, 0.42))],
            [0.075, 0.065, 0.042, 0.006], w2, lambda t, th, co: mix(HORN_D, HORNC, ss(0.0, 0.7, t)), k=13, n=8, mat=HORNM, capk=2.0)
     for i, f in enumerate(FING):
-        r0 = 0.066 - 0.004 * i
+        r0 = 0.078 - 0.004 * i
         b.tube(f, [r0, r0 * 0.8, r0 * 0.62, r0 * 0.42], fw, wcol, k=31, n=8, mat=STONEM, capk=1.0, mod=knuck, up=X)
         tip, dr = curves[i][-1], (curves[i][-1] - curves[i][-4]).normalized()
         b.spine(tip - dr * 0.02, tip + dr * 0.32 + V((0.0, -0.05, -0.03)), 0.045, w4, c0=HORN_D, c1=HORNC,
@@ -574,7 +563,7 @@ def fly(f):
     """Flapping flight, one beat per loop: the body leans into the motion and rises on the downstroke, the wing
     joints follow the shoulder one after the other, legs, arms and cloth trail and swing behind the beat."""
     w = 2 * pi * (f % NF) / NF
-    lean = 20 + 3.0 * sin(w - 0.9)
+    lean = 12 + 3.0 * sin(w - 0.9)
     fk = {
         'pelvis': (Ry(d(lean)), (0.03 * sin(w - 1.2), 0, -0.09 * sin(w - 0.35))),
         'spine': (Ry(d(2.5 * sin(w - 0.6))),),
@@ -686,8 +675,9 @@ UNIT = dict(
     paint_style='cracked black-grey stone skin, dark iron armour plates with worn steel rims and glowing red runes, bone-coloured skulls, spikes, fangs and claws, ridged tan horns, dark red cloth wraps and tattered loincloth, charcoal leathery wing membranes with torn edges on dark jointed wing bones, glowing red eyes.',
     build=build,
     materials=MATS,
-    limb_bones=('uarm', 'farm', 'hand', 'thigh', 'shin', 'foot', 'wing'),
+    limb_bones=('uarm', 'farm', 'hand', 'thigh', 'shin', 'foot', 'wing', 'trophy'),
     legs=[],
+    frame=((0.0, 0.0, 1.95), 3.5),     # the body, not the 5 wide wingspan
     clips={'Walk': dict(frames=NF, pose=fly, loop=True, travel=TRAVEL),
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
     fx=dict(clip='Attack', color=FXC, trails=trails()),
