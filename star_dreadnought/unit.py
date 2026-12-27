@@ -28,10 +28,13 @@ MATS = [dict(name='Plate', rough=0.55, coat=0.1, metallic=0.3),
         dict(name='Flame', emit=1.0, rough=0.3, paint=False),
         dict(name='Ember', color=EMBER, emit=2.6, rough=0.3)]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
-ZC = 1.75            # height of the hull's axis: the belly guns hang about 1.25 above the ground
+ZC = 1.60            # height of the hull's axis above the ground
 HH = V((0, 0, ZC))
-SY = 0.50            # centre line of a sponson
-TOP = ZC + 0.315     # top face of the sponson armour
+SY = 0.58            # centre line of a sponson: the ship is about 1.8 wide and 4 long
+AW = 0.30            # half width of a sponson's armour
+TOP = ZC + 0.36      # top face of the sponson armour
+DECK = TOP - 0.07    # floor of the trench between the sponsons
+TY = SY + 0.06       # line of the top turrets and cranes
 
 # ------------------------------------------------------------------ helpers
 def octf(c):
@@ -118,53 +121,52 @@ def build_core(b):
     bone('hull', HH, HH + X * 0.5, 'root')
     # central hull: grey, panelled along its length
     def core_col(t, th, co):
-        seam = min(abs((co.x * 3.1) % 1.0 - 0.5), 0.5)
         c = mix(GREY_D, GREY, 0.55 + 0.25 * (int(co.x * 3.1 + 10) % 2))
         return mix(c, DARK, 0.5 * ss(0.3, 0.9, -sin(th)))
-    ftube(b, [(-1.30, 0, ZC - 0.03), (-1.26, 0, ZC - 0.03), (-0.6, 0, ZC - 0.03), (0.2, 0, ZC - 0.03), (1.0, 0, ZC - 0.03),
-            (1.26, 0, ZC - 0.03), (1.30, 0, ZC - 0.03)],
-           [(0.26, 0.24), (0.30, 0.28)] + [(0.30, 0.28)] * 3 + [(0.30, 0.28), (0.26, 0.24)], 'hull', core_col, n=24, mod=CHAM,
+    zc = ZC - 0.03
+    ftube(b, [(-1.30, 0, zc), (-1.26, 0, zc), (-0.6, 0, zc), (0.2, 0, zc), (1.0, 0, zc), (1.26, 0, zc), (1.30, 0, zc)],
+           [(0.32, 0.28), (0.36, 0.32)] + [(0.36, 0.32)] * 3 + [(0.36, 0.32), (0.32, 0.28)], 'hull', core_col, n=24, mod=CHAM,
            capk=0.03)
     # keel: a rust-brown spine under the hull
-    xs(b, -1.2, 1.25, 0, ZC - 0.33, 0.14, 0.06, 'hull', worn(RUST), shape='box')
+    xs(b, -1.2, 1.25, 0, ZC - 0.37, 0.22, 0.06, 'hull', worn(RUST), shape='box')
     for i in range(6):
-        xs(b, -1.0 + 0.4 * i, -0.82 + 0.4 * i, 0, ZC - 0.385, 0.10, 0.03, 'hull', worn(GREY_D), shape='box', mat=GUN)
+        xs(b, -1.0 + 0.4 * i, -0.82 + 0.4 * i, 0, ZC - 0.43, 0.16, 0.03, 'hull', worn(GREY_D), shape='box', mat=GUN)
     # deck: a raised grey spine with machinery between the sponsons
-    D = ZC + 0.25
-    xs(b, 0.92, 1.26, 0, D + 0.03, 0.22, 0.045, 'hull', worn(GREY), shape='cham')
-    xs(b, 0.98, 1.20, 0, D + 0.085, 0.13, 0.025, 'hull', worn(GREY_L, 0.1), shape='box')
-    xs(b, 0.48, 0.90, 0, D + 0.02, 0.20, 0.035, 'hull', worn(RUST), shape='box')
+    D = DECK
+    xs(b, 0.92, 1.26, 0, D + 0.05, 0.29, 0.07, 'hull', worn(GREY), shape='cham')
+    xs(b, 0.98, 1.20, 0, D + 0.135, 0.20, 0.035, 'hull', worn(GREY_L, 0.1), shape='box')
+    xs(b, 0.48, 0.90, 0, D + 0.03, 0.28, 0.05, 'hull', worn(RUST), shape='box')
     for s in (1, -1):
-        b.tube([(0.50, 0.11 * s, D + 0.06), (0.56, 0.11 * s, D + 0.10), (0.80, 0.11 * s, D + 0.10), (0.88, 0.11 * s, D + 0.06)],
-               [0.03] * 4, 'hull', mix(RUST, GREY, 0.4), n=8, mat=GUN)
-        rod(b, (0.62, 0.035 * s, D + 0.065), (0.76, 0.035 * s, D + 0.065), 0.022, 'hull', RUST, n=8)
-    xs(b, 0.02, 0.46, 0, D + 0.04, 0.21, 0.055, 'hull', worn(GREY), shape='cham')
-    xs(b, 0.10, 0.38, 0, D + 0.10, 0.12, 0.02, 'hull', worn(GREY_D), shape='box', mat=GUN)
+        b.tube([(0.50, 0.17 * s, D + 0.08), (0.56, 0.17 * s, D + 0.15), (0.80, 0.17 * s, D + 0.15), (0.88, 0.17 * s, D + 0.08)],
+               [0.045] * 4, 'hull', mix(RUST, GREY, 0.4), n=8, mat=GUN)
+        rod(b, (0.60, 0.055 * s, D + 0.095), (0.78, 0.055 * s, D + 0.095), 0.034, 'hull', RUST, n=8)
+    xs(b, 0.02, 0.46, 0, D + 0.07, 0.29, 0.09, 'hull', worn(GREY), shape='cham')
+    xs(b, 0.10, 0.38, 0, D + 0.17, 0.19, 0.03, 'hull', worn(GREY_D), shape='box', mat=GUN)
     for i in range(5):                                   # vent slats
-        slab(b, (0.14 + 0.05 * i, -0.09, D + 0.122), (0.14 + 0.05 * i, 0.09, D + 0.122), 0.012, 0.008, 'hull', GREY_L, shape='box',
+        slab(b, (0.14 + 0.05 * i, -0.14, D + 0.205), (0.14 + 0.05 * i, 0.14, D + 0.205), 0.014, 0.012, 'hull', GREY_L, shape='box',
              bev=0.004, n=6)
-    xs(b, -0.20, 0.0, 0, D + 0.06, 0.17, 0.075, 'hull', worn(GREY_L, 0.1), shape='cham')
-    xs(b, -0.16, -0.04, 0, D + 0.145, 0.09, 0.02, 'hull', worn(GREY_D), shape='box', mat=GUN)
-    xs(b, -1.25, -0.95, 0, D + 0.04, 0.24, 0.06, 'hull', worn(GREY), shape='cham')
+    xs(b, -0.20, 0.0, 0, D + 0.10, 0.27, 0.12, 'hull', worn(GREY_L, 0.1), shape='cham')
+    xs(b, -0.16, -0.04, 0, D + 0.235, 0.15, 0.03, 'hull', worn(GREY_D), shape='box', mat=GUN)
+    xs(b, -1.25, -0.95, 0, D + 0.06, 0.30, 0.09, 'hull', worn(GREY), shape='cham')
     for s in (1, -1):
-        xs(b, -1.22, -0.98, 0.10 * s, D + 0.11, 0.07, 0.03, 'hull', worn(GREY_D), shape='box', mat=GUN)
+        xs(b, -1.22, -0.98, 0.15 * s, D + 0.17, 0.10, 0.04, 'hull', worn(GREY_D), shape='box', mat=GUN)
 
 def build_nose(b):
     """The singularity cannon between the nose pods: a tall grey frame, a rust collar and the barrel on its bone."""
     b.side = 1
     bone('cannon', (1.40, 0, ZC - 0.02), (1.85, 0, ZC - 0.02), 'hull')
     for s in (1, -1):                                    # two bracket frames flanking the barrel
-        for x0, x1, k in ((1.24, 1.40, 1.0), (1.46, 1.60, 0.9)):
-            xs(b, x0, x1, 0.185 * s, ZC - 0.02, 0.065, 0.40 * k, 'hull', worn(GREY, 0.35), shape='cham', bev=0.025)
-        xs(b, 1.22, 1.62, 0.20 * s, ZC - 0.02, 0.04, 0.30, 'hull', worn(GREY_D), shape='box', mat=GUN)
-    xs(b, 1.20, 1.50, 0, ZC + 0.31, 0.16, 0.05, 'hull', worn(RUST), shape='box')
-    xs(b, 1.20, 1.50, 0, ZC - 0.35, 0.16, 0.05, 'hull', worn(RUST), shape='box')
+        for x0, x1, k in ((1.28, 1.48, 1.0), (1.54, 1.72, 0.9)):
+            xs(b, x0, x1, 0.215 * s, ZC - 0.02, 0.08, 0.50 * k, 'hull', worn(GREY, 0.35), shape='cham', bev=0.03)
+        xs(b, 1.22, 1.74, 0.23 * s, ZC - 0.02, 0.05, 0.38, 'hull', worn(GREY_D), shape='box', mat=GUN)
+    xs(b, 1.20, 1.52, 0, ZC + 0.40, 0.20, 0.06, 'hull', worn(RUST), shape='box')
+    xs(b, 1.20, 1.52, 0, ZC - 0.44, 0.20, 0.06, 'hull', worn(RUST), shape='box')
     c = lambda x: (x, 0, ZC - 0.02)
-    slab(b, c(1.30), c(1.56), 0.215, 0.215, 'cannon', worn(RUST, 0.15), shape='cyl', n=20, mat=GUN)
-    slab(b, c(1.52), c(1.66), 0.19, 0.19, 'cannon', worn(GREY_D, 0.4), shape='cyl', n=20, mat=GUN)
-    slab(b, c(1.62), c(1.84), 0.165, 0.165, 'cannon', worn(GREY, 0.4), shape='cyl', n=20, mat=GUN)
-    slab(b, c(1.78), c(1.87), 0.185, 0.185, 'cannon', worn(GREY_L, 0.2), shape='cyl', n=20, mat=GUN)
-    b.blob(c(1.868), X * 0.012, 0.125, 0.125, 'cannon', BLACK, up=Z, n=16, k=5, mat=GUN)
+    slab(b, c(1.30), c(1.62), 0.235, 0.235, 'cannon', worn(RUST, 0.15), shape='cyl', n=20, mat=GUN)
+    slab(b, c(1.58), c(1.76), 0.215, 0.215, 'cannon', worn(GREY_D, 0.4), shape='cyl', n=20, mat=GUN)
+    slab(b, c(1.72), c(1.96), 0.19, 0.19, 'cannon', worn(GREY, 0.4), shape='cyl', n=20, mat=GUN)
+    slab(b, c(1.90), c(2.00), 0.215, 0.215, 'cannon', worn(GREY_L, 0.2), shape='cyl', n=20, mat=GUN)
+    b.blob(c(1.998), X * 0.014, 0.145, 0.145, 'cannon', BLACK, up=Z, n=16, k=5, mat=GUN)
 
 def build_sponson(b, s):
     """One sponson: dark structure, armour bands, belt lights, the nose pod."""
@@ -173,212 +175,228 @@ def build_sponson(b, s):
     def base_col(t, th, co):
         c = mix(GREY_D, RUST, 0.25 + 0.2 * (int(co.x * 5 + 20) % 2))
         return mix(c, DARK, 0.4 * ss(0.2, 0.9, ZC - 0.2 - co.z))
-    ftube(b, [(-1.24, SY, ZC - 0.02), (-1.20, SY, ZC - 0.02), (-0.4, SY, ZC - 0.02), (0.4, SY, ZC - 0.02), (1.22, SY, ZC - 0.02),
-            (1.26, SY, ZC - 0.02)], [(0.21, 0.28)] + [(0.24, 0.31)] * 4 + [(0.21, 0.28)], 'hull', base_col, n=24, mod=CHAM,
-           capk=0.03, mat=GUN)
+    zs = ZC - 0.03
+    ftube(b, [(-1.24, SY, zs), (-1.20, SY, zs), (-0.4, SY, zs), (0.4, SY, zs), (1.22, SY, zs), (1.26, SY, zs)],
+          [(0.24, 0.34)] + [(0.27, 0.37)] * 4 + [(0.24, 0.34)], 'hull', base_col, n=24, mod=CHAM, capk=0.03, mat=GUN)
     for i, (x1, x0, col) in enumerate(BANDS):
-        hz = 0.215
-        xs(b, x0, x1, SY, ZC + 0.10, 0.27, hz, 'hull', worn(col), shape='cham', bev=0.018)
+        r = 0.018 if col is BLUE else (-0.012 if col is GREY else 0.0)      # blue collars stand proud, grey plates sit low
+        xs(b, x0, x1, SY, ZC + 0.11 + r * 0.3, AW + r, 0.25 + r * 0.7, 'hull', worn(col), shape='cham', bev=0.022)
         if col is not GREY:                              # the armour's lower lip under the gun belt
-            xs(b, x0 + 0.02, x1 - 0.02, SY + 0.01, ZC - 0.295, 0.262, 0.045, 'hull', worn(mix(col, YEL_D if col is YEL else BLUE_D, 0.5)),
-               shape='box', bev=0.015)
-        for x in (x0 + 0.045, x1 - 0.045):               # rivets: deck edge and flank
-            rivet(b, (x, SY + 0.12, TOP), Z, 'hull')
-            rivet(b, (x, SY - 0.12, TOP), Z, 'hull')
-            rivet(b, (x, SY + 0.27, ZC + 0.18), Y, 'hull')
-            rivet(b, (x, SY + 0.27, ZC + 0.0), Y, 'hull')
-            rivet(b, (x, SY + 0.215, ZC + 0.262), (0, 1, 1), 'hull')
+            xs(b, x0 + 0.02, x1 - 0.02, SY + 0.012 + r, ZC - 0.345, AW - 0.01, 0.07, 'hull', worn(mix(col, YEL_D if col is YEL else BLUE_D, 0.4)),
+               shape='cham', bev=0.018)
+        for x in (x0 + 0.05, x1 - 0.05):                 # rivets: deck edge and flank
+            rivet(b, (x, SY + 0.13, TOP + r), Z, 'hull', r=0.018)
+            rivet(b, (x, SY - 0.13, TOP + r), Z, 'hull', r=0.018)
+            rivet(b, (x, SY + AW + r, ZC + 0.20), Y, 'hull', r=0.018)
+            rivet(b, (x, SY + AW + r, ZC - 0.02), Y, 'hull', r=0.018)
     # hazard stripes on the flank of the two middle yellow plates
     for x0 in (0.50, 0.12):
-        xs(b, x0, x0 + 0.26, SY + 0.262, ZC + 0.07, 0.012, 0.055, 'hull', YEL_L, shape='box', bev=0.006, n=8)
+        xs(b, x0, x0 + 0.26, SY + AW - 0.008, ZC + 0.07, 0.012, 0.07, 'hull', YEL_L, shape='box', bev=0.006, n=8)
         for j in range(5):
-            p = V((x0 + 0.035 + 0.05 * j, SY + 0.272, ZC + 0.07))
-            slab(b, p + V((-0.03, 0, -0.05)), p + V((0.03, 0, 0.05)), 0.011, 0.006, 'hull', BLACK, up=Y, shape='box', bev=0.003, n=6)
+            p = V((x0 + 0.035 + 0.05 * j, SY + AW + 0.002, ZC + 0.07))
+            slab(b, p + V((-0.035, 0, -0.062)), p + V((0.035, 0, 0.062)), 0.012, 0.006, 'hull', BLACK, up=Y, shape='box', bev=0.003, n=6)
     # three louvres on the after yellow plate, a hatch on the grey one
     for j in range(3):
-        xs(b, -0.44, -0.32, SY + 0.268, ZC + 0.16 - 0.035 * j, 0.008, 0.009, 'hull', DARK, shape='box', bev=0.004, n=6, mat=GUN)
-    xs(b, -0.17, 0.01, SY + 0.268, ZC + 0.08, 0.01, 0.07, 'hull', worn(GREY_D), shape='box', bev=0.008, n=8, mat=GUN)
+        xs(b, -0.46, -0.30, SY + AW - 0.002, ZC + 0.18 - 0.045 * j, 0.008, 0.012, 'hull', DARK, shape='box', bev=0.004, n=6, mat=GUN)
+    xs(b, -0.18, 0.02, SY + AW - 0.014, ZC + 0.08, 0.01, 0.09, 'hull', worn(GREY_D), shape='box', bev=0.008, n=8, mat=GUN)
     # belt lights between the side guns
     for x in (0.66, 0.26, -0.14, -0.66):
-        xs(b, x - 0.05, x + 0.05, SY + 0.242, ZC - 0.185, 0.008, 0.028, 'hull', CYAN, shape='box', bev=0.004, n=8, mat=GLOW)
+        xs(b, x - 0.06, x + 0.06, SY + 0.267, SGUN_Z, 0.008, 0.034, 'hull', CYAN, shape='box', bev=0.004, n=8, mat=GLOW)
     # nose pod: yellow, tapering to a dark face with lamps; a blue collar and a lower jaw
     def pod_col(t, th, co):
         return mix(YEL_L if t > 0.97 else YEL, YEL_D, 0.45 * ss(0.1, 0.9, -sin(th)))
-    ftube(b, [(1.22, SY, ZC + 0.04), (1.25, SY, ZC + 0.04), (1.50, SY, ZC + 0.04), (1.70, SY, ZC + 0.04), (1.745, SY, ZC + 0.04)],
-           [(0.25, 0.24), (0.275, 0.265), (0.265, 0.255), (0.225, 0.20), (0.20, 0.175)], 'hull', pod_col, n=24, mod=CHAM, capk=0.02)
-    xs(b, 1.50, 1.74, SY + 0.005, ZC - 0.245, 0.215, 0.04, 'hull', worn(YEL_D, 0.2), shape='box', bev=0.015)
-    xs(b, 1.735, 1.762, SY, ZC + 0.04, 0.185, 0.16, 'hull', worn(GREY_D, 0.4), shape='cham', bev=0.008, mat=GUN)
-    for dy, dz, r in ((-0.055, 0.045, 0.072), (0.095, 0.075, 0.036), (0.05, -0.07, 0.045), (-0.07, -0.085, 0.034), (0.125, -0.02, 0.026)):
-        lamp(b, (1.764, SY + dy, ZC + 0.04 + dz), X, r, 'hull')
+    zp = ZC + 0.05
+    ftube(b, [(1.22, SY, zp), (1.25, SY, zp), (1.50, SY, zp), (1.72, SY, zp), (1.77, SY, zp)],
+           [(0.275, 0.28), (0.305, 0.31), (0.295, 0.30), (0.255, 0.235), (0.228, 0.205)], 'hull', pod_col, n=24, mod=CHAM, capk=0.02)
+    xs(b, 1.46, 1.765, SY + 0.005, ZC - 0.31, 0.245, 0.055, 'hull', worn(YEL_D, 0.2), shape='cham', bev=0.018)
+    xs(b, 1.28, 1.74, SY + 0.02, ZC - 0.215, 0.258, 0.03, 'hull', DARK, shape='box', bev=0.01, mat=GUN)   # slot over the jaw
+    xs(b, 1.76, 1.79, SY, zp, 0.21, 0.19, 'hull', worn(GREY_D, 0.4), shape='cham', bev=0.008, mat=GUN)
+    for dy, dz, r in ((-0.062, 0.055, 0.085), (0.105, 0.09, 0.042), (0.055, -0.085, 0.052), (-0.078, -0.105, 0.04), (0.14, -0.025, 0.03)):
+        lamp(b, (1.792, SY + dy, zp + dz), X, r, 'hull')
     for x in (1.30, 1.46):
-        for dy in (-0.12, 0.12):
-            rivet(b, (x, SY + dy, ZC + 0.306), Z, 'hull', color=YEL_L)
-        rivet(b, (x, SY + 0.276, ZC + 0.10), Y, 'hull', color=YEL_L)
+        for dy in (-0.13, 0.13):
+            rivet(b, (x, SY + dy, zp + 0.31), Z, 'hull', r=0.018, color=YEL_L)
+        rivet(b, (x, SY + 0.305, ZC + 0.10), Y, 'hull', r=0.018, color=YEL_L)
     b.side = 1
 
 # ------------------------------------------------------------------ weapons
 TUR_X = (-0.68, 0.26, 0.65)         # top turrets, from the stern forward
 SGUN_X = (-0.40, 0.06, 0.46)        # side guns
 BELLY_X = (-0.10, 0.45, 1.00)       # belly guns
-TUR_H = 0.14                        # barrel axis above the sponson top
-TUR_FWD, TUR_LEN = 0.06, 0.27       # pitch pivot ahead of the yaw axis, barrel length from the pivot
-SGUN_Z, SGUN_Y, SGUN_LEN = ZC - 0.185, SY + 0.275, 0.24
-BELLY_Z, BELLY_LEN = ZC - 0.40, 0.27
+TUR_H = 0.19                        # barrel axis above the sponson top
+TUR_FWD, TUR_LEN = 0.08, 0.37       # pitch pivot ahead of the yaw axis, barrel length from the pivot
+SGUN_Z, SGUN_Y, SGUN_LEN = ZC - 0.21, SY + 0.305, 0.32
+BELLY_Z, BELLY_LEN = ZC - 0.50, 0.35
 tag = lambda s: 'L' if s > 0 else 'R'
 
 def build_guns(b, s):
     b.side = s
     for i, x in enumerate(TUR_X):
         tn, bn = 'tur.%d.%s' % (i, tag(s)), 'tbar.%d.%s' % (i, tag(s))
-        P = V((x, SY, TOP))
+        P = V((x, TY, TOP))
         bone(tn, P, P + Z * 0.2, 'hull', s)
         bone(bn, P + V((TUR_FWD, 0, TUR_H)), P + V((TUR_FWD + 0.25, 0, TUR_H)), tn, s)
-        xs(b, x - 0.15, x + 0.15, SY, TOP + 0.012, 0.15, 0.022, 'hull', worn(YEL if i != 1 else GREY), shape='box', bev=0.012)
-        slab(b, P + Z * 0.02, P + Z * 0.075, 0.095, 0.095, 'hull', worn(GREY, 0.4), up=X, shape='oct', bev=0.012)
-        slab(b, P + V((-0.10, 0, TUR_H)), P + V((0.085, 0, TUR_H)), 0.078, 0.058, tn, worn(GREY_L, 0.2), shape='cham', bev=0.02)
-        slab(b, P + V((-0.105, 0, TUR_H + 0.05)), P + V((0.0, 0, TUR_H + 0.05)), 0.055, 0.035, tn, worn(YEL, 0.4), shape='cham', bev=0.02)
-        b.blob(P + V((TUR_FWD, 0, TUR_H)), Y * 0.07, 0.04, 0.04, bn, GREY_D, up=Z, n=8, k=5, mat=GUN)
-        twin(b, P + V((TUR_FWD, 0, TUR_H)), X, TUR_LEN, bn, gap=0.034, r=0.016)
+        xs(b, x - 0.19, x + 0.19, TY, TOP + 0.02, 0.19, 0.03, 'hull', worn(YEL if i != 1 else GREY), shape='cham', bev=0.015)
+        slab(b, P + Z * 0.03, P + Z * 0.105, 0.135, 0.135, 'hull', worn(GREY, 0.4), up=X, shape='oct', bev=0.016)
+        slab(b, P + V((-0.14, 0, TUR_H)), P + V((0.12, 0, TUR_H)), 0.11, 0.08, tn, worn(GREY_L, 0.2), shape='cham', bev=0.028)
+        slab(b, P + V((-0.15, 0, TUR_H + 0.07)), P + V((0.0, 0, TUR_H + 0.07)), 0.078, 0.05, tn, worn(YEL, 0.4), shape='cham', bev=0.028)
+        b.blob(P + V((TUR_FWD, 0, TUR_H)), Y * 0.10, 0.055, 0.055, bn, GREY_D, up=Z, n=8, k=5, mat=GUN)
+        twin(b, P + V((TUR_FWD, 0, TUR_H)), X, TUR_LEN, bn, gap=0.048, r=0.022)
     for i, x in enumerate(SGUN_X):
         gn = 'sgun.%d.%s' % (i, tag(s))
         Q = V((x, SGUN_Y, SGUN_Z))
         bone(gn, Q, Q + Y * 0.22, 'hull', s)
-        slab(b, Q - Y * 0.05, Q + Y * 0.005, 0.085, 0.066, 'hull', worn(GREY, 0.4), up=Z, shape='oct', bev=0.012)
-        b.blob(Q + Y * 0.005, Y * 0.04, 0.05, 0.045, gn, mix(YEL_D, GREY_D, 0.4), up=Z, n=10, k=6, mat=GUN)
-        twin(b, Q, Y, SGUN_LEN, gn, gap=0.027, r=0.014, across=X)
+        slab(b, Q - Y * 0.07, Q + Y * 0.012, 0.125, 0.10, 'hull', worn(GREY, 0.4), up=Z, shape='oct', bev=0.016)
+        b.blob(Q + Y * 0.012, Y * 0.055, 0.07, 0.062, gn, mix(YEL_D, GREY_D, 0.4), up=Z, n=10, k=6, mat=GUN)
+        twin(b, Q, Y, SGUN_LEN, gn, gap=0.037, r=0.019, across=X)
     for i, x in enumerate(BELLY_X):
         gn = 'belly.%d.%s' % (i, tag(s))
         Q = V((x, SY, BELLY_Z))
         bone(gn, Q, Q + X * 0.22, 'hull', s)
-        slab(b, Q + Z * 0.085, Q + Z * 0.02, 0.07, 0.07, 'hull', worn(GREY, 0.4), up=X, shape='oct', bev=0.012)
-        b.blob(Q, X * 0.06, 0.05, 0.05, gn, GREY_D, up=Z, n=10, k=6, mat=GUN)
-        twin(b, Q, X, BELLY_LEN, gn, gap=0.027, r=0.014)
+        slab(b, Q + Z * 0.12, Q + Z * 0.03, 0.095, 0.095, 'hull', worn(GREY, 0.4), up=X, shape='oct', bev=0.016)
+        b.blob(Q, X * 0.08, 0.068, 0.068, gn, GREY_D, up=Z, n=10, k=6, mat=GUN)
+        twin(b, Q, X, BELLY_LEN, gn, gap=0.037, r=0.019)
     b.side = 1
 
 # ------------------------------------------------------------------ superstructure
-BX = -0.52          # the bridge tower's axis
+BX = -0.55          # the bridge tower's axis
+BK = 1.16           # size of the tower against the first model
 
 def build_bridge(b):
     b.side = 1
-    D = ZC + 0.25
-    bone('radar', (BX - 0.05, 0, D + 0.50), (BX - 0.05, 0, D + 0.62), 'hull')
-    c = lambda z: (BX, 0, D + z)
+    D = DECK
+    k = BK
+    bone('radar', (BX - 0.05 * k, 0, D + 0.46 * k), (BX - 0.05 * k, 0, D + 0.58 * k), 'hull')
+    c = lambda z: V((BX, 0, D + z * k))
+    r2 = lambda a, c_: (a * k, c_ * k)
     # blue octagonal base widening onto the deck, yellow bridge with the window strip, grey cupola
-    ftube(b, [c(0.0), c(0.03), c(0.17), c(0.22)], [(0.36, 0.33), (0.38, 0.35), (0.33, 0.30), (0.27, 0.24)], 'hull',
+    ftube(b, [c(0.0), c(0.03), c(0.19), c(0.25)], [r2(0.36, 0.34), r2(0.38, 0.36), r2(0.33, 0.31), r2(0.26, 0.24)], 'hull',
            lambda t, th, co: mix(BLUE_L if t > 0.6 and t < 0.75 else BLUE, BLUE_D, 0.5 * (int(th / (pi / 4) + 0.5) % 2)),
            n=16, mod=OCT, up=X, capk=0.02)
-    ftube(b, [c(0.20), c(0.24), c(0.36), c(0.40)], [(0.21, 0.24), (0.23, 0.26), (0.20, 0.23), (0.15, 0.18)], 'hull',
+    ftube(b, [c(0.22), c(0.25), c(0.36), c(0.40)], [r2(0.22, 0.27), r2(0.24, 0.29), r2(0.21, 0.26), r2(0.15, 0.20)], 'hull',
            lambda t, th, co: mix(YEL_L if t > 0.9 else YEL, YEL_D, 0.4 * (co.x < BX - 0.05)), n=16, mod=OCT, up=X, capk=0.02)
     for a0 in (-38, -19, 0, 19, 38):                     # window strip round the front
         a = radians(a0)
-        p = V((BX + 0.262 * cos(a), 0.235 * sin(a), D + 0.30))
+        p = V((BX + 0.285 * k * cos(a), 0.245 * k * sin(a), D + 0.305 * k))
         nrm = V((cos(a), sin(a), 0.12)).normalized()
-        slab(b, p - nrm.cross(Z) * 0.036, p + nrm.cross(Z) * 0.036, 0.022, 0.012, 'hull', CYAN, up=nrm, shape='box', bev=0.006, n=8, mat=GLOW)
-    slab(b, V(c(0.39)) + X * 0.04, V(c(0.445)) + X * 0.04, 0.085, 0.085, 'hull', worn(GREY_L, 0.1), up=X, shape='oct', bev=0.02)
-    slab(b, V(c(0.40)) - X * 0.09, V(c(0.455)) - X * 0.09, 0.045, 0.05, 'hull', worn(GREY, 0.3), up=X, shape='box', bev=0.012)
-    for dx, dy, h in ((-0.10, 0.10, 0.34), (0.02, -0.12, 0.26), (-0.13, -0.06, 0.20)):   # antennas
-        rod(b, V(c(0.40)) + V((dx, dy, -0.02)), V(c(0.40)) + V((dx, dy, h)), 0.007, 'hull', GREY_D, n=5)
+        slab(b, p - nrm.cross(Z) * 0.036 * k, p + nrm.cross(Z) * 0.036 * k, 0.026 * k, 0.014 * k, 'hull', CYAN, up=nrm, shape='box', bev=0.006, n=8,
+             mat=GLOW)
+    slab(b, c(0.39) + X * 0.04 * k, c(0.45) + X * 0.04 * k, 0.085 * k, 0.085 * k, 'hull', worn(GREY_L, 0.1), up=X, shape='oct', bev=0.02)
+    slab(b, c(0.40) - X * 0.09 * k, c(0.46) - X * 0.09 * k, 0.045 * k, 0.05 * k, 'hull', worn(GREY, 0.3), up=X, shape='box', bev=0.012)
+    for dx, dy, h in ((-0.10, 0.10, 0.36), (0.02, -0.12, 0.28), (-0.13, -0.06, 0.22)):   # antennas
+        rod(b, c(0.40) + V((dx, dy, -0.02)) * k, c(0.40) + V((dx, dy, h)) * k, 0.010, 'hull', GREY_D, n=5)
     # radar: a bar on a post, symmetric under half a turn
-    R0 = V((BX - 0.05, 0, D + 0.45))
-    rod(b, R0, R0 + Z * 0.085, 0.014, 'radar', GREY_D)
-    slab(b, R0 + V((0, -0.12, 0.10)), R0 + V((0, 0.12, 0.10)), 0.012, 0.03, 'radar', worn(GREY_L, 0.2), shape='box', bev=0.008, n=8)
+    R0 = V((BX - 0.05 * k, 0, D + 0.45 * k))
+    rod(b, R0, R0 + Z * 0.085 * k, 0.018, 'radar', GREY_D)
+    slab(b, R0 + V((0, -0.12, 0.10)) * k, R0 + V((0, 0.12, 0.10)) * k, 0.016, 0.038, 'radar', worn(GREY_L, 0.2), shape='box', bev=0.008, n=8)
     # machinery abaft the bridge: grey blocks stepping down to the engine block
-    xs(b, BX - 0.42, BX - 0.30, 0, D + 0.09, 0.20, 0.09, 'hull', worn(GREY), shape='cham')
+    xs(b, BX - 0.62, BX - 0.44, 0, D + 0.13, 0.27, 0.13, 'hull', worn(GREY), shape='cham')
     for s in (1, -1):
-        xs(b, BX - 0.40, BX - 0.20, 0.30 * s, D + 0.10, 0.045, 0.045, 'hull', worn(GREY_D), shape='box', mat=GUN)
+        xs(b, BX - 0.60, BX - 0.42, 0.36 * s, D + 0.12, 0.06, 0.06, 'hull', worn(GREY_D), shape='box', mat=GUN)
+
+CK = 1.35           # size of the cranes against the first model
 
 def build_crane(b, name, base, yaw):
     """A deck crane: pedestal, yellow cab, A-frame, lattice jib, cable and hook. yaw: degrees the jib points from +X."""
     b.side = 1
     base = V(base)
     R = Rz(radians(yaw)).to_3x3()
-    w = lambda x, y, z: base + R @ V((x, y, z))
+    w = lambda x, y, z: base + R @ V((x, y, z)) * CK
     cn, hn = 'crane.' + name, 'hook.' + name
     tip = w(0.56, 0, 0.30)
     bone(cn, base, base + Z * 0.25, 'hull')
     bone(hn, tip, tip - Z * 0.22, cn)
-    slab(b, base, base + Z * 0.06, 0.10, 0.10, 'hull', worn(GREY, 0.4), up=X, shape='oct', bev=0.012)
-    slab(b, w(0, 0, 0.055), w(0, 0, 0.09), 0.075, 0.075, cn, worn(RUST, 0.2), up=X, shape='cyl', bev=0.01, mat=GUN)
-    slab(b, w(-0.09, 0, 0.14), w(0.05, 0, 0.14), 0.06, 0.055, cn, worn(YEL, 0.35), shape='cham', bev=0.015)
+    slab(b, base, base + Z * 0.08, 0.14, 0.14, 'hull', worn(GREY, 0.4), up=X, shape='oct', bev=0.016)
+    slab(b, w(0, 0, 0.055), w(0, 0, 0.09), 0.10, 0.10, cn, worn(RUST, 0.2), up=X, shape='cyl', bev=0.01, mat=GUN)
+    slab(b, w(-0.09, 0, 0.14), w(0.05, 0, 0.14), 0.08, 0.075, cn, worn(YEL, 0.35), up=Z, shape='cham', bev=0.02)
     top = w(-0.02, 0, 0.36)
     for sy in (1, -1):                                   # A-frame, jib chords
-        rod(b, w(-0.07, 0.05 * sy, 0.18), top, 0.011, cn, mix(YEL_D, RUST, 0.5))
-        rod(b, w(0.04, 0.05 * sy, 0.18), top, 0.011, cn, mix(YEL_D, RUST, 0.5))
-        rod(b, w(0.05, 0.035 * sy, 0.13), tip, 0.009, cn, mix(YEL_D, RUST, 0.6), n=5)
-        rod(b, w(0.05, 0.035 * sy, 0.21), tip, 0.009, cn, mix(YEL_D, RUST, 0.6), n=5)
+        rod(b, w(-0.07, 0.05 * sy, 0.18), top, 0.016, cn, mix(YEL_D, RUST, 0.5))
+        rod(b, w(0.04, 0.05 * sy, 0.18), top, 0.016, cn, mix(YEL_D, RUST, 0.5))
+        rod(b, w(0.05, 0.035 * sy, 0.13), tip, 0.013, cn, mix(YEL_D, RUST, 0.6), n=5)
+        rod(b, w(0.05, 0.035 * sy, 0.21), tip, 0.013, cn, mix(YEL_D, RUST, 0.6), n=5)
     N = 7
     for j in range(N):                                   # lattice: zigzag between the lower and upper chords
         u0, u1 = j / N, (j + 1) / N
         lo = lambda u: w(0.05, 0, 0.13).lerp(tip, u)
         hi = lambda u: w(0.05, 0, 0.21).lerp(tip, u)
-        rod(b, lo(u0) if j % 2 == 0 else hi(u0), hi(u1) if j % 2 == 0 else lo(u1), 0.006, cn, RUST, n=4)
-    rod(b, top, tip, 0.005, cn, DARK, n=4)               # stay
-    b.blob(tip, R @ V((0.025, 0, 0)), 0.03, 0.03, cn, GREY_D, up=Z, n=8, k=5, mat=GUN)
-    rod(b, tip, tip - Z * 0.17, 0.004, hn, DARK, n=4)    # cable, block and hook
-    slab(b, tip - Z * 0.16, tip - Z * 0.215, 0.022, 0.026, hn, worn(YEL, 0.3), up=R @ X, shape='box', bev=0.008, n=8)
-    b.tube([tip - Z * 0.21, tip - Z * 0.25, tip + R @ V((0.022, 0, -0.275)), tip + R @ V((0.04, 0, -0.25))], [0.007] * 4, hn, GREY_D, n=5,
+        rod(b, lo(u0) if j % 2 == 0 else hi(u0), hi(u1) if j % 2 == 0 else lo(u1), 0.009, cn, RUST, n=4)
+    rod(b, top, tip, 0.007, cn, DARK, n=4)               # stay
+    b.blob(tip, R @ V((0.035, 0, 0)), 0.04, 0.04, cn, GREY_D, up=Z, n=8, k=5, mat=GUN)
+    rod(b, tip, tip - Z * 0.23, 0.006, hn, DARK, n=4)    # cable, block and hook
+    slab(b, tip - Z * 0.21, tip - Z * 0.285, 0.03, 0.035, hn, worn(YEL, 0.3), up=R @ X, shape='box', bev=0.008, n=8)
+    b.tube([tip - Z * 0.28, tip - Z * 0.335, tip + R @ V((0.03, 0, -0.37)), tip + R @ V((0.055, 0, -0.335))], [0.010] * 4, hn, GREY_D, n=5,
            k=7, mat=GUN)
 
 # ------------------------------------------------------------------ engines
-EX = -2.06          # the main nozzles' exit plane
-EY, EZ = 0.31, ZC + 0.10
-VA, VB = V((-1.12, 0.52, ZC - 0.26)), V((-1.50, 0.60, ZC - 0.74))     # ventral thruster: root and nozzle exit
+EX = -2.08          # the main nozzles' exit plane
+EY, EZ = 0.40, ZC + 0.13            # upper main nozzles
+EY2, EZ2 = 0.36, ZC - 0.33          # lower engines: darker, slung under the block
+VA, VB = V((-1.12, 0.68, ZC - 0.30)), V((-1.50, 0.80, ZC - 0.78))     # ventral thruster: root and nozzle exit
+
+def nozzle(b, fn, y, z, k, lo):
+    """A stern nozzle of radius 0.245 k at (EX, y, z): bell, glowing throat and a flame on bone fn."""
+    x1 = EX - (0.06 if lo else 0.0)
+    cs = (GREY_D, GREY) if lo else (GREY_D, GREY_L)
+    b.tube([(-1.98, y, z), (-2.03, y, z), (x1 - 0.02, y, z), (x1, y, z)], [0.17 * k, 0.225 * k, 0.245 * k, 0.225 * k], 'hull',
+           lambda t, th, co: mix(cs[0], cs[1], 0.5 * (t > 0.9)), n=20, mat=GUN, caps=(True, False))
+    b.tube([(x1, y, z), (x1 + 0.05, y, z)], [0.225 * k, 0.14 * k], 'hull', DARK, n=20, mat=GUN, caps=(False, False))
+    b.blob((x1 + 0.045, y, z), X * 0.02, 0.15 * k, 0.15 * k, 'hull', FLAME, up=Z, n=16, k=5, mat=FLAMEM)
+    b.blob((x1 + 0.03, y, z), X * 0.02, 0.08 * k, 0.08 * k, 'hull', CCORE, up=Z, n=12, k=5, mat=CORE)
+    b.tube([(x1 + 0.03, y, z), (x1 - 0.07, y, z), (x1 - 0.16, y, z), (x1 - 0.27, y, z)], [0.14 * k, 0.13 * k, 0.08 * k, 0.012], fn, FLAME_G,
+           n=14, k=9, mat=FLAMEM, capk=1.0)
+    b.tube([(x1 + 0.03, y, z), (x1 - 0.05, y, z), (x1 - 0.11, y, z), (x1 - 0.18, y, z)], [0.07 * k, 0.07 * k, 0.045 * k, 0.008], fn, CCORE,
+           n=10, k=7, mat=CORE, capk=1.0)
 
 def build_engines(b):
     b.side = 1
-    z = ZC + 0.04
+    z = ZC + 0.0
     # frames and ribbed neck between the sponsons and the engine block
-    xs(b, -1.34, -1.22, 0, z, 0.74, 0.50, 'hull', worn(GREY, 0.4), shape='cham', bev=0.03)
+    xs(b, -1.34, -1.22, 0, z, 0.88, 0.47, 'hull', worn(GREY, 0.4), shape='cham', bev=0.03)
     def rib_col(t, th, co):
         return mix(GREY_D, DARK, 0.6 * ((co.z * 14) % 1.0 < 0.5))
-    xs(b, -1.46, -1.32, 0, z, 0.64, 0.40, 'hull', rib_col, shape='cham', bev=0.02, mat=GUN)
-    xs(b, -1.58, -1.44, 0, z, 0.74, 0.50, 'hull', worn(GREY, 0.4), shape='cham', bev=0.03)
+    xs(b, -1.46, -1.32, 0, z, 0.76, 0.38, 'hull', rib_col, shape='cham', bev=0.02, mat=GUN)
+    xs(b, -1.58, -1.44, 0, z, 0.88, 0.47, 'hull', worn(GREY, 0.4), shape='cham', bev=0.03)
     # engine block: yellow, then blue, with a grey machinery deck and the nozzle bulkhead
-    xs(b, -1.80, -1.56, 0, z, 0.71, 0.46, 'hull', worn(YEL), shape='cham', bev=0.025)
-    xs(b, -1.99, -1.78, 0, z, 0.69, 0.44, 'hull', worn(BLUE), shape='cham', bev=0.03)
-    xs(b, -2.03, -1.97, 0, z, 0.60, 0.36, 'hull', worn(GREY_D, 0.4), shape='cham', bev=0.02, mat=GUN)
-    xs(b, -1.95, -1.60, 0, z + 0.46, 0.20, 0.035, 'hull', worn(GREY), shape='box')
+    xs(b, -1.80, -1.56, 0, z, 0.86, 0.44, 'hull', worn(YEL), shape='cham', bev=0.025)
+    xs(b, -2.00, -1.78, 0, z, 0.84, 0.42, 'hull', worn(BLUE), shape='cham', bev=0.03)
+    xs(b, -2.04, -1.98, 0, z, 0.72, 0.34, 'hull', worn(GREY_D, 0.4), shape='cham', bev=0.02, mat=GUN)
+    xs(b, -1.96, -1.60, 0, z + 0.45, 0.32, 0.045, 'hull', worn(GREY), shape='box')
     for i in range(4):
-        slab(b, (-1.90 + 0.08 * i, -0.16, z + 0.50), (-1.90 + 0.08 * i, 0.16, z + 0.50), 0.02, 0.012, 'hull', GREY_D, shape='box', bev=0.006,
+        slab(b, (-1.90 + 0.08 * i, -0.25, z + 0.50), (-1.90 + 0.08 * i, 0.25, z + 0.50), 0.022, 0.014, 'hull', GREY_D, shape='box', bev=0.006,
              n=6, mat=GUN)
+    xs(b, -2.02, -1.30, 0, z - 0.40, 0.30, 0.09, 'hull', worn(mix(GREY_D, RUST, 0.3)), shape='box', mat=GUN)   # ventral trunk
     for s in (1, -1):
         b.side = s
         for x in (-1.74, -1.62, -1.93, -1.84):
-            rivet(b, (x, 0.30, z + 0.462), Z, 'hull')
-            rivet(b, (x, 0.712 if x > -1.8 else 0.692, z + 0.12), Y, 'hull')
-            rivet(b, (x, 0.712 if x > -1.8 else 0.692, z - 0.12), Y, 'hull')
-        xs(b, -2.02, -1.70, 0.60, z + 0.30, 0.05, 0.05, 'hull', worn(GREY_D), shape='box', mat=GUN)   # shoulder vents
-        # main nozzle: bell with rings, glowing throat, flame on its bone
-        fn = 'flame.' + tag(s)
-        bone(fn, (EX, EY, EZ), (EX - 0.35, EY, EZ), 'hull', s)
-        b.tube([(-2.00, EY, EZ), (-2.03, EY, EZ), (EX - 0.02, EY, EZ), (EX + 0.0, EY, EZ)], [0.17, 0.225, 0.245, 0.225], 'hull',
-               lambda t, th, co: mix(GREY_D, GREY_L, 0.5 * (t > 0.9)), n=20, mat=GUN, caps=(True, False))
-        b.tube([(EX, EY, EZ), (EX + 0.05, EY, EZ)], [0.225, 0.14], 'hull', DARK, n=20, mat=GUN, caps=(False, False))
-        b.blob((EX + 0.045, EY, EZ), X * 0.02, 0.15, 0.15, 'hull', FLAME, up=Z, n=16, k=5, mat=FLAMEM)
-        b.blob((EX + 0.03, EY, EZ), X * 0.02, 0.08, 0.08, 'hull', CCORE, up=Z, n=12, k=5, mat=CORE)
-        b.tube([(EX + 0.03, EY, EZ), (EX - 0.07, EY, EZ), (EX - 0.16, EY, EZ), (EX - 0.27, EY, EZ)], [0.14, 0.13, 0.08, 0.012], fn, FLAME_G,
-               n=14, k=9, mat=FLAMEM, capk=1.0)
-        b.tube([(EX + 0.03, EY, EZ), (EX - 0.05, EY, EZ), (EX - 0.11, EY, EZ), (EX - 0.18, EY, EZ)], [0.07, 0.07, 0.045, 0.008], fn, CCORE,
-               n=10, k=7, mat=CORE, capk=1.0)
+            rivet(b, (x, 0.42, z + 0.442 if x > -1.8 else z + 0.422), Z, 'hull', r=0.018)
+            rivet(b, (x, 0.862 if x > -1.8 else 0.842, z + 0.12), Y, 'hull', r=0.018)
+            rivet(b, (x, 0.862 if x > -1.8 else 0.842, z - 0.12), Y, 'hull', r=0.018)
+        xs(b, -2.03, -1.66, 0.70, z + 0.36, 0.07, 0.06, 'hull', worn(GREY_D), shape='box', mat=GUN)   # shoulder vents
+        bone('flame.' + tag(s), (EX, EY, EZ), (EX - 0.35, EY, EZ), 'hull', s)
+        bone('flame2.' + tag(s), (EX - 0.06, EY2, EZ2), (EX - 0.41, EY2, EZ2), 'hull', s)
+        nozzle(b, 'flame.' + tag(s), EY, EZ, 1.0, False)
+        slab(b, (-1.62, EY2, EZ2), (-1.99, EY2, EZ2), 0.22, 0.22, 'hull', worn(mix(GREY_D, DARK, 0.3), 0.2), shape='cyl', n=16, mat=GUN)
+        nozzle(b, 'flame2.' + tag(s), EY2, EZ2, 0.86, True)
         # ventral thruster: strut, housing, toothed nozzle, small flame
         vn = 'vflame.' + tag(s)
         d = (VB - VA).normalized()
         up = d.cross(Y).normalized()
         bone(vn, VB, VB + d * 0.25, 'hull', s)
-        slab(b, VA - d * 0.10, VA + d * 0.16, 0.12, 0.12, 'hull', worn(GREY, 0.4), up=up, shape='oct', bev=0.02)
-        slab(b, VA + d * 0.12, VB - d * 0.10, 0.15, 0.14, 'hull', worn(mix(GREY_D, RUST, 0.4), 0.3), up=up, shape='oct', bev=0.03, mat=GUN)
-        slab(b, VA + d * 0.20, VA + d * 0.30, 0.165, 0.155, 'hull', worn(GREY_L, 0.1), up=up, shape='oct', bev=0.015)
-        b.tube([VB - d * 0.13, VB - d * 0.08, VB], [0.13, 0.17, 0.165], 'hull', worn(GREY, 0.5), n=16, up=up, caps=(False, False),
+        slab(b, VA - d * 0.12, VA + d * 0.18, 0.15, 0.15, 'hull', worn(GREY, 0.4), up=up, shape='oct', bev=0.02)
+        slab(b, VA + d * 0.12, VB - d * 0.10, 0.18, 0.17, 'hull', worn(mix(GREY_D, RUST, 0.4), 0.3), up=up, shape='oct', bev=0.03, mat=GUN)
+        slab(b, VA + d * 0.20, VA + d * 0.32, 0.20, 0.19, 'hull', worn(GREY_L, 0.1), up=up, shape='oct', bev=0.015)
+        b.tube([VB - d * 0.13, VB - d * 0.08, VB], [0.16, 0.20, 0.195], 'hull', worn(GREY, 0.5), n=16, up=up, caps=(False, False),
                mod=lambda t, th: OCT(t, th) * (1 + 0.10 * (t > 0.9) * (cos(4 * th) > 0)), mat=GUN)
-        b.tube([VB, VB - d * 0.05], [0.16, 0.10], 'hull', DARK, n=16, up=up, mat=GUN, caps=(False, False))
-        b.blob(VB - d * 0.045, d * 0.02, 0.105, 0.105, 'hull', FLAME, up=up, n=12, k=5, mat=FLAMEM)
-        b.tube([VB - d * 0.03, VB + d * 0.05, VB + d * 0.11, VB + d * 0.19], [0.095, 0.09, 0.055, 0.01], vn, FLAME_G, n=12, k=8, mat=FLAMEM,
+        b.tube([VB, VB - d * 0.05], [0.19, 0.12], 'hull', DARK, n=16, up=up, mat=GUN, caps=(False, False))
+        b.blob(VB - d * 0.045, d * 0.02, 0.125, 0.125, 'hull', FLAME, up=up, n=12, k=5, mat=FLAMEM)
+        b.tube([VB - d * 0.03, VB + d * 0.05, VB + d * 0.11, VB + d * 0.19], [0.11, 0.105, 0.065, 0.01], vn, FLAME_G, n=12, k=8, mat=FLAMEM,
                capk=1.0, up=up)
-        b.tube([VB - d * 0.03, VB + d * 0.04, VB + d * 0.08, VB + d * 0.13], [0.045, 0.045, 0.03, 0.008], vn, EMBER, n=8, k=6, mat=EMBERM,
+        b.tube([VB - d * 0.03, VB + d * 0.04, VB + d * 0.08, VB + d * 0.13], [0.052, 0.052, 0.035, 0.008], vn, EMBER, n=8, k=6, mat=EMBERM,
                capk=1.0, up=up)
     b.side = 1
 
-CRANES = (('A', (-0.98, -SY, TOP), 200), ('F', (-0.10, SY, TOP), 8))    # the after crane to starboard, the forward one to port
+CRANES = (('A', (-1.02, -TY, TOP), 205), ('F', (-0.22, TY, TOP), 22))    # the after crane to starboard, the forward one to port
 
 def build(b):
     build_core(b)
@@ -421,12 +439,13 @@ def walk(f):
             fk['belly.%d.%s' % (i, t)] = (about(Rh, Rz(s * d(12 * sin(w + 2.1 * i + o))) @ Ry(d(14))),)
             fk['sgun.%d.%s' % (i, t)] = (about(Rh, Rz(d(9 * sin(w + 1.7 * i + o)))),)
         scales['flame.' + t] = 1.25 + 0.14 * sin(4 * w + o) + 0.08 * sin(7 * w + 2 * o)
+        scales['flame2.' + t] = 1.15 + 0.16 * sin(4 * w + o + 2.0) + 0.08 * sin(6 * w + o)
         scales['vflame.' + t] = 1.05 + 0.16 * sin(5 * w + o + 1.0) + 0.07 * sin(8 * w)
     del fk['cannon']
     return fk, planted, scales
 
 # --- attack: the starboard (right, -Y: the side the game camera sees) batteries fire at a ground target abeam
-G0 = V((1.45, -2.35, 0.02))
+G0 = V((1.45, -2.05, 0.02))
 AIM = [(0, 0, 's'), (5, 1, 's'), (18, 1, 's'), (23.5, 0, 's'), (ATTACK_FRAMES, 0, 's')]
 FLIGHT = 3.0                       # frames a bolt flies
 
@@ -437,7 +456,7 @@ def gun_table():
         for i in range(3):
             fire = s < 0
             tg = G0 + V((0.42 * (i - 1), 0.10 * (i - 1), 0))
-            A = V((TUR_X[i], SY * s, TOP + TUR_H))
+            A = V((TUR_X[i], TY * s, TOP + TUR_H))
             out['tur.%d.%s' % (i, tag(s))] = dict(kind='tur', A=A, tg=tg, shots=[6 + i, 12 + i] if fire else [])
             if fire:
                 out['sgun.%d.R' % i] = dict(kind='one', A=V((SGUN_X[i], -SGUN_Y, SGUN_Z)), rest=V((0, -1, 0)), ln=SGUN_LEN,
@@ -495,6 +514,7 @@ def attack(f):
     scales = {}
     for t in 'LR':
         scales['flame.' + t] = 1.0 - 0.25 * a
+        scales['flame2.' + t] = 1.0 - 0.25 * a
         scales['vflame.' + t] = 1.0 + 0.2 * a * (1 if t == 'R' else -1)
     return fk, planted, scales
 
@@ -554,6 +574,7 @@ UNIT = dict(
     describe='a huge flying battleship: a long boxy hull of chamfered yellow and blue armour plates over grey and rust-brown machinery, a big cannon barrel in the nose between two yellow pods with cyan lamps, a bridge tower with a cyan window strip, two deck cranes, many small twin-barrel gun turrets and engine nozzles at the stern',
     paint_style='worn industrial yellow and blue armour plates with rivets, chipped edges and black-yellow hazard stripes, grey steel frames, rust-brown machinery, dark gunmetal barrels, glowing cyan lamps and windows, blue-white engine glow.',
     build=build,
+    frame=((-0.15, 0, ZC - 0.15), 3.3),
     materials=MATS,
     legs=[],
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=2.0),
