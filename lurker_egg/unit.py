@@ -14,23 +14,23 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 from unitkit import *
 
 # ------------------------------------------------------------------ colours and materials
-P_MID = L(0.30, 0.48, 0.22); P_LIGHT = L(0.56, 0.68, 0.36); P_RIM = L(0.14, 0.30, 0.18); P_TEAL = L(0.22, 0.42, 0.40)
-GOLD = L(1.0, 0.74, 0.26); GOLD_D = L(0.80, 0.50, 0.14)
-GLOW_C = L(0.84, 1.0, 0.52); GLOW_M = L(0.42, 0.88, 0.24); GLOW_D = L(0.20, 0.52, 0.22)
-BARK = L(0.58, 0.42, 0.28); BARK_D = L(0.40, 0.28, 0.20); MOSS = L(0.42, 0.58, 0.18); MOSS_L = L(0.62, 0.76, 0.26)
-SLATE = L(0.37, 0.30, 0.54); SLATE_L = L(0.36, 0.56, 0.62); SLATE_D = L(0.22, 0.18, 0.36); RIMO = L(0.95, 0.60, 0.20)
-HORN_D = L(0.46, 0.28, 0.18); HORN = L(0.80, 0.52, 0.26); HORN_L = L(0.96, 0.84, 0.60)
-EARTH = L(0.26, 0.36, 0.17); EARTH_L = L(0.42, 0.54, 0.20)
-LARVA = L(0.20, 0.38, 0.24); LARVA_L = L(0.50, 0.74, 0.36)
+P_MID = L(0.21, 0.33, 0.14); P_LIGHT = L(0.42, 0.52, 0.25); P_RIM = L(0.09, 0.18, 0.10); P_TEAL = L(0.15, 0.29, 0.25)
+GOLD = L(0.90, 0.62, 0.20); GOLD_D = L(0.70, 0.42, 0.12)
+GLOW_C = L(0.66, 0.92, 0.36); GLOW_M = L(0.34, 0.72, 0.18); GLOW_D = L(0.16, 0.42, 0.16)
+BARK = L(0.48, 0.36, 0.24); BARK_D = L(0.30, 0.22, 0.16); MOSS = L(0.30, 0.44, 0.12); MOSS_L = L(0.52, 0.66, 0.18)
+SLATE = L(0.31, 0.28, 0.42); SLATE_L = L(0.40, 0.44, 0.48); SLATE_D = L(0.16, 0.14, 0.25); RIMO = L(0.85, 0.52, 0.16)
+HORN_D = L(0.36, 0.22, 0.15); HORN = L(0.66, 0.42, 0.20); HORN_L = L(0.90, 0.76, 0.52)
+EARTH = L(0.17, 0.26, 0.10); EARTH_L = L(0.32, 0.42, 0.13)
+LARVA = L(0.14, 0.28, 0.15); LARVA_L = L(0.40, 0.60, 0.26)
 
 MATS = [
-    dict(name='Shell', rough=0.34, coat=0.6, emit=0.28),
-    dict(name='Glowskin', rough=0.30, coat=0.5, emit=0.55),
-    dict(name='Glow', color=L(0.55, 1.0, 0.30), emit=1.5, rough=0.3),
+    dict(name='Shell', rough=0.34, coat=0.6, emit=0.10),
+    dict(name='Glowskin', rough=0.30, coat=0.5, emit=0.35),
+    dict(name='Glow', color=L(0.50, 0.95, 0.30), emit=1.0, rough=0.3),
     dict(name='Leaf', tex='leaf', normal=1.5, rough=0.5, coat=0.15),
     dict(name='Bark', rough=0.65, coat=0.1),
-    dict(name='Chitin', rough=0.24, coat=0.8, emit=0.12),
-    dict(name='Moss', rough=0.85, emit=0.10),
+    dict(name='Chitin', rough=0.24, coat=0.8, emit=0.04),
+    dict(name='Moss', rough=0.85, emit=0.04),
 ]
 SHELL, GLOWSKIN, GLOW, LEAF, BARKM, CHITIN, MOSSM = range(7)
 
@@ -146,14 +146,14 @@ def window_col(t, th, co):
     x, y = d.dot(WX) / RW, d.dot(WY) / RW
     rr = sqrt(x * x + y * y)
     arm = 0.5 + 0.5 * cos(atan2(y, x) - 7.5 * rr + 0.6)
-    c = mix(L(0.62, 0.90, 0.38), L(0.16, 0.42, 0.20), ss(0.35, 0.7, arm) * ss(0.10, 0.25, rr))
-    c = mix(L(0.94, 1.0, 0.70), c, ss(0.08, 0.50, sqrt((x - GSPOT[0]) ** 2 + (y - GSPOT[1]) ** 2)))
+    c = mix(L(0.40, 0.66, 0.24), L(0.12, 0.30, 0.14), ss(0.35, 0.7, arm) * ss(0.10, 0.25, rr))
+    c = mix(L(0.80, 1.0, 0.55), c, ss(0.06, 0.42, sqrt((x - GSPOT[0]) ** 2 + (y - GSPOT[1]) ** 2)))
     return mix(c, P_RIM, ss(0.84, 1.0, rr))
 
 def window(b):
     b.blob(W - WN * 0.03, WX * RW, RW, 0.085, 'eye', window_col, up=WN, n=18, k=10, mat=GLOWSKIN)
     g = W + (WX * GSPOT[0] + WY * GSPOT[1]) * RW + WN * 0.05
-    b.blob(g, WX * 0.07, 0.07, 0.03, 'glow', L(0.85, 1.0, 0.55), up=WN, n=10, k=6, mat=GLOW)
+    b.blob(g, WX * 0.07, 0.07, 0.03, 'glow', L(0.80, 1.0, 0.55), up=WN, n=10, k=6, mat=GLOWSKIN)
 
 def sac(b):
     """The glowing sac inside the shell and the coiled larva on it (seen through the cracks and after the hatch)."""
@@ -161,10 +161,17 @@ def sac(b):
     pts = [V((0, 0, CZ - 0.04 - 0.78 * EH * cos(pi * (i + 0.5) / k))) for i in range(k)]
     rad = [egg_r(CZ - EH * cos(pi * (i + 0.5) / k)) * 0.78 for i in range(k)]
 
+    heart = P(AZW, 0.60, CZ + 0.10)
+
     def col(t, th, co):
-        c = mix(L(0.24, 0.58, 0.22), L(0.52, 0.88, 0.30), 0.5 + 0.5 * sin(5 * th + 6 * t))
-        return mix(c, L(0.82, 1.0, 0.50), 0.6 * ss(0.70, 1.0, t))
-    b.tube(pts, rad, 'core', col, n=14, mat=GLOWSKIN, capk=0.3)
+        """Wet dark-olive membrane with a net of pale veins and the heart's glow on the window side, so the bared
+        sac matches the painted shell instead of being one bright blob."""
+        c = mix(L(0.05, 0.13, 0.06), L(0.15, 0.27, 0.10), 0.5 + 0.5 * sin(3 * th + 4 * t))
+        v = sin(6 * th + 3 * sin(9 * t)) * sin(15 * t + 2 * sin(3 * th))
+        c = mix(L(0.62, 0.56, 0.18), c, ss(0.0, 0.30, abs(v)))
+        c = mix(c, L(0.24, 0.38, 0.14), 0.5 * ss(0.75, 1.0, t))
+        return mix(c, L(0.50, 0.90, 0.32), 0.8 * ss(0.36, 0.08, (co - heart).length))
+    b.tube(pts, rad, 'core', col, n=22, k=20, mat=SHELL, capk=0.3)
     coil, cr_ = [], []                                   # the larva: a segmented coil wound round the sac
     n = 34
     for i in range(n):
@@ -173,11 +180,14 @@ def sac(b):
         a = AZW - 1.0 + 2 * pi * 1.6 * u
         coil.append(P(a, egg_r(z) * 0.80 + 0.01, z))
         cr_.append(0.10 * (0.45 + 0.55 * sin(pi * min(u * 1.25, 1.0)) ** 0.7) * (1 + 0.16 * (i % 3 == 0)))
-    b.tube(coil, cr_, 'core', lambda t, th, co: mix(LARVA, LARVA_L, 0.5 + 0.5 * sin(th)), n=7, mat=GLOWSKIN, capk=1.2)
+    def larva_col(t, th, co):                              # dark back, pale belly, a darker ring per segment
+        c = mix(L(0.06, 0.12, 0.08), L(0.22, 0.32, 0.14), 0.5 + 0.5 * sin(th))
+        return mix(c, L(0.66, 0.62, 0.30), 0.8 * ss(0.5, 0.95, sin(2 * pi * t * (n - 1) / 3)))
+    b.tube(coil, cr_, 'core', larva_col, n=7, mat=SHELL, capk=1.2)
     for i in range(4, n - 2, 4):                          # its back spines
         p = coil[i]
         out = V((p.x, p.y, 0)).normalized()
-        b.spine(p, p + (out + Z * 0.5).normalized() * 0.15, 0.03, 'core', c0=LARVA_L, c1=HORN_L, mat=GLOWSKIN)
+        b.spine(p, p + (out + Z * 0.5).normalized() * 0.15, 0.03, 'core', c0=HORN_D, c1=HORN_L, mat=CHITIN)
 
 # ------------------------------------------------------------------ calyx, moss and nest
 def pr(z):
@@ -189,7 +199,7 @@ def chitin(tint):
         c = mix(SLATE_D, mix(SLATE, SLATE_L, 0.25 + 0.5 * tint), 0.5 + 0.5 * sin(th))
         c = mix(c, SLATE_L, 0.55 * ss(0.5, 1.0, t))               # teal sheen toward the tip
         c = mix(c, RIMO, ss(0.90, 0.99, abs(cos(th))) * ss(0.1, 0.3, t))   # orange rims
-        return mix(c, RIMO, 0.9 * ss(0.07, 0.0, abs(t - 0.5)))    # the seam between two segments
+        return mix(c, RIMO, 0.5 * ss(0.05, 0.0, abs(t - 0.5)))    # the seam between two segments
     return fn
 
 def horn_col(t, th, co):
@@ -239,7 +249,7 @@ def drip(b, p, ln):
 def orb(b, c, rad, bone='root'):
     c = V(c)
     b.blob(c, (rad, 0, 0), rad, rad, bone,
-           lambda t, th, co: mix(GLOW_M, L(0.92, 1.0, 0.66), ss(0.3, 1.0, (co - c).normalized().dot(V((0.3, -0.5, 0.8))))),
+           lambda t, th, co: mix(GLOW_M, L(0.78, 0.98, 0.50), ss(0.3, 1.0, (co - c).normalized().dot(V((0.3, -0.5, 0.8))))),
            n=10, k=7, mat=GLOWSKIN)
 
 def twig(b, path, r0=0.036):
@@ -397,6 +407,34 @@ def hatch(f):
     fk['sproutR'] = (tilt(AZR, 18 * push + 3 * shake * sin(f * 2.6 + 1)), (0, 0, 0))
     return fk, planted, scales
 
+# The unit is not mirror symmetric (window, vines, twigs sit on one side), so the kit's mirrored side view would
+# paint a second window on the far side: 'side' is used unmirrored and a 'left' view from +Y paints the other half.
+import unitkit, json
+_set_views, _write_jobs = unitkit.set_views, unitkit.write_jobs
+
+def set_views2(ob, limb_bones):
+    _set_views(ob, limb_bones)
+    r, up, cx, cz, w, _, _ = unitkit.VIEWS['side']
+    unitkit.VIEWS['side'] = (r, up, cx, cz, w, False, False)
+    unitkit.VIEWS['left'] = (-r, up, -cx, cz, w, False, False)
+
+def write_jobs2(unit):
+    left = unitkit.VIEWS.pop('left')
+    _write_jobs(unit)
+    unitkit.VIEWS['left'] = left
+    path = os.path.join(unitkit.OUT, 'flow', 'jobs_paint.json')
+    jobs = json.load(open(path))
+    side = jobs['paint_side']
+    back = ('This render shows the BACK of the egg, the side away from the window: here the shell has only leathery plates with '
+            'golden seams, no translucent window, no embryo and no glowing heart anywhere. ')
+    jobs['paint_left'] = {'ref': [os.path.join(unitkit.OUT, 'paint', 'ref_left.png'), side['ref'][1]],
+                          'prompt': side['prompt'].replace('Flat even #808080', back + 'Flat even #808080')}
+    top = ('Seen from above the dome of the egg shows only leathery plates with golden seams: paint no window, no embryo and no '
+           'glowing heart on the dome; the window is only the thin lens at the lower right edge of the egg. ')
+    jobs['paint_top']['prompt'] = jobs['paint_top']['prompt'].replace('Flat even #808080', top + 'Flat even #808080')
+    json.dump(jobs, open(path, 'w'), indent=1)
+unitkit.set_views, unitkit.write_jobs = set_views2, write_jobs2
+
 UNIT = dict(
     slug='lurker_egg',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/lurker_egg_idle.png',
@@ -404,7 +442,6 @@ UNIT = dict(
     paint_style='glossy dark olive-green leathery egg plates with thin glowing golden seams, one large translucent jelly window with a bright green glowing heart and a curled embryo inside, iridescent slate-purple and teal chitin armour scales with orange rims, brown-orange horn spikes with pale tips, bright moss, brown twigs and roots, green slime drips, small glowing green orbs and bulb sprouts, grass.',
     materials=MATS,
     build=build,
-    limb_bones=('sprout',),
     legs=[],
     frame=((0, 0, 1.18), 3.05),
     clips={'Idle': dict(frames=NI, pose=idle, loop=True),
