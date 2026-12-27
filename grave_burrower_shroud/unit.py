@@ -10,20 +10,21 @@ from math import exp, atan2, floor
 MATS = [
     dict(name='Cloth', rough=0.9, coat=0.0),
     dict(name='Scale', rough=0.4, coat=0.5),
-    dict(name='Glow', color=L(1.0, 0.13, 0.07), emit=2.6, rough=0.4),
+    dict(name='Glow', color=L(0.85, 0.10, 0.06), emit=1.1, rough=0.4),
     dict(name='Leather', rough=0.6, coat=0.1),
     dict(name='Bone', rough=0.4, coat=0.3),
     dict(name='Metal', rough=0.38, coat=0.3, metallic=0.5),
 ]
 CLOTH, SCALE, GLOWM, LEATHER, BONEM, METAL = range(6)
 
-C_LIGHT, C_SHADE, C_DARK = L(0.90, 0.82, 0.60), L(0.55, 0.48, 0.35), L(0.17, 0.13, 0.11)
-C_MID = L(0.40, 0.34, 0.26)
-C_WARM, C_STAIN, C_INNER = L(0.78, 0.64, 0.42), L(0.70, 0.20, 0.13), L(0.40, 0.21, 0.16)
-RED, RED_D = L(0.80, 0.16, 0.13), L(0.50, 0.09, 0.09)
-STEEL, STEEL_L, STEEL_D = L(0.42, 0.44, 0.52), L(0.78, 0.80, 0.88), L(0.27, 0.28, 0.34)
+C_LIGHT, C_SHADE, C_DARK = L(0.68, 0.61, 0.47), L(0.48, 0.42, 0.32), L(0.17, 0.13, 0.11)
+C_MID = L(0.43, 0.37, 0.28)
+C_WARM, C_STAIN, C_INNER = L(0.60, 0.51, 0.37), L(0.70, 0.20, 0.13), L(0.40, 0.21, 0.16)
+RED, RED_D = L(0.62, 0.17, 0.15), L(0.40, 0.09, 0.09)
+STEEL, STEEL_L, STEEL_D = L(0.31, 0.32, 0.36), L(0.62, 0.64, 0.70), L(0.19, 0.20, 0.23)
 IVORY, IVORY_D = L(0.97, 0.91, 0.72), L(0.74, 0.62, 0.42)
-SCALE_D, SCALE_V, PLATE = L(0.20, 0.13, 0.22), L(0.46, 0.14, 0.18), L(0.80, 0.74, 0.62)
+SCALE_D, SCALE_V, PLATE = L(0.20, 0.13, 0.22), L(0.40, 0.13, 0.17), L(0.62, 0.56, 0.46)
+SKULL, SKULL_D, EMBER = L(0.72, 0.66, 0.52), L(0.47, 0.39, 0.28), L(0.62, 0.11, 0.07)   # unpainted inner parts, matched to the paint
 
 # ------------------------------------------------------------------ the body's centre line
 # (x, y, z, radius): tail tip front right, a loop on the ground (right, behind, left, front), then the reared
@@ -169,6 +170,12 @@ def cloth(q, th, co, edge=1.0):
     d = min((V(co) - p).length for p in TEAR_P)
     return mix(c, C_STAIN, 0.85 * ss(0.15, 0.04, d))
 
+def inner(q, th):
+    """Inside of the wraps (no paint view sees it): dim blood-stained turns."""
+    f, n = band_phase(q, th)
+    c = mix(C_INNER, mix(C_MID, C_STAIN, 0.35), 0.35 + 0.3 * (n % 2))
+    return mix(c, C_DARK, 0.75 * ss(0.55, 0.85, f))
+
 def build_wraps(b):
     for q, dth, ln, sl in TEARS:
         TEAR_P.append(SP(q, th_of(q, CAMV) + dth))
@@ -192,7 +199,7 @@ def build_wraps(b):
             return cloth(q, th(u, q), co, e)
         w = (lambda t, co, s=s: W(qv(t), s))
         patch(b, lambda u, v: SP(qv(v), th(u, qv(v))), 9, 76, col, w, CLOTH, size=(0.9, 4.4))
-        patch(b, lambda u, v: SP(qv(v), th(u, qv(v)), -0.022), 4, 30, lambda u, v, co: C_INNER, w, CLOTH,
+        patch(b, lambda u, v: SP(qv(v), th(u, qv(v)), -0.022), 4, 30, lambda u, v, co: inner(qv(v), th(u, qv(v))), w, CLOTH,
               size=(0.45, 2.2))
     for (q, dth, ln, sl), c in zip(TEARS, TEAR_P):
         th = th_of(q, CAMV) + dth
@@ -233,7 +240,7 @@ def build_wyrm(b):
         q = qv(v)
         plate = ss(1.25, 0.95, abs(2 * pi * u - (2 * pi if u > 0.5 else 0)))
         c = mix(mix(SCALE_V, SCALE_D, 0.5 + 0.5 * g(q)), mix(IVORY_D, PLATE, 0.5 + 0.5 * g(q)), plate)
-        return mix(c, L(1.0, 0.25, 0.12), ss(-0.6, -0.9, g(q)))
+        return mix(c, EMBER, ss(-0.6, -0.9, g(q)))
     patch(b, P, 10, 64, col, lambda t, co: WC(qv(t)), lambda u, v: GLOWM if g(qv(v)) < -0.9 else SCALE,
           ring=True, size=(1.5, 3.6))
     for i in range(13):   # short spines down the back
@@ -241,7 +248,7 @@ def build_wyrm(b):
         p, t, _, _, r = C(q)
         d = dorsal(q)
         w = WC(q)
-        cone(b, p + d * r * 0.8, p + d * (r * 0.8 + 0.10) - t * 0.07, 0.035, lambda t_, co, w=w: w, IVORY, IVORY_D, BONEM)
+        cone(b, p + d * r * 0.8, p + d * (r * 0.8 + 0.10) - t * 0.07, 0.035, lambda t_, co, w=w: w, SKULL, SKULL_D, BONEM)
     # skull, jaw and throat, in the head's own section frame: d = dorsal (the front of the hanging head)
     def sect(q, off, a, bb, ph):
         p, t, _, _, r = C(q)
@@ -253,14 +260,14 @@ def build_wyrm(b):
         return max(0.03, sin(pi * max(0.0, min(1.0, (q - qa) / (qb - qa))) ** 0.8)) ** sharp
     sa, sb = 15.25, 17.92
     patch(b, lambda u, v: sect(sa + (sb - sa) * v, 0.30, 0.74 * prof(sa + (sb - sa) * v, sa, sb), 0.50 * prof(sa + (sb - sa) * v, sa, sb), 2 * pi * u),
-          12, 14, lambda u, v, co: mix(mix(IVORY, IVORY_D, ss(0.1, -0.8, sin(2 * pi * u))), SCALE_D,
+          12, 14, lambda u, v, co: mix(mix(SKULL, SKULL_D, ss(0.1, -0.8, sin(2 * pi * u))), SCALE_D,
                                        0.85 * exp(-(((v - 0.40) / 0.09) ** 2 + ((abs(cos(2 * pi * u)) - 0.85) / 0.3) ** 2))),
           'head', BONEM, ring=True, size=(1.2, 0.8))
     ja, jb = 16.0, 17.8
     patch(b, lambda u, v: sect(ja + (jb - ja) * v, -0.50, 0.58 * prof(ja + (jb - ja) * v, ja - 0.5, jb), 0.20 * prof(ja + (jb - ja) * v, ja - 0.5, jb), 2 * pi * u),
-          10, 8, lambda u, v, co: mix(IVORY, IVORY_D, ss(0.3, -0.8, sin(2 * pi * u))), 'jaw', BONEM, ring=True, size=(0.8, 0.5))
+          10, 8, lambda u, v, co: mix(SKULL, SKULL_D, ss(0.3, -0.8, sin(2 * pi * u))), 'jaw', BONEM, ring=True, size=(0.8, 0.5))
     patch(b, lambda u, v: sect(16.0 + 1.5 * v, -0.18, 0.5 * prof(16.0 + 1.5 * v, 15.5, 17.6), 0.15, 2 * pi * u),
-          8, 5, lambda u, v, co: L(1.0, 0.2, 0.1), 'head', GLOWM, ring=True, size=(0.6, 0.4))
+          8, 5, lambda u, v, co: EMBER, 'head', GLOWM, ring=True, size=(0.6, 0.4))
     r = C(16.3)[4]
     for sg in (1, -1):
         p, t, _, _, _ = C(16.3)
@@ -270,11 +277,11 @@ def build_wyrm(b):
         for q, ln in ((17.15, 0.15), (17.5, 0.11)):   # fangs
             p, t, _, _, rr = C(q)
             base = p + dorsal(q) * rr * 0.05 + t.cross(dorsal(q)) * sg * rr * 0.42
-            cone(b, base, base - dorsal(q) * ln + t * 0.02, 0.032, 'head', IVORY, IVORY_D, BONEM)
+            cone(b, base, base - dorsal(q) * ln + t * 0.02, 0.032, 'head', SKULL, SKULL_D, BONEM)
         for q in (16.9, 17.3):   # lower teeth
             p, t, _, _, rr = C(q)
             base = p - dorsal(q) * rr * 0.38 + t.cross(dorsal(q)) * sg * rr * 0.36
-            cone(b, base, base + dorsal(q) * 0.08, 0.026, 'jaw', IVORY, IVORY_D, BONEM)
+            cone(b, base, base + dorsal(q) * 0.08, 0.026, 'jaw', SKULL, SKULL_D, BONEM)
         # horns swept back along the neck; their tips lift the bandages behind the head
         pts = []
         for q, o, a in ((15.75, 0.55, 0.50), (15.2, 0.74, 0.60), (14.75, 0.80, 0.56), (14.45, 0.84, 0.48)):
@@ -528,6 +535,21 @@ def fx_trails():
         trails.append(dict(seg=mote, window=(f0, f0 + 5.0), reach=1.0, sparks=0.06, fade=4.0))
     return trails
 
+
+def red_bloom(path):
+    """The kit's bloom at reduced strength and for red pixels only: the stock one washed the bared wyrm and its pale
+    skull out to white in the Hatch clip."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
+    bright = a * np.clip((a.max(2, keepdims=True) - 0.82) / 0.18, 0, 1) * (a.min(2, keepdims=True) < 0.75)
+    bright = bright * (a[:, :, 0:1] > a[:, :, 1:2] * 1.6)
+    b = Image.fromarray((bright * 255).astype(np.uint8))
+    glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.3), (16, 0.35), (40, 0.25)))
+    Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
+
+import unitkit
+unitkit.bloom = red_bloom
 
 UNIT = dict(
     slug='grave_burrower_shroud',
