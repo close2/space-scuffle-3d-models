@@ -12,21 +12,29 @@ from math import exp, atan2
 MATS = [
     dict(name='Cloth', rough=0.9, coat=0.0),
     dict(name='Iron', rough=0.42, coat=0.15, metallic=0.55),
-    dict(name='Glow', color=L(1.0, 0.13, 0.07), emit=2.6, rough=0.4),
+    dict(name='Glow', color=L(1.0, 0.13, 0.07), emit=1.5, rough=0.4),
     dict(name='Leather', rough=0.6, coat=0.1),
     dict(name='Bone', rough=0.4, coat=0.3),
     dict(name='Flesh', rough=0.5, coat=0.3),
+    dict(name='SeamGlow', color=L(0.80, 0.11, 0.07), emit=0.7, rough=0.5),   # the red line under the stitches: dimmer than the runes
+    dict(name='Ember', rough=0.6, coat=0.0, emit=0.7, paint=False),            # molten parts: glow with a vertex-colour pattern
 ]
-CLOTH, IRONM, GLOWM, LEATHER, BONEM, FLESH = range(6)
+CLOTH, IRONM, GLOWM, LEATHER, BONEM, FLESH, SEAMM, EMBERM = range(8)
 
-C_LIGHT, C_SHADE, C_SLATE = L(0.80, 0.77, 0.68), L(0.52, 0.49, 0.45), L(0.50, 0.52, 0.58)
-C_STAIN, C_INNER = L(0.62, 0.24, 0.18), L(0.30, 0.11, 0.10)
-RED, RED_D = L(0.72, 0.17, 0.13), L(0.44, 0.10, 0.09)
-IRON, IRON_L, IRON_D = L(0.33, 0.35, 0.42), L(0.66, 0.69, 0.78), L(0.17, 0.17, 0.21)
-IVORY, IVORY_D = L(0.98, 0.92, 0.72), L(0.72, 0.58, 0.38)
+# vertex colours are tuned to the painted atlas: the faces no paint view sees (rear left, inside) keep them
+C_LIGHT, C_SHADE, C_SLATE = L(0.66, 0.62, 0.53), L(0.42, 0.39, 0.35), L(0.40, 0.41, 0.44)
+C_STAIN, C_INNER = L(0.52, 0.22, 0.17), L(0.15, 0.06, 0.06)
+RED, RED_D = L(0.55, 0.14, 0.12), L(0.33, 0.08, 0.08)
+IRON, IRON_L, IRON_D = L(0.30, 0.30, 0.33), L(0.56, 0.56, 0.60), L(0.15, 0.15, 0.17)
+IVORY, IVORY_D = L(0.88, 0.81, 0.62), L(0.60, 0.47, 0.32)
 THREAD = L(0.86, 0.70, 0.46)
 HIDE, HIDE_L = L(0.20, 0.15, 0.17), L(0.42, 0.26, 0.24)
 FXC = L(1.0, 0.14, 0.07)
+MOLT_D, MOLT_L = L(0.30, 0.03, 0.03), L(1.0, 0.27, 0.07)
+
+def molten(t, th, co):
+    """Veined ember pattern for the glowing parts that no paint view sees."""
+    return mix(MOLT_D, MOLT_L, ss(-0.5, 0.9, sin(7 * th + 4 * sin(23 * t)) * cos(17 * t + 2 * th)))
 
 # ------------------------------------------------------------------ shape
 CAM = atan2(GAME_VIEW[1], GAME_VIEW[0])   # azimuth of the game camera; image-right is CAM + x
@@ -138,7 +146,7 @@ def build_shell(b):
             return th, z
         patch(b, lambda u, v: S(*at(u, v)), 22, 26,
               lambda u, v, co: cloth(*at(u, v), edge=u * pi), wt(name), CLOTH, size=(3.2, 2.2))
-        patch(b, lambda u, v: Sn(*at(u, v), -0.035)[0], 10, 8, lambda u, v, co: mix(L(0.46, 0.15, 0.12), C_INNER, v * 0.6),
+        patch(b, lambda u, v: Sn(*at(u, v), -0.035)[0], 10, 8, lambda u, v, co: mix(L(0.30, 0.10, 0.09), C_INNER, v * 0.6),
               wt(name), CLOTH, size=(0.8, 0.5))
     # frayed flaps hanging from the torn rim toward the camera
     for dth, dz, w in ((-0.55, 0.16, 0.07), (-0.12, 0.20, 0.09), (0.38, 0.15, 0.07), (0.85, 0.13, 0.06), (-1.0, 0.11, 0.05)):
@@ -249,7 +257,7 @@ def seam_line(b, pts, m, piece=None):
     path = cr([V((x, z)) for x, z in pts], m)
     P = [Sn(CAM + q.x, q.y, 0.004) for q in path]
     pc = piece or piece_at(CAM + path[m // 2].x, path[m // 2].y)
-    b.tube([p for p, _, _, _ in P], [0.010] * m, wt(pc), FXC, n=4, mat=GLOWM, capk=0.3)
+    b.tube([p for p, _, _, _ in P], [0.010] * m, wt(pc), FXC, n=4, mat=SEAMM, capk=0.3)
     for i in range(1, m - 1, 2):
         p, n = P[i][0], P[i][1]
         sd = n.cross((P[i + 1][0] - P[i - 1][0]).normalized())
@@ -325,8 +333,8 @@ def build_core(b):
         # the burning chest behind the ribs (the tube's th = pi/2 faces FWD), and a few embers down the back
         return (sin(th) > 0.25 and 0.16 < t < 0.80) or sin(5 * th + 3.0 * sin(9 * t) + 2) * sin(11 * t) > 0.86
     b.tube([(0, 0, z) for z in zs], [0.60 * prof(z) * (1 - 0.45 * ss(1.2, 1.72, z)) for z in zs], 'core',
-           lambda t, th, co: mix(IRON_D, mix(HIDE_L, IRON, 0.5), 0.5 + 0.5 * sin(9 * th + 14 * t)),
-           n=16, up=FWD, mat=lambda t, th: GLOWM if crack(t, th) else FLESH, capk=0.3,
+           lambda t, th, co: molten(t, th, co) if crack(t, th) else mix(IRON_D, mix(HIDE_L, IRON, 0.5), 0.5 + 0.5 * sin(9 * th + 14 * t)),
+           n=16, up=FWD, mat=lambda t, th: EMBERM if crack(t, th) else FLESH, capk=0.3,
            mod=lambda t, th: 1 + 0.05 * sin(t * 62) * ss(0.72, 0.80, t))
     # ribs clasping the body from the spine at the back, open toward the skull
     for i, z in enumerate((0.45, 0.68, 0.91, 1.14, 1.37)):
@@ -368,7 +376,7 @@ def build_barrel(b):
         return mix(c, IRON_D, 0.25 + 0.25 * sin(2 * pi * u * 3 + i))
     patch(b, lambda u, v: B0 + out(2 * pi * u, *BARREL[round(v * (n - 1))]), 14, n - 1, col, 'barrel', IRONM, ring=True,
           size=(1.6, 1.8))
-    b.blob(B0 + Z * 2.47, (0, 0, 0.06), 0.16, 0.16, 'ember', FXC, n=10, k=5, mat=GLOWM)
+    b.blob(B0 + Z * 2.47, (0, 0, 0.06), 0.16, 0.16, 'ember', molten, n=10, k=5, mat=EMBERM)
     for i in range(8):   # rivets on the muzzle band and the mid band
         for r, z in ((0.31, 2.62), (0.265, 2.095)):
             p = B0 + out(CAM + i * pi / 4, r, z)
@@ -524,6 +532,15 @@ def red_bloom(path):
     Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
 
 unitkit.bloom = red_bloom
+
+_kit_views = unitkit.set_views
+
+def set_views(ob, limb_bones):
+    """The sack is not symmetric (tilted belts, strap, badge): the side paint must not be mirrored onto the far half."""
+    _kit_views(ob, limb_bones)
+    unitkit.VIEWS['side'] = unitkit.VIEWS['side'][:5] + (False, False)
+
+unitkit.set_views = set_views
 
 UNIT = dict(
     slug='necro_mortar_shroud',
