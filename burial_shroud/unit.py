@@ -29,31 +29,39 @@ MATS = [
 ]
 CLOTH, FLESH, GLOWM, ROPEM, LEATHER, BONEM, METAL = range(7)
 
-C_LIGHT, C_SHADE, C_SLATE = L(0.76, 0.72, 0.63), L(0.46, 0.43, 0.39), L(0.47, 0.49, 0.54)
+C_LIGHT, C_SHADE, C_SLATE = L(0.66, 0.61, 0.53), L(0.33, 0.30, 0.27), L(0.36, 0.38, 0.43)
+C_DIRT = L(0.38, 0.31, 0.24)
 C_STAIN, C_INNER = L(0.50, 0.22, 0.18), L(0.36, 0.16, 0.14)
-ROPE, ROPE_D, CORD = L(0.58, 0.45, 0.28), L(0.38, 0.28, 0.17), L(0.72, 0.18, 0.15)
-HIDE, HIDE_D = L(0.50, 0.31, 0.21), L(0.33, 0.20, 0.14)
+ROPE, ROPE_D, CORD = L(0.42, 0.31, 0.19), L(0.24, 0.17, 0.11), L(0.62, 0.13, 0.12)
+HIDE, HIDE_D = L(0.36, 0.22, 0.16), L(0.20, 0.12, 0.09)
 IVORY, IVORY_D = L(0.95, 0.90, 0.74), L(0.74, 0.64, 0.46)
 STEEL, STEEL_L = L(0.50, 0.52, 0.58), L(0.78, 0.80, 0.86)
 
 # ------------------------------------------------------------------ shape
 CAM = atan2(GAME_VIEW[1], GAME_VIEW[0])   # azimuth of the game camera: the torn seam faces it
-TOP, Z_BASE, Z_HOOD = 2.30, 0.50, 1.88    # the shell is cut into base cup, two halves and hood
+TOP, Z_BASE, Z_HOOD = 2.30, 0.50, 1.88    # the shell is cut into base cup, two halves and hood (model heights)
+ZS, RS = 1.20, 0.87   # model heights and radii are scaled by these: a tall slim bundle
+LIFT = 0.024          # ropes, belts and trophies lie this far out, on top of the wrap bands
 # binding rings: (centre height, tilt, azimuth of the high point, kind)
 RINGS = [
     (2.03, 0.10, CAM + pi / 2, 'rope'), (2.03, 0.10, CAM - pi / 2, 'rope'),
     (1.76, 0.04, CAM + 2.2, 'belt'),
-    (1.47, 0.13, CAM + pi / 2, 'rope'), (1.30, 0.15, CAM - pi / 2, 'rope'),
-    (0.98, 0.10, CAM + 1.9, 'rope'), (0.86, 0.09, CAM - 1.2, 'rope'),
+    (1.47, 0.20, CAM + pi / 2, 'rope'), (1.30, 0.22, CAM - pi / 2, 'rope'),
+    (0.98, 0.17, CAM + 1.9, 'rope'), (0.86, 0.15, CAM - 1.2, 'rope'),
     (0.65, 0.04, CAM - 2.0, 'belt'),
     (0.36, 0.045, CAM + pi / 2, 'cord'), (0.30, 0.045, CAM - pi / 2, 'cord'), (0.24, 0.02, CAM, 'cord'),
 ]
 TEARS = [(0.78, 0.07, 0.6), (1.08, 0.09, 0.9), (1.38, 0.10, 1.0), (1.63, 0.05, 0.55)]
 
 def prof(z):
-    """Radius of the bundle at height z: widest above the middle, flat on the ground, domed on top."""
-    s = (z - 1.25) / (1.05 if z > 1.25 else 1.45)
-    return 0.60 * max(1 - abs(s) ** 2.6, 1e-5) ** (1 / 2.2)
+    """Radius of the bundle at model height z: widest at the shoulders, tapering to a narrow rounded foot, with a
+    slight neck under the domed head."""
+    s = (z - 1.30) / (1.0 if z > 1.30 else 1.55)
+    r = max(1 - abs(s) ** 2.3, 1e-5) ** (1 / 2.0)
+    r *= 1 - 0.20 * max(0.0, (1.30 - z) / 1.30) ** 1.3          # taper toward the foot
+    r *= 0.80 + 0.20 * ss(-0.02, 0.22, z)                       # rounded foot
+    r *= 1 - 0.07 * exp(-((z - 1.80) / 0.13) ** 2)              # neck
+    return 0.60 * RS * r
 
 def ring_z(ring, th):
     return ring[0] + ring[1] * cos(th - ring[2])
@@ -68,7 +76,7 @@ def S(th, z, off=0.0):
     """Point on the cloth at azimuth th and height z, pushed `off` outward."""
     r = prof(z)
     R = r * (1 + fold(th, z)) - cinch(th, z) * min(1.0, r / 0.3) + off
-    return V((0.03 * sin(2 * z) + R * cos(th), R * sin(th), z))
+    return V((0.03 * sin(2 * z) + R * cos(th), R * sin(th), ZS * z))
 
 def seam(z):
     return CAM + 0.22 * (z - 1.2) + 0.05 * sin(5 * z)
@@ -128,7 +136,8 @@ def cloth(th, z, edge=1.0):
     c = mix(c, C_SHADE, min(1.0, cinch(th, z) / 0.03) * 0.5)
     c = mix(c, C_SLATE, ss(0.75, 0.1, z) * 0.55)
     c = mix(c, C_STAIN, ss(0.22, 0.0, edge) * min(1.0, tear(z) + 0.15) * 0.75)
-    return mix(c, C_LIGHT, 0.12 * sin(23 * th + 31 * z))
+    c = mix(c, C_DIRT, 0.45 * (0.5 + 0.5 * sin(5 * th - 7 * z + 2 * sin(3 * z))) ** 2)
+    return mix(c, C_LIGHT, 0.10 * sin(23 * th + 31 * z))
 
 def build_shell(b):
     def hz(v):
@@ -160,10 +169,83 @@ def build_shell(b):
                lambda t, th, co: mix(C_LIGHT, C_SHADE, 0.55 + 0.4 * t), up=(cos(th0), sin(th0), 0.2), n=6, k=5,
                capk=2.0, mat=CLOTH)
 
+# wrap bands over the shell: (centre height, tilt, side of the high point (+1 picture right), half-width,
+# [(d0, d1)] spans in radians from the front seam: positive on shellA (picture right), negative on shellB)
+PI_ = pi
+WRAPS = [
+    (1.74, 0.07, 1, 0.085, [(0.10, PI_), (-PI_, -0.55)]),
+    (1.58, 0.17, -1, 0.090, [(0.06, 2.3), (-PI_, -0.08)]),
+    (1.40, 0.21, 1, 0.105, [(0.05, PI_), (-PI_, -0.30)]),
+    (1.22, 0.23, -1, 0.095, [(0.25, PI_), (-2.6, -0.06)]),
+    (1.05, 0.19, 1, 0.105, [(0.07, 2.7), (-PI_, -0.07)]),
+    (0.89, 0.17, -1, 0.095, [(0.06, PI_), (-PI_, -0.40)]),
+    (0.73, 0.10, 1, 0.090, [(0.30, PI_), (-PI_, -0.06)]),
+    (0.62, 0.05, -1, 0.075, [(0.06, 1.9), (-2.2, -0.10)]),
+]
+
+def band(b, i, piece, th_of, zc, a, ph, hw, d0, d1, loose=(True, True)):
+    """One strip of cloth lying on the bundle: a flat closed sleeve that follows the surface, with ragged edges.
+    th_of(d, z) is the azimuth at span position d; loose marks ends that are torn (narrowing, lifted)."""
+    off0, thick = 0.004 + (i % 3) * 0.005, 0.007
+    tone = (0.0, 0.22, -0.16, 0.10, -0.08)[i % 5]
+    nv = max(8, round(abs(d1 - d0) * 0.6 * RS / 0.035))
+    def rag(d, sgn):   # ragged edge: each edge has its own waviness and notches
+        q = d * 7 + i * 1.7 + sgn
+        return 1 + 0.16 * sin(q * 1.3) + 0.10 * sin(q * 4.1 + 1) - 0.20 * max(0.0, sin(q * 2.3 + i)) ** 6
+    def P(u, v):
+        d = d0 + (d1 - d0) * v
+        e = min(v, 1 - v) * abs(d1 - d0)
+        end = 1.0
+        if (v < 0.5 and loose[0]) or (v >= 0.5 and loose[1]):
+            end = 0.35 + 0.65 * ss(0.0, 0.16, e) - 0.15 * (1 - ss(0.0, 0.3, e)) * sin(40 * d + i)
+        z = zc + a * cos(th_of(d, zc) - ph)
+        th = th_of(d, z)
+        c, s_ = cos(2 * pi * u), sin(2 * pi * u)
+        w = hw * end * rag(d, 1 if c > 0 else -1)
+        lift = 0.02 * (1 - ss(0.0, 0.12, e)) if end < 1 else 0.0
+        return S(th, z + w * c, off0 + lift + thick * (0.6 + s_))
+    def color(u, v, co):
+        d = d0 + (d1 - d0) * v
+        z = co.z / ZS
+        c, s_ = cos(2 * pi * u), sin(2 * pi * u)
+        if s_ < -0.3:
+            return C_INNER
+        col = cloth(th_of(d, z), z)
+        col = mix(col, C_LIGHT, tone) if tone > 0 else mix(col, C_SHADE, -tone)
+        col = mix(col, C_SHADE, 0.40 * ss(-0.4, -1.0, c))      # lower edge sits in the shadow of the overlap
+        col = mix(col, C_LIGHT, 0.25 * ss(0.5, 1.0, c))        # worn upper edge
+        return mix(col, C_DIRT, 0.3 * (0.5 + 0.5 * sin(19 * d + 3 * i)) * ss(0.2, -0.8, c))
+    patch(b, P, 10, nv, color, wt(piece) if piece.startswith('shell') else piece, CLOTH, ring=True,
+          size=(0.5, max(0.3, abs(d1 - d0) * 0.6 * RS * 1.2)))
+
+def build_wraps(b):
+    for i, (zc, a, sg, hw, spans) in enumerate(WRAPS):
+        ph = CAM + sg * pi / 2
+        for d0, d1 in spans:
+            piece = 'shellA' if d0 + d1 > 0 else 'shellB'
+            lo, hi = min(abs(d0), abs(d1)), max(abs(d0), abs(d1))
+            s2 = 1 if piece == 'shellA' else -1
+            band(b, i, piece, lambda d, z, s2=s2: seam(z) + s2 * (gap(z) + abs(d)), zc, a, ph, hw, lo, hi,
+                 loose=(True, hi < pi - 0.01))
+    # head and foot wraps go all the way round
+    for i, (zc, a, ph, hw) in enumerate(((2.00, 0.05, CAM + 0.6, 0.07), (2.13, 0.04, CAM + 2.6, 0.06))):
+        band(b, i + 3, 'hood', lambda d, z: d, zc, a, ph, hw, CAM + 0.9, CAM + 0.9 + 2 * pi, loose=(True, False))
+    for i, (zc, a, ph, hw) in enumerate(((0.40, 0.04, CAM + 2.0, 0.07), (0.17, 0.03, CAM - 1.0, 0.075))):
+        band(b, i + 6, 'base', lambda d, z: d, zc, a, ph, hw, CAM - 1.4, CAM - 1.4 + 2 * pi, loose=(True, False))
+    # loose ends hanging from torn bands
+    for th0, z0, ln, w, pc in ((CAM + 0.55, 1.14, 0.26, 0.055, 'shellA'), (CAM - 0.50, 1.62, 0.20, 0.05, 'shellB'),
+                               (CAM - 0.42, 0.80, 0.22, 0.05, 'shellB'), (CAM + 1.25, 0.66, 0.24, 0.045, 'shellA'),
+                               (CAM + 0.95, 1.96, 0.16, 0.05, 'hood'), (CAM - 1.3, 0.36, 0.18, 0.05, 'base')):
+        p0 = S(th0, z0, 0.02)
+        p1, p2 = S(th0 + 0.05, z0 - ln * 0.5, 0.05), S(th0 + 0.02, z0 - ln, 0.075)
+        b.tube([p0, p1, p2], [(w, 0.007), (w * 0.85, 0.007), (w * 0.3, 0.004)], rigid(pc, p0),
+               lambda t, th, co: mix(mix(C_LIGHT, C_DIRT, 0.4), C_SHADE, 0.3 + 0.6 * t), up=(cos(th0), sin(th0), 0.2),
+               n=6, k=6, capk=2.0, mat=CLOTH)
+
 def build_core(b):
     """The grub inside: dark flesh with glowing bands, seen through the tears and bared by the Hatch clip."""
-    bone('core', (0, 0, 0.08), (0, 0, 1.1), 'root')
-    bone('core2', (0, 0, 1.1), (0, 0, 2.1), 'core')
+    bone('core', (0, 0, 0.08), (0, 0, 1.1 * ZS), 'root')
+    bone('core2', (0, 0, 1.1 * ZS), (0, 0, 2.1 * ZS), 'core')
     k = 37
     GLOW_AT = -0.8   # only the bottom of each crease glows: thin ember lines, not bands
 
@@ -172,7 +254,7 @@ def build_core(b):
     zs = [0.20 + 2.04 * sin(pi / 2 * i / (k - 1)) ** 0.85 for i in range(k)]
 
     def w(t, co):
-        f = ss(0.85, 1.35, co.z)
+        f = ss(0.85 * ZS, 1.35 * ZS, co.z)
         return [('core', 1 - f), ('core2', f)]
     def flesh(t, th, co):
         # painted look: dark wet maroon segments with a paler crown and blotches, ember creases that are
@@ -182,7 +264,7 @@ def build_core(b):
             return mix(L(0.50, 0.06, 0.05), L(0.92, 0.20, 0.09), ss(GLOW_AT, -1.0, g(t)) * (0.4 + 0.6 * m))
         c = mix(L(0.27, 0.06, 0.08), L(0.66, 0.25, 0.20), ss(GLOW_AT, 0.9, g(t)))
         return mix(c, L(0.40, 0.10, 0.11), 0.45 * m)
-    b.tube([(0.03 * sin(2 * z), 0, z) for z in zs], [0.80 * prof(z) - 0.03 for z in zs], w,
+    b.tube([(0.03 * sin(2 * z), 0, ZS * z) for z in zs], [0.80 * prof(z) - 0.03 for z in zs], w,
            flesh,
            n=16, up=(1, 0, 0), mat=lambda t, th: GLOWM if g(t) < GLOW_AT else FLESH,
            mod=lambda t, th: 1 + 0.045 * g(t), capk=0.25)
@@ -193,13 +275,13 @@ def build_bindings(b):
         m = max(6, round(abs(th1 - th0) / 0.13) + 1)
         ths = [th0 + (th1 - th0) * i / (m - 1) for i in range(m)]
         if kind == 'belt':
-            b.tube([S(t, ring_z(ring, t), 0.012) for t in ths], [(0.016, 0.052)] * m, wt(piece),
+            b.tube([S(t, ring_z(ring, t), 0.012 + LIFT) for t in ths], [(0.016, 0.050)] * m, wt(piece),
                    lambda t, th, co: mix(HIDE, HIDE_D, ss(0.55, 1.0, abs(sin(th)))), n=8, e=4.0, up=Z, mat=LEATHER,
                    capk=0.1)
             return
         r = 0.021 if kind == 'rope' else 0.019
         c0, c1 = (ROPE, ROPE_D) if kind == 'rope' else (CORD, mix(CORD, C_STAIN, 0.6))
-        b.tube([S(t, ring_z(ring, t), r * 0.7) for t in ths], [r] * m, wt(piece),
+        b.tube([S(t, ring_z(ring, t), r * 0.5 + LIFT) for t in ths], [r] * m, wt(piece),
                lambda t, th, co: mix(c0, c1, 0.5 + 0.5 * sin(t * (m - 1) * 2.4 + th)), n=5, up=Z, mat=ROPEM, capk=0.3)
     for ring in RINGS:
         pc = piece_at(0, ring[0])
@@ -215,17 +297,17 @@ def build_bindings(b):
         for i in range(11):
             th = seam(ring[0]) + 0.22 + i * (2 * pi - 0.44) / 10
             z = ring_z(ring, th)
-            p = S(th, z, 0.03)
+            p = S(th, z, 0.03 + LIFT)
             b.blob(p, V((cos(th), sin(th), 0)) * 0.012, 0.017, 0.017, rigid(piece_at(th, z), p), STEEL_L, n=5, k=3,
                    mat=METAL)
     # knot under the head, two hanging rope ends with knots
-    kn = S(CAM - 0.35, 1.52, 0.035)
+    kn = S(CAM - 0.35, 1.52, 0.035 + LIFT)
     b.blob(kn, (0, 0, 0.05), 0.045, 0.04, rigid('shellB', kn), ROPE, n=7, k=5, mat=ROPEM)
     b.tube([kn, S(CAM - 0.33, 1.36, 0.05), S(CAM - 0.36, 1.22, 0.035)], [0.02, 0.018, 0.012], rigid('shellB', kn),
            ROPE_D, n=5, k=5, mat=ROPEM)
     for th, ring, ln, pc in ((CAM - 1.35, RINGS[5], 0.40, 'shellB'), (CAM + 1.3, RINGS[6], 0.44, 'shellA')):
         z = ring_z(ring, th)
-        p = S(th, z, 0.035)
+        p = S(th, z, 0.035 + LIFT)
         w = rigid(pc, p)
         b.blob(p, (0, 0, 0.04), 0.04, 0.04, w, ROPE, n=7, k=5, mat=ROPEM)
         e = S(th + 0.04, z - ln, 0.07)
@@ -236,7 +318,7 @@ def build_bindings(b):
 
 def frame_at(th, z, out):
     n = V((cos(th), sin(th), 0))
-    return S(th, z, out), n, V((-sin(th), cos(th), 0))
+    return S(th, z, out + LIFT), n, V((-sin(th), cos(th), 0))
 
 def femur(b, th, z, ang, ln, r=0.036):
     """A bone lying on the cloth: centre at (th, z), turned `ang` from horizontal, with a double knob at each end."""
@@ -307,14 +389,15 @@ AZ_A, AZ_B = CAM + pi / 2, CAM - pi / 2   # the shell halves fall away to the pi
 def build(b):
     b.side = 1
     bone('root', (0, 0, 0), (0, 0, 0.3), None)
-    bone('base', (0, 0, 0.02), (0, 0, 0.5), 'root')
+    bone('base', (0, 0, 0.02), (0, 0, 0.5 * ZS), 'root')
     for name, az in (('shellA', AZ_A), ('shellB', AZ_B)):
-        bone(name, (0.5 * cos(az), 0.5 * sin(az), Z_BASE), (0.6 * cos(az), 0.6 * sin(az), 1.3), 'root')
-    bone('hood', (0.45 * cos(CAM + pi), 0.45 * sin(CAM + pi), Z_HOOD), (0, 0, TOP), 'root')
+        bone(name, (0.5 * RS * cos(az), 0.5 * RS * sin(az), Z_BASE * ZS), (0.6 * RS * cos(az), 0.6 * RS * sin(az), 1.3 * ZS), 'root')
+    bone('hood', (0.45 * RS * cos(CAM + pi), 0.45 * RS * sin(CAM + pi), Z_HOOD * ZS), (0, 0, TOP * ZS), 'root')
     for n, th, z, own in LUMPS:
         bone(n, LUMP_P[n] - LUMP_N[n] * 0.25, LUMP_P[n], own)
     build_core(b)
     build_shell(b)
+    build_wraps(b)
     build_bindings(b)
     build_trophies(b)
 
@@ -328,7 +411,7 @@ def tip(az, ang):
 def clam(name, ang):
     """(rotation, offset) that swings a shell half open about the vertical back seam, like a book cover."""
     R = Rz(ang)
-    arm = out(CAM + pi, 0.56) - V((BONES[name][0].x, BONES[name][0].y, 0))
+    arm = out(CAM + pi, 0.56 * RS) - V((BONES[name][0].x, BONES[name][0].y, 0))
     return R, arm - R.to_3x3() @ arm
 
 def out(az, r, z=0.0):
@@ -365,8 +448,8 @@ def hatch(f):
     for name, az, a1, r1, sg in (('shellA', AZ_A, 97, -0.04, 1), ('shellB', AZ_B, 92, -0.10, -1)):
         Rc, Tc = clam(name, sg * (d(4.5) * sw + d(0.8) * shake + d(12) * fall))   # the seam gapes, then rips
         hop = 0.16 * sin(pi * min(1.0, max(0.0, (f - 9) / 6)))  # thrown up a little before dropping
-        fk[name] = (tip(az, d(a1) * fall) @ Rc, Tc + out(az, 0.02 * sw + r1 * fly, hop - 0.33 * fall))
-    hz = curve([(0, 0, 's'), (9, 0.04, 's'), (12, 0.30, 'o'), (19, -1.60, 'i'), (21, -1.52, 'o'), (23, -1.60, 'i'), (24, -1.60, 's')], f)
+        fk[name] = (tip(az, d(a1) * fall) @ Rc, Tc + out(az, 0.02 * sw + r1 * fly, hop - 0.47 * fall))
+    hz = curve([(0, 0, 's'), (9, 0.04, 's'), (12, 0.30, 'o'), (19, -2.00, 'i'), (21, -1.92, 'o'), (23, -2.00, 'i'), (24, -2.00, 's')], f)
     hr = curve([(9, 0, 's'), (19, 1, 's'), (24, 1, 's')], f)
     fk['hood'] = (tip(CAM + 2.3, d(3) * shake + d(168) * hr), out(CAM + 2.3, 0.85 * hr, hz))
     rise = curve([(9, 0, 's'), (14, 1, 'o'), (19, -0.25, 's'), (24, 0, 's')], f)
@@ -384,13 +467,14 @@ def hatch(f):
 UNIT = dict(
     slug='burial_shroud',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/burial_shroud_idle.png',
-    describe='an upright cocoon of grey burial cloth bound with ropes, studded leather belts with bat badges, and bones',
-    paint_style='coarse pale grey-beige burial linen with deep folds, brown hemp ropes, dark leather belts with steel '
+    describe='a tall slim upright mummy-like cocoon tightly wrapped in overlapping diagonal strips of weathered burial cloth, bound with crossing ropes, studded leather belts with bat badges, red cords and bones',
+    paint_style='coarse weathered dirty grey-brown burial linen strips with frayed edges and deep dark folds, dark brown hemp ropes, dark leather belts with steel '
                 'rivets and steel bat badges, ivory bones tied on with red cord, glowing red flesh in the torn seam.',
     build=build,
     materials=MATS,
     limb_bones=(),
     legs=[],
+    frame=((0.05, -0.05, 1.32), 2.35),   # the slim bundle would otherwise be small in every picture
     clips={'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
            'Hatch': dict(frames=HATCH_FRAMES, pose=hatch)},
 )
