@@ -18,13 +18,13 @@ GUN = L(0.20, 0.21, 0.23); GUN_L = L(0.33, 0.34, 0.36); BLACK = L(0.07, 0.07, 0.
 NAVY = L(0.22, 0.33, 0.55); NAVY_L = L(0.34, 0.47, 0.68)
 YEL = L(0.88, 0.67, 0.16); YEL_D = L(0.62, 0.45, 0.10)
 RUST = L(0.40, 0.31, 0.24); BRASS = L(0.78, 0.60, 0.22)
-TRK = L(0.21, 0.19, 0.17); TRK_L = L(0.33, 0.30, 0.26); TRK_D = L(0.10, 0.09, 0.085); HUB = L(0.40, 0.38, 0.35)
+TRK = L(0.25, 0.22, 0.19); TRK_L = L(0.43, 0.39, 0.33); TRK_D = L(0.10, 0.09, 0.085); HUB = L(0.40, 0.38, 0.35)
 CYAN = L(0.35, 0.95, 1.0)
 PLATE, DARK, GLOWM, TRACK = 0, 1, 2, 3
 MATS = [
     dict(name='Plate', rough=0.5, coat=0.1, metallic=0.45),
     dict(name='Gunmetal', rough=0.38, coat=0.1, metallic=0.85),
-    dict(name='Glow', color=CYAN, emit=3.0, rough=0.3),
+    dict(name='Glow', color=CYAN, emit=2.0, rough=0.3),
     dict(name='Track', rough=0.55, coat=0.0, metallic=0.6, paint=False),
 ]
 Y = V((0, 1, 0)); X = V((1, 0, 0))
@@ -70,17 +70,17 @@ def lamp(b, p, nrm, r, bone, hood=NAVY):
     b.blob(V(p) + nrm * r * 0.3, ax * r, r, r * 0.5, bone, CYAN, up=nrm, n=12, k=6, mat=GLOWM)
 
 # ------------------------------------------------------------------ tracks
-N1, N2 = 4, 5                       # cleats on a straight run, cleats on half a wheel
+N1, N2 = 3, 5                       # cleats on a straight run, cleats on half a wheel
 NC = 2 * (N1 + N2)                  # cleats per track
-RC = 0.29                           # radius of the cleat line on the end wheels
+RC = 0.36                           # radius of the cleat line on the end wheels
 PITCH = pi * RC / N2                # cleat pitch = ground distance per drive loop
 DD = N1 * PITCH                     # distance between the end wheel axles
-CT, GR = 0.030, 0.040               # half thickness of a cleat, height of its grouser bar
+CT, GR = 0.035, 0.052               # half thickness of a cleat, height of its grouser bar
 ZC = RC + CT + GR                   # axle height: the grousers touch the ground
 TW = 0.25                           # half width of the tread
-RROAD, NROAD = PITCH * 5 / (2 * pi), 5      # road wheels turn a fifth per loop and have five-fold symmetry
-ZROAD = 0.205
-TRACKS = (('kF', 0.88, 0.88), ('kR', -0.78, 1.04))    # name, centre x, centre y (left side)
+RROAD, NROAD = PITCH * 6 / (2 * pi), 6      # the road wheel turns a sixth per loop and has six-fold symmetry
+ZROAD = 0.30
+TRACKS = (('kF', 0.93, 1.04), ('kR', -0.83, 1.04))    # name, centre x, centre y (left side)
 SECT = ('top', 'fa', 'bot', 'ra')
 
 def path(s):
@@ -130,7 +130,7 @@ def build_track(b, name, xc, yc, s, plate):
                        ('fa', V((xc + DD / 2, yc, ZC))), ('ra', V((xc - DD / 2, yc, ZC))),
                        ('wf', V((xc + DD / 2, yc, ZC))), ('wr', V((xc - DD / 2, yc, ZC)))):
         bone(bn(part), head, head + V((0.2, 0, 0)), 'root', s)
-    for j, dx in enumerate((-0.17, 0.17)):
+    for j, dx in enumerate((0.0,)):
         h = V((xc + dx, yc + TW, ZROAD))
         bone(bn('r%d' % j), h, h + V((0, 0.12, 0)), 'root', s)
     # the tread: cleats with a grouser bar, on a black belt
@@ -142,8 +142,8 @@ def build_track(b, name, xc, yc, s, plate):
         part = cleat_bone(i)
         if part.startswith('x'):
             bone(bn(part), c, c + V((cos(a), 0, -sin(a))) * 0.1, 'root', s)
-        box(b, c - Y * TW, c + Y * TW, PITCH * 0.44, CT, bn(part), ccol, nr, n=8, mat=TRACK, e=5)
-        box(b, c - Y * (TW - 0.03) + nr * (CT + GR / 2), c + Y * (TW - 0.03) + nr * (CT + GR / 2), PITCH * 0.17, GR / 2 + 0.004,
+        box(b, c - Y * TW, c + Y * TW, PITCH * 0.42, CT, bn(part), ccol, nr, n=8, mat=TRACK, e=5)
+        box(b, c - Y * (TW - 0.03) + nr * (CT + GR / 2), c + Y * (TW - 0.03) + nr * (CT + GR / 2), PITCH * 0.21, GR / 2 + 0.004,
             bn(part), edge(TRK_L, HUB, 0.5), nr, n=8, mat=TRACK, e=4)
     k = 2 * NC
     belt = []
@@ -152,16 +152,16 @@ def build_track(b, name, xc, yc, s, plate):
         belt.append(V((xc + x, yc, z)) - V((sin(a), 0, cos(a))) * 0.042)
     b.tube(belt, [(0.022, TW - 0.012)] * len(belt), 'root', TRK_D, n=8, up=Y, e=5, mat=TRACK, caps=(False, False))
     # sprocket and idler, two road wheels on the outer face
-    wheel(b, xc + DD / 2, ZC, yc - TW + 0.04, yc + TW + 0.015, 0.235, bn('wf'), 2 * N2, teeth=0.05)
-    wheel(b, xc - DD / 2, ZC, yc - TW + 0.04, yc + TW + 0.015, 0.235, bn('wr'), 2 * N2, teeth=0.05)
-    for j, dx in enumerate((-0.17, 0.17)):
+    wheel(b, xc + DD / 2, ZC, yc - TW + 0.04, yc + TW + 0.015, 0.295, bn('wf'), 2 * N2, teeth=0.05)
+    wheel(b, xc - DD / 2, ZC, yc - TW + 0.04, yc + TW + 0.015, 0.295, bn('wr'), 2 * N2, teeth=0.05)
+    for j, dx in enumerate((0.0,)):
         wheel(b, xc + dx, ZROAD, yc + TW + 0.012, yc + TW + 0.075, RROAD, bn('r%d' % j), NROAD)
     # the pod: frame inside the loop, armour plate on its outer face, bogie arm, axle beam to the hull
-    box(b, (xc - 0.36, yc, ZC), (xc + 0.36, yc, ZC), TW - 0.035, 0.15, 'root', GUN_L, Z, mat=DARK)
-    box(b, (xc - 0.15, yc + TW - 0.012, ZC + 0.05), (xc + 0.15, yc + TW - 0.012, ZC + 0.05), 0.115, 0.028, 'root', plate, Y, k=3)
+    box(b, (xc - 0.38, yc, ZC), (xc + 0.38, yc, ZC), TW - 0.035, 0.21, 'root', GUN_L, Z, mat=DARK)
+    box(b, (xc - 0.17, yc + TW - 0.012, ZC + 0.19), (xc + 0.17, yc + TW - 0.012, ZC + 0.19), 0.07, 0.028, 'root', plate, Y, k=3)
     for dx in (-0.1, 0.1):
-        rivet(b, (xc + dx, yc + TW + 0.018, ZC + 0.11), Y, 'root')
-    box(b, (xc, yc + TW + 0.03, ZC - 0.02), (xc, yc + TW + 0.03, ZROAD + 0.02), 0.20, 0.022, 'root', edge(STEEL_D), Y, n=12)
+        rivet(b, (xc + dx, yc + TW + 0.018, ZC + 0.19), Y, 'root')
+    box(b, (xc - 0.30, yc + TW + 0.02, ZC), (xc + 0.30, yc + TW + 0.02, ZC), 0.06, 0.02, 'root', edge(STEEL_D), Y, n=12)
     cyl(b, (xc, yc - 0.45, ZC), (xc, yc - 0.15, ZC), 0.10, 'root', GUN, X, rings=2)
 
 # ------------------------------------------------------------------ hull
@@ -198,21 +198,20 @@ def build_hull(b):
         b.side = s
         # armour box over the rear track with a hazard-striped front lip and a skirt plate
         def rbox(t, th, co):
-            if -1.02 < co.x < -0.52 and co.y > 1.2 and 0.66 < co.z < 0.96:
+            if -1.02 < co.x < -0.52 and co.y > 1.2 and 0.86 < co.z < 1.16:
                 return mix(STEEL_D, STEEL, 0.4)
             if -1.12 < co.x < -0.42:
-                return mix(NAVY, NAVY_L, 0.35 * ss(0.7, 1.05, co.z))
-            return mix(YEL_D, YEL, ss(0.6, 1.0, co.z))
-        box(b, (-1.48, 1.04, 0.92), (-0.26, 1.04, 0.92), 0.30, 0.15, H, rbox, Z, k=16, n=28, e=7)
-        box(b, (-1.34, 1.33, 0.70), (-0.40, 1.33, 0.70), 0.10, 0.025, H, edge(STEEL_D), Y, k=3)
-        box(b, (-0.28, 1.04, 0.99), (-0.02, 1.04, 0.80), 0.30, 0.05, H, hazard(6.0), V((0.6, 0, 0.8)), k=10, n=24)
+                return mix(NAVY, NAVY_L, 0.35 * ss(0.9, 1.25, co.z))
+            return mix(YEL_D, YEL, ss(0.8, 1.2, co.z))
+        box(b, (-1.56, 1.04, 1.09), (-0.22, 1.04, 1.09), 0.30, 0.16, H, rbox, Z, k=16, n=28, e=7)
+        box(b, (-0.24, 1.04, 1.17), (0.02, 1.04, 0.98), 0.30, 0.05, H, hazard(6.0), V((0.6, 0, 0.8)), k=10, n=24)
         for x in (-1.40, -1.16, -0.38):
-            for z in (0.84, 1.0):
+            for z in (1.0, 1.17):
                 rivet(b, (x, 1.345, z), Y, H)
         # mudguard over the back of the front track
-        box(b, (0.14, 0.88, 0.85), (0.66, 0.88, 0.85), 0.30, 0.05, H, edge(YEL, YEL_D), Z, k=3)
-        box(b, (0.64, 0.88, 0.85), (0.92, 0.88, 0.76), 0.30, 0.045, H, hazard(6.0), V((0.33, 0, 0.94)), k=10, n=24)
-        box(b, (0.10, 0.62, 0.64), (0.10, 1.1, 0.64), 0.05, 0.19, H, edge(STEEL_D), Z)                  # bulkhead between the tracks
+        box(b, (0.18, 1.04, 0.975), (1.22, 1.04, 0.975), 0.28, 0.05, H, edge(YEL, YEL_D), Z, k=3)
+        box(b, (1.20, 1.04, 0.975), (1.50, 1.04, 0.89), 0.28, 0.045, H, hazard(6.0), V((0.27, 0, 0.96)), k=10, n=24)
+        box(b, (0.05, 0.62, 0.70), (0.05, 1.27, 0.70), 0.05, 0.24, H, edge(STEEL_D), Z)                  # bulkhead between the tracks
         # exhaust stack on a yellow base
         box(b, (-1.18, 0.50, 1.04), (-1.18, 0.50, 1.32), 0.15, 0.15, H, edge(YEL, YEL_D), X, k=3)
         def stack(t, th, co):
@@ -229,78 +228,110 @@ def build_hull(b):
             rivet(b, (x, 0.70, 1.075), Z, H)
     b.side = 1
     box(b, (-1.36, 0, 0.60), (-1.30, 0, 0.60), 0.45, 0.12, H, edge(STEEL_D), Z)                            # rear plate
-    cyl(b, (TX, 0, 1.05), (TX, 0, 1.13), 0.68, H, lambda t, th, co: mix(GUN, GUN_L, t), X, n=24)          # turret ring
+    cyl(b, (TX, 0, 1.05), (TX, 0, 1.13), 0.80, H, lambda t, th, co: mix(GUN, GUN_L, t), X, n=24)          # turret ring
 
 # ------------------------------------------------------------------ turret and railguns
-TX = -0.14                          # turret axis
+TX = 0.0                            # turret axis
 TZ = 1.11                           # turret base
-BY, BZ = 0.25, 1.36                 # railgun axis: y offset, height
-BX0, MUZ = 0.62, 2.46               # breech and muzzle x
+TA, TB = 0.86, 0.94                 # turret half width (y) and half length (x) across the flats
+BY, BZ = 0.31, 1.36                 # railgun axis: y offset, height
+BX0, MUZ = 0.50, 3.80               # breech and muzzle x (the gun is about 1.3 hull lengths)
+STATIONS = (1.46, 2.05, 2.64, 3.23)  # clamp frames along the rails
+
+def octa(t, th):
+    """Radius factor that turns the kit's elliptic ring into an octagon with flats on the axes."""
+    return cos(pi / 8) / cos((th + pi / 8) % (pi / 4) - pi / 8)
+
+def build_guns(b, T):
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        b.side = s
+        ba = 'barrel' + sfx
+        bone(ba, (BX0, BY, BZ), (MUZ, BY, BZ), T, s)
+        # mark for the game: the front tip of the rail and its direction
+        bone('fx_muzzle' + sfx, (MUZ, BY, BZ), (MUZ + 0.1, BY, BZ), ba, s)
+        G = lambda x, dy=0.0, dz=0.0: V((x, BY + dy, BZ + dz))
+        box(b, G(BX0), G(1.42), 0.17, 0.18, ba, edge(GUN_L, STEEL), Z, mat=DARK, k=4)                    # breech sleeve
+        for dy in (0.118, -0.118):                                                                       # four corner bars
+            for dz in (0.118, -0.118):
+                box(b, G(1.40, dy, dz), G(MUZ, dy, dz), 0.05, 0.05, ba, edge(GUN, GUN_L, 0.6), Z, mat=DARK, k=8, n=8)
+        for x in STATIONS:                                                                               # clamp frames
+            box(b, G(x), G(x + 0.13), 0.19, 0.19, ba, edge(STEEL_D, STEEL_L), Z, mat=DARK)
+        for dz in (0.14, -0.14):                                                                         # open muzzle shoe
+            box(b, G(MUZ - 0.30, 0, dz), G(MUZ + 0.012, 0, dz), 0.19, 0.055, ba, edge(STEEL_D, STEEL_L), Z, mat=DARK)
+        cyl(b, G(1.44), G(MUZ - 0.03), 0.06, ba, CYAN, Z, n=10, mat=GLOWM)                               # glowing core
+        for x0 in STATIONS:
+            for i in range(3 if x0 < 3.0 else 2):
+                x = x0 + 0.21 + 0.125 * i
+                cyl(b, G(x), G(x + 0.065), 0.108, ba, BRASS, Z, n=12)
+        for i in range(7):                                                                               # teeth near the muzzle
+            x = 3.42 + 0.05 * i
+            box(b, G(x, 0, -0.07), G(x + 0.025, 0, -0.07), 0.06, 0.016, ba, STEEL_D, Z, mat=DARK, n=8)
 
 def build_turret(b):
     b.side = 1
     T = 'turret'
     bone(T, (TX, 0, TZ), (TX, 0, TZ + 0.5), 'hull')
+    P3 = lambda x, y, z: V((TX + x, y, TZ + z))
     def body(t, th, co):
-        return mix(YEL_D, YEL, ss(0.02, 0.5, co.z - TZ))
-    # a faceted dome: wide low skirt, sloped shoulders, flat roof; the nose is longer than the back
-    prof = ((0.0, 0.56, 0.66), (0.05, 0.66, 0.78), (0.07, 0.67, 0.785), (0.28, 0.645, 0.735), (0.31, 0.63, 0.715),
-            (0.50, 0.47, 0.53), (0.53, 0.44, 0.50), (0.575, 0.40, 0.45))
-    b.tube([(TX, 0, TZ + z) for z, _, _ in prof], [(a, c) for _, a, c in prof], T, body, up=X, e=4.2, n=40, capk=0.04)
-    # navy band over the nose and the back, grey cheek panels, navy shoulder plates
-    for sg in (1, -1):
-        box(b, (TX + sg * 0.745, 0, TZ + 0.285), (TX + sg * 0.53, 0, TZ + 0.505), 0.22, 0.028, T, edge(NAVY, NAVY_L),
-            (sg * 0.72, 0, 0.69), k=3)
+        return mix(YEL_D, YEL, ss(0.02, 0.45, co.z - TZ))
+    # an octagonal armour block: skirt, upright lower plates, sloped upper plates, flat roof
+    prof = ((0.0, 0.88), (0.07, 1.0), (0.34, 1.0), (0.355, 0.99), (0.60, 0.67), (0.62, 0.65))
+    b.tube([P3(0, 0, z) for z, _ in prof], [(TA * f, TB * f) for _, f in prof], T, body, up=X, n=48, capk=0.02, mod=octa)
+    for f in b.charts[-1][2]:                                # flat armour plates
+        f.smooth = False
+    nd = V((1 / TB, 1 / TA, 0)).normalized()                 # normal and tangent of the front left corner plate
+    td = V((-nd.y, nd.x, 0))
+    cd = V((0.7071 * TB * 0.924, 0.7071 * TA * 0.924, 0))
+    grey = edge(STEEL_D, STEEL)
     for s in (1, -1):
         b.side = s
-        box(b, (TX - 0.42, 0.668, TZ + 0.18), (TX + 0.22, 0.668, TZ + 0.18), 0.09, 0.022, T, edge(STEEL_D, STEEL), (0, 1, 0.1), k=3)
-        box(b, (TX - 0.26, 0.56, TZ + 0.405), (TX + 0.16, 0.56, TZ + 0.405), 0.10, 0.022, T, edge(NAVY, NAVY_L), (0, 0.76, 0.65), k=3)
+        for sg in (1, -1):                                   # blue corner blocks, the front ones carry the sensor lamps
+            n_, t_, c_ = V((nd.x * sg, nd.y, 0)), V((td.x * sg, td.y, 0)), V((TX + cd.x * sg, cd.y, TZ + 0.205))
+            box(b, c_ - t_ * 0.25 + n_ * 0.03, c_ + t_ * 0.25 + n_ * 0.03, 0.135, 0.06, T, edge(NAVY, NAVY_L), n_, k=3)
+            for dt in (-0.2, 0.2):
+                for dz in (-0.09, 0.09):
+                    rivet(b, c_ + t_ * dt + n_ * 0.09 + Z * dz, n_, T)
+            if sg > 0:
+                lamp(b, c_ + n_ * 0.17, n_, 0.075, T)
+            # blue shoulder plate on the sloped corner above it
+            u_ = (n_ * 0.6 + Z * 0.8).normalized()
+            box(b, c_ - n_ * 0.13 - t_ * 0.12 + Z * 0.275, c_ - n_ * 0.13 + t_ * 0.12 + Z * 0.275, 0.085, 0.02, T, grey, u_)
+        # grey inset panel and bolts on the side plate, grey panel on the side slope
+        box(b, P3(-0.25, TA, 0.205), P3(0.25, TA, 0.205), 0.105, 0.022, T, grey, Y, k=3)
+        for dx in (-0.31, 0.31):
+            for dz in (0.09, 0.32):
+                rivet(b, P3(dx, TA + 0.005, dz), Y, T, r=0.028)
+        box(b, P3(-0.22, 0.715, 0.49), P3(0.22, 0.715, 0.49), 0.10, 0.02, T, grey, (0, 0.66, 0.75))
+        for sg in (1, -1):
+            rivet(b, P3(sg * 0.30, 0.20, 0.625), Z, T, r=0.026)
+            rivet(b, P3(sg * 0.30, 0.47, 0.625), Z, T, r=0.026)
     b.side = 1
-    # bustle, mantlet, roof plate with the hatch
-    box(b, (TX - 0.98, 0, TZ + 0.20), (TX - 0.62, 0, TZ + 0.20), 0.44, 0.15, T, edge(STEEL, STEEL_L), Z, k=3)
-    box(b, (TX - 0.94, 0, TZ + 0.36), (TX - 0.66, 0, TZ + 0.36), 0.30, 0.03, T, edge(YEL, YEL_D), Z)
-    box(b, (0.50, 0, BZ), (0.84, 0, BZ), 0.50, 0.19, T, edge(NAVY, NAVY_L), Z, k=3)
-    box(b, (0.52, 0, BZ + 0.20), (0.80, 0, BZ + 0.20), 0.16, 0.03, T, edge(STEEL_D), Z)
+    for sg in (1, -1):                                       # grey panels on the front and rear plates, blue band over the slopes
+        box(b, P3(sg * TB, -0.24, 0.205), P3(sg * TB, 0.24, 0.205), 0.105, 0.022, T, grey, (sg, 0, 0), k=3)
+        box(b, P3(sg * 0.60, 0, 0.625), P3(sg * 0.935, 0, 0.365), 0.17, 0.026, T, edge(NAVY, NAVY_L), (sg * 0.62, 0, 0.78), k=3)
+    box(b, P3(-0.60, 0, 0.625), P3(0.60, 0, 0.625), 0.17, 0.024, T, edge(NAVY, NAVY_L), Z, k=3)            # roof band
+    box(b, P3(-0.56, 0, 0.66), P3(-0.40, 0, 0.66), 0.10, 0.022, T, grey, Z)
+    box(b, P3(0.36, 0, 0.66), P3(0.50, 0, 0.66), 0.08, 0.022, T, grey, Z)
+    # mantlet: a heavy blue-grey block with a collar for each gun
+    mant = edge(mix(NAVY, STEEL_D, 0.45), mix(NAVY_L, STEEL, 0.5))
+    box(b, (TX + TB - 0.10, 0, BZ), (TX + TB + 0.30, 0, BZ), 0.64, 0.235, T, mant, Z, k=3)
+    box(b, (TX + TB - 0.04, 0, BZ + 0.245), (TX + TB + 0.24, 0, BZ + 0.245), 0.20, 0.03, T, edge(STEEL_D), Z)
     for s in (1, -1):
         b.side = s
-        cyl(b, (0.80, BY, BZ), (0.92, BY, BZ), 0.19, T, GUN_L, Z, n=16)                                  # barrel collars
-        lamp(b, (0.42, 0.56, BZ - 0.02), (1, 0.8, 0.1), 0.07, T)
-        lamp(b, (-0.05, 0.66, BZ + 0.02), (0.15, 1, 0.25), 0.045, T)
-        for dx, z in ((-0.42, 0.15), (-0.42, 0.33), (0.22, 0.15), (0.22, 0.33)):
-            rivet(b, (TX + dx, 0.665 - 0.06 * (z - 0.1) / 0.2, TZ + z), (0, 1, 0.3), T, r=0.028)
-        rivet(b, (0.67, 0.42, BZ + 0.195), Z, T, r=0.028); rivet(b, (0.67, 0.24, BZ + 0.195), Z, T, r=0.028)
-        box(b, (TX - 0.30, 0.34, TZ + 0.585), (TX + 0.10, 0.34, TZ + 0.585), 0.07, 0.02, T, edge(STEEL_D), Z)   # roof panels
+        cyl(b, (TX + TB + 0.28, BY, BZ), (TX + TB + 0.40, BY, BZ), 0.25, T, GUN_L, Z, n=16)
+        rivet(b, (TX + TB + 0.10, 0.52, BZ + 0.24), Z, T, r=0.028); rivet(b, (TX + TB + 0.10, 0.30, BZ + 0.24), Z, T, r=0.028)
     b.side = 1
-    box(b, (TX - 0.34, 0, TZ + 0.585), (TX + 0.34, 0, TZ + 0.585), 0.25, 0.025, T, edge(NAVY), Z, k=3)
-    hc = V((TX - 0.02, 0, TZ + 0.60))
-    cyl(b, hc, hc + Z * 0.09, 0.22, T, lambda t, th, co: mix(YEL_D, YEL, t), X, n=20, mat=PLATE)
-    b.blob(hc + Z * 0.09, X * 0.20, 0.20, 0.06, T, mix(STEEL_D, STEEL, 0.6), up=Z, n=16, k=6)
-    box(b, hc + V((-0.10, 0, 0.145)), hc + V((0.06, 0, 0.145)), 0.05, 0.012, T, STEEL_D, Z, n=8)
+    # low round hatch with small cyan windows
+    hc = P3(-0.06, 0, 0.645)
+    cyl(b, hc, hc + Z * 0.085, 0.27, T, lambda t, th, co: mix(YEL_D, YEL, t), X, n=24, mat=PLATE)
+    b.blob(hc + Z * 0.085, X * 0.245, 0.245, 0.055, T, mix(STEEL_D, STEEL, 0.6), up=Z, n=16, k=6)
+    box(b, hc + V((-0.12, 0, 0.14)), hc + V((0.08, 0, 0.14)), 0.05, 0.012, T, STEEL_D, Z, n=8)
     for i in range(8):
         a = 2 * pi * (i + 0.5) / 8
         d = V((cos(a), sin(a), 0))
-        box(b, hc + d * 0.218 + Z * 0.048 - d.cross(Z) * 0.055, hc + d * 0.218 + Z * 0.048 + d.cross(Z) * 0.055, 0.026, 0.012, T,
+        box(b, hc + d * 0.268 + Z * 0.045 - d.cross(Z) * 0.06, hc + d * 0.268 + Z * 0.045 + d.cross(Z) * 0.06, 0.024, 0.012, T,
             CYAN, d, mat=GLOWM, n=8)
-    for s, sfx in ((1, '.L'), (-1, '.R')):
-        b.side = s
-        ba = 'barrel' + sfx
-        bone(ba, (BX0, BY, BZ), (MUZ, BY, BZ), T, s)
-        G = lambda x, dz=0.0: V((x, BY, BZ + dz))
-        box(b, G(BX0 - 0.26), G(1.20), 0.14, 0.16, ba, edge(GUN_L, STEEL), Z, mat=DARK, k=4)             # breech sleeve
-        box(b, G(1.02), G(1.12), 0.155, 0.175, ba, edge(STEEL_D, STEEL_L), Z, mat=DARK)
-        for dz in (0.115, -0.115):
-            sg = 1 if dz > 0 else -1
-            box(b, G(1.10, dz), G(MUZ, dz), 0.10, 0.042, ba, edge(GUN, GUN_L, 0.6), Z, mat=DARK, k=6)    # the two rails
-            for x0, x1 in ((1.56, 1.76), (MUZ - 0.22, MUZ + 0.012)):
-                box(b, G(x0, dz + sg * 0.03), G(x1, dz + sg * 0.03), 0.122, 0.055, ba, edge(STEEL_D, STEEL_L), Z, mat=DARK)
-            for i in range(10):                                                                           # teeth on the rails' inner faces
-                x = 1.80 + 0.04 * i
-                box(b, G(x, dz - sg * 0.05), G(x + 0.02, dz - sg * 0.05), 0.07, 0.014, ba, STEEL_D, Z, mat=DARK, n=8)
-        cyl(b, G(1.15), G(MUZ - 0.03), 0.045, ba, CYAN, Z, n=10, mat=GLOWM)                              # glowing core
-        for x in (1.25, 1.36, 1.47):
-            cyl(b, G(x), G(x + 0.05), 0.082, ba, BRASS, Z, n=12)
-        box(b, G(1.58, 0) + Y * 0.11, G(1.74, 0) + Y * 0.11, 0.018, 0.14, ba, STEEL, Z, mat=DARK, n=8)    # outer clamp webs
-        box(b, G(MUZ - 0.20, 0) + Y * 0.11, G(MUZ - 0.02, 0) + Y * 0.11, 0.018, 0.14, ba, STEEL, Z, mat=DARK, n=8)
+    build_guns(b, T)
 
 def build(b):
     build_hull(b)
@@ -322,7 +353,7 @@ def drive_fk(fk, phi):
             fk[bn('top')] = (Matrix.Identity(4), (PITCH * phi, 0, 0))
             fk[bn('bot')] = (Matrix.Identity(4), (-PITCH * phi, 0, 0))
             fk[bn('fa')] = fk[bn('ra')] = fk[bn('wf')] = fk[bn('wr')] = (turn,)
-            fk[bn('r0')] = fk[bn('r1')] = (Ry(phi * 2 * pi / NROAD),)
+            fk[bn('r0')] = (Ry(phi * 2 * pi / NROAD),)
             i = -1
             for j, n in enumerate((N1, N2, N1, N2)):
                 i += n
@@ -462,13 +493,14 @@ unitkit.scroll_ground = scroll_ground
 UNIT = dict(
     slug='railgun_crawler',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/railgun_crawler_idle.png',
-    describe='a heavy armoured assault tank on four separate track units (two front, two rear) with a faceted rotating turret carrying two long parallel railgun barrels and two exhaust stacks at the rear',
+    describe='a heavy armoured assault tank on four separate track units (two front, two rear) with a big angular turret of flat faceted armour plates, as wide as the hull, carrying two long parallel railgun barrels and two exhaust stacks at the rear',
     paint_style='worn riveted steel armour plates in yellow, navy blue and grey with black-and-yellow hazard stripes, scratches and rust, dark steel tracks and road wheels, dark gunmetal railgun rails with glowing cyan coils, lenses and vents.',
     build=build,
     materials=MATS,
     legs=lambda: [],
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=PITCH),
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+    frame=((1.1, 0, 0.6), 4.4),   # the body with the whole length of the rails
     fx=dict(clip='Attack', color=(0.20, 0.85, 1.0), trails=fx_trails()),
 )
 run(UNIT, __file__)
