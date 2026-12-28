@@ -10,10 +10,9 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
 - Reworked so far: `grave_burrower`, `sky_leviathan`, `dread_gargoyle`, `psi_grey` (two passes), `mothership_carrier`,
   `cloak_gunship`, `sky_bastion`, `star_dreadnought`, `astral_vagrant` (two passes), `cerebral_elder` (two passes),
   `thorn_viper`, `phase_prism_saucer`, `vampire_bat_fiend`, `ghoul_thrall`, `stag_behemoth`, `burial_shroud`,
-  `napalm_wheeler`, `colossus_mech`, `pulse_bot`.
-- In work: `jet_jumper`, `specter_android`.
-- Next candidates: `prismatic_saucer` (thin); `spectral_lasher` (small, thin tendrils); `blighted_bloater` and its
-  shroud; `dread_nosferatu_shroud`; `mortar_stag`, `sonic_bat`, `vector_interceptor` (small in the frame). Look at the
+  `napalm_wheeler`, `colossus_mech`, `pulse_bot`, `jet_jumper`, `specter_android`.
+- In work: `spectral_lasher`, `blighted_bloater`, `prismatic_saucer`.
+- Next candidates: `blighted_bloater_shroud`; `dread_nosferatu_shroud`; `mortar_stag`, `sonic_bat`, `vector_interceptor` (small in the frame). Look at the
   artwork itself before writing a brief: the small side-by-side sheets misled twice (`pulse_bot`, `burial_shroud`).
 - Known leftovers:
   - `astral_vagrant`: the head is turned 36 degrees toward the game camera in the model itself; undo it and use a
@@ -21,6 +20,7 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   - `grave_burrower_shroud`: its `Hatch` reveals a smooth red-striped worm, which no longer matches the reworked bone
     wyrm.
   - `ghoul_thrall`: flat pale patches on thighs and shins in `Walk` (faces no paint view sees).
+  - `colossus_mech`, `pulse_bot`: backs unpainted.
   - Most `Hatch` clips reveal plain inner parts.
 
 ## 2. Buildings (not started)
@@ -140,8 +140,9 @@ for the modelling agent are marked "proposed"). In short:
 
 Order (the list's section 5):
 
-1. **Trial (in work):** `fx_muzzle` bones on `pulse_bot`, `warp_strider`, `shock_golem`; the `grenade` (0.2 long, about
-   80 triangles). The owner looks at it in the game before the rest is made.
+1. **Trial (delivered, waits for the owner's look in the game):** `fx_muzzle` bones on `pulse_bot`, `warp_strider`,
+   `shock_golem`; the `grenade` (0.2 long, 76 triangles). Nothing below is made before that look. Known: the glTF
+   exporter writes a constant channel for each `fx_` bone into every clip.
 2. `wreck_metal`, `wreck_hull`, `wreck_chitin`, `wreck_bone`, variants `_a` to `_c` (longest side 1 m, about 60
    triangles).
 3. `rocket` (0.45 long, 150 triangles).

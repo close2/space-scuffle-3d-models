@@ -450,6 +450,8 @@ class Rig:
         for f in range(nframes + 1):
             fk, foot, scales = pose(f)
             for n, B in self.solve(fk, foot).items():
+                if n.startswith('fx_'):
+                    continue   # marks for the game (effects-3d.md 3.1): they follow their parent and get no keys
                 pb = arm.pose.bones[n]
                 pb.rotation_mode = 'QUATERNION'
                 q = B.to_quaternion()

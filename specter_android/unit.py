@@ -6,16 +6,16 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import unitkit
 from unitkit import *
 
-BLUE = L(0.24, 0.39, 0.62); BLUE_L = L(0.36, 0.52, 0.74); BLUE_D = L(0.15, 0.24, 0.42)
-GREY = L(0.25, 0.26, 0.28); GREY_L = L(0.48, 0.50, 0.52); GREY_D = L(0.12, 0.12, 0.13)
+BLUE = L(0.21, 0.35, 0.57); BLUE_L = L(0.31, 0.46, 0.67); BLUE_D = L(0.13, 0.21, 0.37)
+GREY = L(0.23, 0.24, 0.26); GREY_L = L(0.44, 0.46, 0.48); GREY_D = L(0.11, 0.11, 0.12)
 YELLOW = L(0.86, 0.66, 0.16); CYAN = L(0.10, 0.85, 1.0); RED = L(1.0, 0.10, 0.08)
 HELM = L(0.56, 0.58, 0.60); GUN = L(0.30, 0.32, 0.35); BROWN = L(0.36, 0.27, 0.19)
 ARMOR, METAL, GLOWM, REDM = 0, 1, 2, 3
 MATS = [
     dict(name='Armor', rough=0.5, coat=0.15, metallic=0.45),
     dict(name='Metal', rough=0.42, coat=0.05, metallic=0.8),
-    dict(name='Glow', color=CYAN, emit=2.0, rough=0.3),
-    dict(name='Visor', color=RED, emit=2.6, rough=0.3),
+    dict(name='Glow', color=CYAN, emit=1.5, rough=0.3),
+    dict(name='Visor', color=RED, emit=2.0, rough=0.3),
 ]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 
@@ -25,22 +25,25 @@ X, Y = V((1, 0, 0)), V((0, 1, 0))
 _set_views, _write_jobs = unitkit.set_views, unitkit.write_jobs
 
 def set_views(ob, limb_bones):
-    _set_views(ob, ())
-    s = VIEWS['side']
+    _set_views(ob, limb_bones)
+    s, f = VIEWS['side'], VIEWS['front']
     VIEWS['side'] = s[:5] + (False, False)
     VIEWS['left'] = (V((-1, 0, 0)), V((0, 0, 1)), -s[2], s[3], s[4], False, False)
+    VIEWS['back'] = (V((0, -1, 0)), f[1], 0.0, f[3], f[4], False, False)
 
 def write_jobs(unit):
-    left = VIEWS.pop('left', None)
+    extra = {n: VIEWS.pop(n) for n in ('left', 'back') if n in VIEWS}
     _write_jobs(unit)
-    if left is None:
+    if not extra:
         return
-    VIEWS['left'] = left
+    VIEWS.update(extra)
     path = os.path.join(unitkit.OUT, 'flow', 'jobs_paint.json')
     jobs = json.load(open(path))
-    side = jobs['paint_side']
+    side, front = jobs['paint_side'], jobs['paint_front']
     jobs['paint_left'] = {'ref': [side['ref'][0].replace('ref_side', 'ref_left'), side['ref'][1]],
                           'prompt': side['prompt'].replace('an exact side view', 'an exact side view from its left, facing left')}
+    jobs['paint_back'] = {'ref': [front['ref'][0].replace('ref_front', 'ref_back'), front['ref'][1]],
+                          'prompt': front['prompt'].replace('an exact front view', 'an exact rear view: the camera is directly behind the subject, which faces away from the viewer. The visor, face and chest plate are NOT visible; we see the back of the helmet, the grey backpack, the backs of the shoulder plates, arms and legs and the heels')}
     json.dump(jobs, open(path, 'w'), indent=1)
 
 unitkit.set_views, unitkit.write_jobs = set_views, write_jobs
@@ -86,7 +89,29 @@ def rivet(b, p, nrm, bn, r=0.014, col=GREY_L):
 def glow(b, c, half, a, bb, bn, up=Z, mat=GLOWM):
     bx(b, c, half, a, bb, bn, CYAN if mat == GLOWM else RED, up=up, mat=mat, n=8, e=4)
 
+def slim(b, n0, A, B, k, s=1):
+    """Scales the vertices added since n0 toward the axis A-B by k (s=-1: the mirrored right-hand part)."""
+    A, B = V((A.x, A.y * s, A.z)), V((B.x, B.y * s, B.z))
+    d = (B - A).normalized()
+    for v in list(b.bm.verts)[n0:]:
+        r = v.co - A
+        par = d * r.dot(d)
+        v.co = A + par + (r - par) * k
+
+def shrink(b, n0, C, k, s=1, to=None):
+    """Scales the vertices added since n0 about C by k and moves C to `to`."""
+    C = V((C.x, C.y * s, C.z))
+    to = C if to is None else V((to.x, to.y * s, to.z))
+    for v in list(b.bm.verts)[n0:]:
+        v.co = to + (v.co - C) * k
+
 # ------------------------------------------------------------------ torso
+# The torso and head are modelled in the old stocky coordinates and then made slim and lifted onto the long legs.
+DZ, UX, UY = 0.29, 0.88, 0.84
+def U(p):
+    p = V(p)
+    return V((p.x * UX, p.y * UY, p.z + DZ))
+
 SHX, SHY, SHZ = 0.04, 0.47, 2.01
 
 def build_torso(b):
@@ -161,7 +186,7 @@ def build_head(b):
       [(0.14, 0.16), (0.185, 0.215), (0.19, 0.22), (0.155, 0.18), (0.08, 0.10)], h, HELM, up=X, e=2.8, n=20, bev=0.3, hard=40)
     # blue crest from the nape over the crown to the brow
     P(b, [(-0.12, 0, 2.40), (-0.06, 0, 2.56), (0.07, 0, 2.635), (0.21, 0, 2.58), (0.275, 0, 2.49)],
-      [(0.065, 0.02), (0.07, 0.022), (0.075, 0.025), (0.07, 0.022), (0.05, 0.02)], h, BLUE, up=Z, hard=40)
+      [(0.085, 0.02), (0.10, 0.022), (0.105, 0.025), (0.095, 0.022), (0.06, 0.02)], h, BLUE, up=Z, hard=40)
     # brow plates, visor recess with two red eye slits, face mask, chin
     bx(b, (0.275, 0, 2.415), (0, 0.105, 0), 0.03, 0.042, h, GREY_D, mat=METAL)
     for s in (1, -1):
@@ -180,11 +205,12 @@ def build_head(b):
     b.blob((0.295, -0.085, 2.315), (0, 0.016, 0), 0.016, 0.01, h, CYAN, up=X, n=8, k=5, mat=GLOWM)
 
 # ------------------------------------------------------------------ rifle frame and arm targets
-R0 = V((0.30, -0.20, 1.68))                      # a point on the barrel axis above the pistol grip
+R0 = V((0.24, -0.17, 1.90))                      # a point on the barrel axis above the pistol grip
 RD = V((1, 0.42, -0.36)).normalized()            # the barrel axis in the rest pose: forward, across the body, down
 RS = RD.cross(Z).normalized()                    # the rifle's right side
 RU = RS.cross(RD)                                # the rifle's top
-MUZ_T = 1.47
+BD = 0.30                                        # extra barrel length
+MUZ_T = 1.47 + BD
 KR = 1.32                                        # the rifle's cross-section is modelled slim and scaled by this
 
 def rp(t, u=0.0, w=0.0):
@@ -192,11 +218,12 @@ def rp(t, u=0.0, w=0.0):
     return R0 + RD * t + RU * u + RS * w
 
 GRIP = rp(-0.03, -0.14 * KR)                          # centre of the right fist
-FORE = rp(0.42, -0.085 * KR)                          # underside of the handguard where the left hand holds it
-SH_R, SH_L = V((SHX, -SHY, SHZ)), V((SHX, SHY, SHZ))
+FORE = rp(0.36, -0.085 * KR)                          # underside of the handguard where the left hand holds it
+SH_L = U((SHX, SHY, SHZ)); SH_R = V((SH_L.x, -SH_L.y, SH_L.z))
 WR_R = GRIP + V((-0.07, -0.085, 0.0))
 WR_L = FORE - RS * 0.10 - RU * 0.045 - RD * 0.03
-LA1, LA2 = 0.50, 0.50
+LA1, LA2 = 0.46, 0.48
+AK, PK = 0.82, 0.82                              # arm and pauldron slimming
 POLE_R, POLE_L = V((-0.7, -1.0, -0.1)), V((-0.2, 1.0, -0.7))
 EL_R, _ = ik2(SH_R, WR_R, LA1, LA2, POLE_R)
 EL_L, _ = ik2(SH_L, WR_L, LA1, LA2, POLE_L)
@@ -212,6 +239,7 @@ def build_arm(b, s):
     bone(ua, S, E, 'chest'); bone(fa, E, W, ua); bone(ha, W, W + (hc - W).normalized() * 0.12, fa)
     # pauldron (mirrored): sloped shell, yellow hazard plate on top, front and rear lips, yellow lower block
     b.side = s
+    np0 = len(b.bm.verts)
     up = V((0, 0.36, 1)).normalized()
     out = V((0, 1, -0.36)).normalized()
     pc = V((0.03, 0.565, 2.085))
@@ -225,8 +253,10 @@ def build_arm(b, s):
       [(0.04, 0.06), (0.045, 0.085), (0.04, 0.06)], pa, YELLOW, up=up, e=5)
     for dx in (-0.12, 0.12):
         rivet(b, pc + out * 0.20 + up * 0.06 + X * dx, out, pa)
+    shrink(b, np0, pc, PK, s, to=SH_L + V((-0.01, 0.085, 0.065)))
     # the arm itself is built where it is (the two arms hold the rifle differently)
     b.side = 1
+    n0 = len(b.bm.verts)
     ud = (E - S).normalized(); fd = (W - E).normalized()
     nrm = ud.cross(fd).normalized()                 # the elbow's axle
     uf = ud.cross(nrm).normalized(); ff = fd.cross(nrm).normalized()
@@ -234,8 +264,10 @@ def build_arm(b, s):
     P(b, [S.lerp(E, 0.36), S.lerp(E, 0.58), S.lerp(E, 0.88)], [(0.10, 0.10), (0.115, 0.115), (0.095, 0.095)], ua, BLUE, up=uf)
     bx(b, S.lerp(E, 0.62) + nrm * s * -0.0 + uf * 0.115, ud * 0.10, 0.065, 0.016, ua, BLUE_L, up=uf)
     cy(b, S.lerp(E, 0.55) - uf * 0.105, ud * 0.14, 0.024, ua, GREY_L)
+    slim(b, n0, S, E, AK); n0 = len(b.bm.verts)
     cy(b, E, nrm * 0.115, 0.09, fa, GREY)
     cy(b, E, nrm * 0.13, 0.04, fa, GREY_L)
+    shrink(b, n0, E, AK); n0 = len(b.bm.verts)
     # forearm gauntlet with a yellow elbow fin and a yellow cuff
     P(b, [E + fd * 0.07, E.lerp(W, 0.36), E.lerp(W, 0.78), W - fd * 0.03], [(0.08, 0.08), (0.115, 0.12), (0.12, 0.125), (0.095, 0.10)],
       fa, BLUE, up=ff, e=5, n=20)
@@ -246,7 +278,8 @@ def build_arm(b, s):
     P(b, [E + back * 0.07 - fd * 0.06, E + back * 0.115 + fd * 0.05, E + back * 0.10 + fd * 0.17],
       [(0.055, 0.03), (0.065, 0.035), (0.05, 0.02)], fa, YELLOW, up=back)
     P(b, [E.lerp(W, 0.80), E.lerp(W, 0.93)], [(0.125, 0.13), (0.11, 0.115)], fa, YELLOW, up=ff, e=5, n=20)
-    cy(b, W - fd * 0.01, fd * 0.045, 0.065, ha, GREY_D)
+    slim(b, n0, E, W, AK); n0 = len(b.bm.verts)
+    cy(b, W - fd * 0.01, fd * 0.045, 0.058, ha, GREY_D)
 
 def build_hands(b):
     b.side = 1
@@ -279,6 +312,8 @@ def build_rifle(b):
     r, br = 'rifle', 'barrel'
     bone(r, R0, rp(0.78), 'hand.R')
     bone(br, rp(0.78), rp(MUZ_T), r)
+    # mark for the game: where the shot leaves the muzzle brake and its direction
+    bone('fx_muzzle', rp(MUZ_T), rp(MUZ_T) + RD * 0.1, br)
 
     def box(t, u, ht, w, h, col, bn=r, mat=METAL, ws=0.0, **kw):
         bx(b, rp(t, u, ws), RD * ht, w, h, bn, col, up=RU, mat=mat, **kw)
@@ -322,22 +357,23 @@ def build_rifle(b):
     for sg in (1, -1):
         glow(b, rp(0.38, 0.018, 0.047 * sg), RD * 0.06, 0.004, 0.009, r, up=RU)
     # barrel: tube, upper shroud, glowing rail on both sides, collar, muzzle brake with two prongs
-    cy(b, rp(1.10), RD * 0.34, 0.026, br, GREY, up=RU)
-    box(1.03, 0.036, 0.25, 0.018, 0.014, GUN, bn=br)
-    box(1.03, -0.034, 0.22, 0.014, 0.010, GREY_D, bn=br)
+    cy(b, rp(1.10 + BD / 2), RD * (0.34 + BD / 2), 0.026, br, GREY, up=RU)
+    box(1.03 + BD / 2, 0.036, 0.25 + BD / 2, 0.018, 0.014, GUN, bn=br)
+    box(1.03 + BD / 2, -0.034, 0.22 + BD / 2, 0.014, 0.010, GREY_D, bn=br)
     for sg in (1, -1):
-        glow(b, rp(1.02, 0.004, 0.027 * sg), RD * 0.22, 0.005, 0.011, br, up=RU)
+        glow(b, rp(1.02 + BD / 2, 0.004, 0.027 * sg), RD * (0.22 + BD / 2), 0.005, 0.011, br, up=RU)
     cy(b, rp(0.80), RD * 0.03, 0.04, br, GREY_D, up=RU)
-    cy(b, rp(1.27), RD * 0.02, 0.036, br, GREY_D, up=RU)
-    box(1.36, 0.0, 0.055, 0.036, 0.046, GUN, bn=br)
+    cy(b, rp(1.27 + BD), RD * 0.02, 0.036, br, GREY_D, up=RU)
+    box(1.36 + BD, 0.0, 0.055, 0.036, 0.046, GUN, bn=br)
     for sg in (1, -1):
-        box(1.35, 0.0, 0.012, 0.006, 0.026, GREY_D, bn=br, ws=0.036 * sg, n=8, e=4)
-        box(1.44, 0.032 * sg, 0.035, 0.03, 0.012, GREY, bn=br)
-    cy(b, rp(1.42), RD * 0.01, 0.018, br, GREY_D, up=RU)
+        box(1.35 + BD, 0.0, 0.012, 0.006, 0.026, GREY_D, bn=br, ws=0.036 * sg, n=8, e=4)
+        box(1.44 + BD, 0.032 * sg, 0.035, 0.03, 0.012, GREY, bn=br)
+    cy(b, rp(1.42 + BD), RD * 0.01, 0.018, br, GREY_D, up=RU)
 
 # ------------------------------------------------------------------ legs
-HIP, ANK = V((0.0, 0.22, 1.31)), V((-0.05, 0.28, 0.17))
-L1, L2 = 0.60, 0.60
+HIP, ANK = V((0.0, 0.19, 1.31 + DZ)), V((-0.05, 0.32, 0.17))
+L1, L2 = 0.74, 0.74
+LK = 0.84                                        # leg slimming
 POLE = V((1, 0, 0.15))
 KNEE, _ = ik2(HIP, ANK, L1, L2, POLE)
 TOE = ANK + V((0.32, 0, -0.11))
@@ -350,8 +386,10 @@ def build_leg(b, s):
     td = (KNEE - HIP).normalized(); tf = td.cross(Y).normalized()
     sd = (ANK - KNEE).normalized(); sf = sd.cross(Y).normalized()
     # hip joint
+    n0 = len(b.bm.verts)
     cy(b, HIP, (0, 0.11, 0), 0.115, th, GREY_D)
     cy(b, HIP + Y * 0.115, (0, 0.02, 0), 0.075, th, GREY)
+    shrink(b, n0, HIP, LK, s); n0 = len(b.bm.verts)
     # thigh: dark actuator, grey front plate, blue outer plate, rear cover
     P(b, [HIP + td * 0.03, HIP.lerp(KNEE, 0.40), HIP.lerp(KNEE, 0.80), KNEE - td * 0.04],
       [(0.12, 0.13), (0.145, 0.16), (0.13, 0.145), (0.10, 0.11)], th, GREY, up=tf, e=4.5, n=20, mat=METAL)
@@ -366,11 +404,14 @@ def build_leg(b, s):
         bx(b, HIP.lerp(KNEE, 0.42) + Y * 0.205 + tf * 0.02, td * 0.085, 0.03, 0.06, th, BROWN, up=tf, e=4)
         bx(b, HIP.lerp(KNEE, 0.33) + Y * 0.225 + tf * 0.02, td * 0.03, 0.02, 0.065, th, L(0.44, 0.34, 0.24), up=tf, e=4)
     # knee: axle and a big yellow hazard pad
+    slim(b, n0, HIP, KNEE, LK, s); n0 = len(b.bm.verts)
     cy(b, KNEE, (0, 0.15, 0), 0.095, sh, GREY)
     cy(b, KNEE, (0, 0.165, 0), 0.04, sh, GREY_L)
+    shrink(b, n0, KNEE, LK, s)
     P(b, [KNEE + sf * 0.085 - sd * 0.13, KNEE + sf * 0.125 - sd * 0.01, KNEE + sf * 0.12 + sd * 0.14],
       [(0.09, 0.04), (0.115, 0.06), (0.09, 0.045)], sh, YELLOW, up=sf)
     # shin: blue greave flaring toward the ankle, lighter front plate, calf piston
+    n0 = len(b.bm.verts)
     P(b, [KNEE + sd * 0.06, KNEE.lerp(ANK, 0.40), KNEE.lerp(ANK, 0.78), ANK - sd * 0.04],
       [(0.10, 0.10), (0.135, 0.15), (0.14, 0.16), (0.11, 0.12)], sh, BLUE, up=sf, e=5, n=20)
     P(b, [KNEE.lerp(ANK, 0.30) + sf * 0.14, KNEE.lerp(ANK, 0.60) + sf * 0.165, KNEE.lerp(ANK, 0.88) + sf * 0.15],
@@ -379,6 +420,7 @@ def build_leg(b, s):
     bx(b, KNEE.lerp(ANK, 0.58) - Y * 0.14, sd * 0.13, 0.08, 0.016, sh, BLUE_D, up=Y)
     cy(b, KNEE.lerp(ANK, 0.45) - sf * 0.15, sd * 0.15, 0.032, sh, GREY_L)
     cy(b, KNEE.lerp(ANK, 0.76) - sf * 0.15, sd * 0.08, 0.045, sh, GREY)
+    slim(b, n0, KNEE, ANK, LK, s)
     # ankle with a yellow cuff, foot: sole, instep cover, toe cap, heel
     cy(b, ANK, (0, 0.13, 0), 0.075, ft, GREY)
     a = ANK
@@ -391,7 +433,14 @@ def build_leg(b, s):
 
 def build(b):
     build_torso(b)
+    nh = len(b.bm.verts)
     build_head(b)
+    for v in b.bm.verts:
+        v.co = U(v.co)
+    shrink(b, nh, U((0.07, 0, 2.19)), 1.13)          # the helmet stays a full head: about 6.5 heads tall
+    for n in ('pelvis', 'waist', 'chest', 'head'):
+        h, t, par = BONES[n]
+        BONES[n] = (U(h), U(t), par)
     for s in (-1, 1):
         build_arm(b, s)
     build_hands(b)
@@ -448,34 +497,34 @@ def rifle_to(p0, d, a, roll=0.0):
     return T4(R0.lerp(V(p0), a)) @ q.to_matrix().to_4x4() @ T4(-R0)
 
 # ------------------------------------------------------------------ clips
-NFRAMES, ATTACK_FRAMES = 32, 24
-STRIDE, DUTY = 0.56, 0.64
+NFRAMES, ATTACK_FRAMES = 28, 24
+STRIDE, DUTY = 0.68, 0.62
 
 def legs():
-    return [dict(bones=tuple(n + sfx for n in ('thigh', 'shin', 'foot')), pole=tuple(POLE), ph=ph, lift=0.15, s=s, droop=20)
+    return [dict(bones=tuple(n + sfx for n in ('thigh', 'shin', 'foot')), pole=tuple(POLE), ph=ph, lift=0.17, s=s, droop=24)
             for s, sfx, ph in ((1, '.L', 0.0), (-1, '.R', 0.5))]
 
 def walk(f):
-    """A slow stalking walk: crouched, chest leaning in, the head scanning, the rifle held still across the body."""
+    """A confident long stride with a slight forward lean, the head level, the rifle held still across the body."""
     phi = (f % NFRAMES) / NFRAMES
     w = 2 * pi * phi
     d = radians
     c = cos(w)                 # +1 when the left foot is farthest forward
     fk = {
-        'pelvis': (Rz(d(-3.0) * c) @ Rx(d(1.2) * sin(w - 0.3)) @ Ry(d(3)),
-                   (0.02, 0.025 * sin(w - 0.3), -0.075 + 0.018 * cos(2 * (w - 0.6 * pi)))),
-        'waist': (Rz(d(2.0) * c) @ Ry(d(4)),),
-        'chest': (Rz(d(2.0) * c) @ Ry(d(4) + d(1.0) * sin(2 * w)),),
-        'head': (Rz(d(9.0) * sin(w - 0.8)) @ Ry(d(-9) + d(1.0) * sin(2 * w + 0.5)),),
+        'pelvis': (Rz(d(-4.0) * c) @ Rx(d(1.5) * sin(w - 0.3)) @ Ry(d(4)),
+                   (0.03, 0.02 * sin(w - 0.3), -0.02 + 0.018 * cos(2 * (w - 0.6 * pi)))),
+        'waist': (Rz(d(2.5) * c) @ Ry(d(4)),),
+        'chest': (Rz(d(2.5) * c) @ Ry(d(4) + d(1.0) * sin(2 * w)),),
+        'head': (Rz(d(3.0) * sin(w - 0.8)) @ Ry(d(-10) + d(1.0) * sin(2 * w + 0.5)),),
     }
     Mc = body(fk)
     p = Mc @ R0
-    G = T4(p) @ Rz(d(1.5) * sin(w)) @ Ry(d(1.2) * sin(2 * w + 0.8)) @ T4(-p) @ Mc     # the muzzle weaves a little
+    G = T4(p) @ Rz(d(1.0) * sin(w)) @ Ry(d(0.8) * sin(2 * w + 0.8)) @ T4(-p) @ Mc     # the muzzle weaves a little
     hold(fk, G)
     return fk, (lambda lg: step(lg, phi, STRIDE, DUTY, swing_out=0.015)), {}
 
 FIRE = 10                                          # pose frame of the shot
-AIM_P, AIM_D = V((0.30, -0.33, 2.10)), V((1, 0, 0))   # the shouldered rifle: level, pointing forward
+AIM_P, AIM_D = V((0.40, -0.30, 2.37)), V((1, 0, 0))   # the shouldered rifle: level, pointing forward
 AIM_ROLL = 0.0
 
 def attack(f):
@@ -534,10 +583,12 @@ def trails():
 UNIT = dict(
     slug='specter_android',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/specter_android_idle.png',
-    describe='a blue and grey two-legged sniper android with yellow hazard-striped shoulder and knee plates, a red visor, a backpack and a very long scoped rifle held in both hands',
+    describe='a tall slim blue and grey two-legged sniper android with yellow hazard-striped shoulder and knee plates, a red visor, a backpack and a very long scoped rifle held in both hands',
     paint_style='worn blue armour plates with chipped edges, yellow and black hazard stripes, dark grey gunmetal joints and under-suit, red glowing visor, cyan glowing strips on the rifle.',
     materials=MATS,
     build=build,
+    frame=((0.30, 0, 1.50), 2.45),   # the figure; the long rifle would otherwise shrink it in every picture
+    limb_bones=('pauld', 'uarm', 'farm', 'hand', 'rifle', 'barrel', 'thigh', 'shin', 'foot'),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
