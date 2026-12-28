@@ -14,7 +14,7 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   `mortar_stag`, `sonic_bat`, `vector_interceptor`, `dread_nosferatu`,
   `crypt_stalker` (two passes), `railgun_crawler`, `shadow_visitor`,
   `twin_soul_avatar` (two passes), `repair_shuttle`.
-- In work: `prismatic_saucer` (centre crystal).
+- In work: none; the next step is the buildings trial (section 2).
 - Next candidates: none clearly bad. The contact sheets of 2026-12-28 show every unit close to its artwork; what
   remains is in the leftovers below. Checked and fine without a rework: `flying_saucer`, `abomination_behemoth`,
   `necro_mortar`, `blood_spitter`, `rhino_beetle`, the two shrouds named above.
@@ -26,8 +26,8 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
     wyrm.
   - `ghoul_thrall`: flat pale patches on thighs and shins in `Walk` (faces no paint view sees).
   - `colossus_mech`, `pulse_bot`: backs unpainted.
-  - `prismatic_saucer`: the centre crystal is a blunt cone that washes out white in `Attack`; make it a fat faceted
-    gem. The underside is unpainted.
+  - `prismatic_saucer`: the underside is unpainted. After any new `bake`, run the unit's `gemtex` step, which writes
+    the centre gem's facet colours into its atlas slot.
   - `crypt_stalker` (two passes done): the pauldrons read as shallow boxy trays, and the hood is a cap behind a bare
     skull, not a cowl.
   - `twin_soul_avatar` (two passes done): the energy body now has veins and a chest core but reads as soft pale

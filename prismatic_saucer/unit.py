@@ -22,7 +22,8 @@ MATS = [dict(name='Hull', rough=0.3, coat=0.5, metallic=0.15),
         dict(name='Joint', rough=0.5, coat=0.15, metallic=0.5),
         dict(name='Glow', color=L(0.44, 0.19, 0.78), emit=0.35, rough=0.25),      # dimmed for the paint pass: flat neon beside the atlas
         dict(name='GlowCore', color=L(0.72, 0.52, 0.95), emit=0.5, rough=0.25),
-        dict(name='Crystal', emit=0.35, rough=0.12, coat=1.0, paint=False)]     # vertex-coloured facets that also glow; never painted
+        dict(name='Crystal', emit=0.3, rough=0.2, coat=0.5, paint=False) ]      # flat facets, one colour each; never painted
+CRYSTAL_EMIT = 0.14  # with the atlas: low enough that the facets keep their own colours under the Attack's bloom
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 ZC = 1.9            # height of the ring plane; the engine pod's underside hovers about 1.2 above the ground
 
@@ -79,6 +80,9 @@ def gem(b, c, nrm, axis, ln, wd, bone_, frame_bone, frame=SILVER, hk=1.6, fk=1.2
         m = c - nrm * 0.004
         b.tube([m - axis * ln * k, m, m + axis * ln * k], [tiny, (w, 0.004 + top), tiny], bn, color, up=nrm, e=1.0, n=8,
                capk=0.3, mat=mat)
+        if mat != HULL:
+            for fc in b.charts[-1][2]:
+                fc.smooth = False          # cut facets, like the centre crystal
     pyr(fk, h * 0.35 * fk / 1.28, lambda t, th_, co: mix(mix(frame, SILVER_L, 0.6), mix(frame, SILVER_D, 0.7), ss(0.25, 0.9, abs(2 * t - 1))), HULL, frame_bone)
     pyr(1.0, h * 0.8, VIOLET, GLOW, bone_)
     pyr(0.42, h * 1.0, VCORE, CORE, bone_)
@@ -125,17 +129,87 @@ unitkit.set_views, unitkit.write_jobs = set_views, write_jobs
 # ------------------------------------------------------------------ crystal, dome, rings, spokes
 R_OUT, R_IN, R_COL = 1.06, 0.78, 0.50
 Z_OUT, Z_IN, Z_COL = -0.02, 0.10, 0.20
-CR_GIRDLE, CR_TOP, CR_BOT = 0.10, 0.78, -0.40     # the crystal's girdle (its bone's head), table and lower point
+CR_GIRDLE, CR_TOP, CR_BOT = 0.24, 0.87, -0.42     # the crystal's girdle (its bone's head, in the collar), point and lower point
+CR_R = 0.45                                         # girdle radius
 SPOKE = 30.0                                        # angle of the first of the four fixed spokes
 UNDER = mix(GUNM, PURPLE_D, 0.4)
 
-def crystal_col(t, th, co):
-    """Facet look on a smooth mesh: the eight edges alternate pale and deep, paler toward the table and the points."""
-    j = round(th / (pi / 4)) % 2
-    z = co.z - ZC
-    c = mix(VIOLET, VBLUE, 0.15) if j else PINK
-    c = mix(c, VCORE, 0.35 * ss(0.45, 0.78, z))
-    return mix(c, VBLUE, 0.5 * ss(-0.1, -0.4, z))
+DEEP, MIDV, LILAC = L(0.23, 0.08, 0.46), L(0.40, 0.19, 0.70), L(0.62, 0.49, 0.80)   # lit, even the palest stays under the bloom's threshold
+ROSE = L(0.64, 0.33, 0.78)
+
+def cut_gem(b, bone_):
+    """The centre crystal as a cut gem: a thin girdle band, a crown of eight triangles on the girdle, eight flat kites,
+    eight star triangles and eight top triangles meeting in a low point, and a glowing pavilion of eight triangles
+    and eight kites down to the lower point. Every facet has its own vertices and one colour, repeating after half a
+    turn (the clips turn the crystal by half turns). It takes the atlas chart of the crystal it replaces, with the
+    same size, so the packing of the painted charts does not move; each facet owns one cell of that chart."""
+    old = [(0.015, -0.40), (0.27, -0.12), (0.43, 0.10), (0.40, 0.34), (0.27, 0.62), (0.13, 0.78)]   # the replaced profile
+    W = pi * 2 * max(r for r, z in old)
+    H = old[0][0] * 0.1 + sum(abs(z1 - z0) for (r0, z0), (r1, z1) in zip(old, old[1:])) + old[-1][0] * 0.1
+    b.charts.append([W, H, []])
+    COLS, ROWS = 14, 4
+    cells = [0]
+
+    def P(r, k, z):          # k counts eighths of a turn
+        return polar(r, 45.0 * k, z)
+
+    def facet(pts, color, mat=CRYSTAL):
+        i = cells[0]; cells[0] += 1
+        assert i < COLS * ROWS
+        cu, cv = (i % COLS + 0.5) * W / COLS, (i // COLS + 0.5) * H / ROWS
+        n = len(pts)
+        auv = [(cu + 0.25 * W / COLS * cos(2 * pi * j / n), cv + 0.25 * H / ROWS * sin(2 * pi * j / n)) for j in range(n)]
+        b.face([b.vert(p, color, bone_, 0.0) for p in pts], [(0.0, 0.0)] * n, mat, auv)
+        b.charts[-1][2][-1].smooth = False
+
+    c8 = cos(radians(22.5))
+    g0, g1 = CR_GIRDLE - 0.035, CR_GIRDLE + 0.03          # the girdle band
+    r_u, z_u = 0.25, CR_TOP - 0.16                        # upper ring of the crown
+    r_s = 0.40                                            # shoulder ring, half a step round; its height makes the kites flat
+    z_s = g1 + (z_u - g1) * (CR_R - r_s * c8) / (CR_R - r_u)
+    r_m = 0.30                                            # pavilion ring, same construction
+    z_m = g0 + (CR_BOT - g0) * (CR_R - r_m * c8) / CR_R
+    top, bot = V((0, 0, ZC + CR_TOP)), V((0, 0, ZC + CR_BOT))
+    for k in range(8):
+        h = k % 4            # colours repeat after half a turn
+        facet([P(CR_R, k, g0), P(CR_R, k + 1, g0), P(CR_R, k + 1, g1), P(CR_R, k, g1)], mix(DEEP, MIDV, (0.2, 0.6, 0.0, 0.4)[h]))
+        facet([P(CR_R, k, g1), P(CR_R, k + 1, g1), P(r_s, k + 0.5, z_s)], mix(DEEP, ROSE, (0.8, 0.3, 0.6, 0.12)[h]))
+        facet([P(CR_R, k, g1), P(r_s, k + 0.5, z_s), P(r_u, k, z_u), P(r_s, k - 0.5, z_s)], mix(MIDV, LILAC, (0.3, 0.9, 0.08, 0.65)[h]))
+        facet([P(r_s, k + 0.5, z_s), P(r_u, k + 1, z_u), P(r_u, k, z_u)], mix(ROSE, LILAC, (0.8, 0.15, 0.5, 1.0)[h]))
+        facet([P(r_u, k, z_u), P(r_u, k + 1, z_u), top], mix(MIDV, LILAC, (0.5, 1.0, 0.75, 0.2)[h]))
+        # the pavilion hangs in the hull's shadow: its facets are the two glow materials in turn, so it shines through the rings
+        facet([P(CR_R, k + 1, g0), P(CR_R, k, g0), P(r_m, k + 0.5, z_m)], VCORE, CORE)
+        facet([P(CR_R, k, g0), P(r_m, k - 0.5, z_m), bot, P(r_m, k + 0.5, z_m)], VIOLET, GLOW)
+
+def use_atlas(ob):
+    """With `gemtex`: first writes the crystal's facet colours into their cells of tex/atlas.png (what `bake` would
+    put there), touching no other texel. Always: the kit's atlas materials, then the crystal's own emission."""
+    if 'gemtex' in unitkit.ARGS:
+        import numpy as np
+        from PIL import Image
+        path = os.path.join(unitkit.OUT, 'tex', 'atlas.png')
+        a = np.asarray(Image.open(path).convert('RGB')).copy()
+        R = a.shape[0]
+        me = ob.data
+        uvs, cols = me.uv_layers['Atlas'].data, me.color_attributes['Col'].data
+        n = 0
+        for p in me.polygons:
+            if p.material_index != CRYSTAL:
+                continue
+            u = np.array([uvs[i].uv[:] for i in p.loop_indices]) * R
+            c = u.mean(0)
+            hx, hy = np.sqrt(2 * ((u - c) ** 2).mean(0)) * 2 * 0.94     # the corners lie on an ellipse of a quarter cell
+            x0, x1 = int(round(c[0] - hx)), int(round(c[0] + hx))
+            y0, y1 = int(round(c[1] - hy)), int(round(c[1] + hy))
+            rgb = np.clip(np.array(cols[p.vertices[0]].color[:3]), 0, 1) ** (1 / 2.2) * 255
+            a[R - y1:R - y0, x0:x1] = rgb.astype(np.uint8)
+            n += 1
+        Image.fromarray(a).save(path)
+        print('ATLAS gem facets written: %d, cell %dx%d px' % (n, x1 - x0, y1 - y0), flush=True)
+    _use_atlas(ob)
+    ob.data.materials[CRYSTAL].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = CRYSTAL_EMIT
+
+_use_atlas, unitkit.use_atlas = unitkit.use_atlas, use_atlas
 
 def build_core(b):
     b.side = 1
@@ -144,15 +218,20 @@ def build_core(b):
     bone('crystal', (0, 0, ZC + CR_GIRDLE), (0, 0, ZC + CR_GIRDLE + 0.3), 'hull')
     bone('ring', (0, 0, ZC + Z_OUT), (0, 0, ZC + Z_OUT + 0.2), 'hull')
     bone('cage', (0, 0, ZC + Z_IN), (0, 0, ZC + Z_IN + 0.2), 'hull')
-    # the crystal: an octagonal bipyramid with a table
-    rev(b, [(0.015, CR_BOT), (0.27, -0.12), (0.43, 0.10), (0.40, 0.34), (0.27, 0.62), (0.13, CR_TOP)], 'crystal', crystal_col, n=8,
-        mat=CRYSTAL, caps=(True, True), capk=0.1)
-    for fc in b.charts[-1][2]:
-        fc.smooth = False          # real facets
+    cut_gem(b, 'crystal')
     # glowing seat inside the collar; the collar ring with four clamps; the dome skirt under it
     rev(b, [(0.49, 0.17), (0.37, 0.19)], 'hull', VIOLET, n=32, mat=GLOW)
     rev(b, [(0.50, 0.17), (0.61, 0.05), (0.64, -0.08), (0.60, -0.20)], 'hull',
         lambda t, th, co: mix(mix(SILVER_L, SILVER, t), PURPLE, ss(0.34, 0.42, t) * ss(0.66, 0.58, t)), n=32)
+    # windows in the skirt between four pillars under the clamps: the gem's lower half shows through them. The
+    # lowest band stays (the spokes end in it) and the chart keeps its size, so the paint on what remains is unmoved.
+    for fc in list(b.charts[-1][2]):
+        c = fc.calc_center_median()
+        if c.z > ZC - 0.07 and abs((degrees(atan2(c.y, c.x)) - 45.0 + 45.0) % 90.0 - 45.0) > 8.0:
+            b.charts[-1][2].remove(fc)
+            b.bm.faces.remove(fc)
+    for v in [v for v in b.bm.verts if not v.link_faces]:
+        b.bm.verts.remove(v)
     for q in range(4):
         a0 = 45 + 90 * q
         arc(b, R_COL, Z_COL, a0, a0 + 90, (0.07, 0.06), 'hull', metal(inner=PURPLE), e=4, n=10, caps=(False, False))
@@ -322,7 +401,7 @@ def walk(f):
         'hull': (Rh, (0.03 * sin(w - 0.8), 0, 0.07 * sin(w))),
         'ring': (about(Rh, Rz(turn)),),
         'cage': (about(Rh, Rz(-turn)),),
-        'crystal': (about(Rh, Rz(-2 * turn)), R3 @ V((0, 0, 0.045 * sin(2 * w + 0.5)))),   # an octagon: half a turn is four steps
+        'crystal': (about(Rh, Rz(-2 * turn)), R3 @ V((0, 0, 0.045 * sin(2 * w + 0.5)))),   # the facets repeat after half a turn
     }
     scales = {'crystal': 1 + 0.05 * sin(2 * w)}
     for i in range(4):
