@@ -11,10 +11,10 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   `cloak_gunship`, `sky_bastion`, `star_dreadnought`, `astral_vagrant` (two passes), `cerebral_elder` (two passes),
   `thorn_viper`, `phase_prism_saucer`, `vampire_bat_fiend`, `ghoul_thrall`, `stag_behemoth`, `burial_shroud`,
   `napalm_wheeler`, `colossus_mech`, `pulse_bot`, `jet_jumper`, `specter_android`, `spectral_lasher`, `blighted_bloater`, `prismatic_saucer`,
-  `mortar_stag`.
-- In work: `sonic_bat`, `vector_interceptor`, `dread_nosferatu`.
+  `mortar_stag`, `sonic_bat`.
+- In work: `vector_interceptor`, `dread_nosferatu`, `crypt_stalker`.
 - Next candidates (ranked from the contact sheets of 2026-12-28): `dread_nosferatu_shroud` and
-  `blighted_bloater_shroud` (must match their reworked units), `crypt_stalker` (hunched under a huge hood),
+  `blighted_bloater_shroud` (must match their reworked units),
   `shadow_visitor` (small, hunched), `railgun_crawler` (flat), `repair_shuttle` (small in the frame),
   `twin_soul_avatar`. Look at the artwork itself before writing a brief: the small side-by-side sheets misled
   twice (`pulse_bot`, `burial_shroud`).
