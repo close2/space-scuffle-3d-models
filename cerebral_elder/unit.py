@@ -14,6 +14,9 @@ def set_views(ob, limb_bones):
     f = VIEWS['front']
     VIEWS['back'] = (V((0, -1, 0)), f[1], 0.0, f[3], f[4], False, False)
 
+NO_GLOW = (' No glow, no aura, no halo light, no sparkles and no light rays around or behind the subject: a plain flat grey background '
+           'right up to the outline of every part.')
+
 def write_jobs(unit):
     back = VIEWS.pop('back', None)
     _write_jobs(unit)
@@ -25,6 +28,8 @@ def write_jobs(unit):
     front = jobs['paint_front']
     jobs['paint_back'] = {'ref': [os.path.join(K.OUT, 'paint', 'ref_back.png'), front['ref'][1]],
                           'prompt': front['prompt'].replace('an exact front view', 'an exact rear view: the camera is directly behind the subject, which faces away from the viewer. The face, eyes and chest crystals are NOT visible; we see the backs of the halo crescents, the smooth bald back of the head, the high collar, the back of the cream robe hanging down in pointed panels with violet borders, the backs of the shoulder plates and sleeves')}
+    for j in jobs.values():
+        j['prompt'] += NO_GLOW
     json.dump(jobs, open(p, 'w'), indent=1)
 
 K.set_views, K.write_jobs = set_views, write_jobs
@@ -44,32 +49,59 @@ def violet_bloom(path):
 
 K.bloom = violet_bloom
 
+# ------------------------------------------------------------------ paint: deeper, darker than Flow's pale paint-overs
+ATLAS_GAMMA, ATLAS_CONTRAST, ATLAS_SAT = 1.2, 1.25, 1.0   # applied to tex/atlas.png after the bake
+_bake_atlas, _use_atlas = K.bake_atlas, K.use_atlas
+
+def bake_atlas(ob, R=2048):
+    import numpy as np
+    from PIL import Image
+    _bake_atlas(ob, R)
+    p = os.path.join(K.OUT, 'tex', 'atlas.png')
+    a = (np.asarray(Image.open(p).convert('RGB')).astype(np.float32) / 255) ** ATLAS_GAMMA
+    a = np.clip((a - 0.5) * ATLAS_CONTRAST + 0.5, 0, 1)
+    g = a.mean(2, keepdims=True)
+    a = np.clip(g + (a - g) * ATLAS_SAT, 0, 1)
+    Image.fromarray((a * 255).astype(np.uint8)).save(p)
+
+def use_atlas(ob):
+    """The kit shows 30 % of the paint unlit, which washes this unit out: less of it, except on the crystals."""
+    _use_atlas(ob)
+    for m, md in zip(ob.data.materials, K.MATERIALS):
+        if 'color' not in md and not md.get('emit'):
+            m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0.12
+
+K.bake_atlas, K.use_atlas = bake_atlas, use_atlas
+
 if 'zoom' in K.ARGS:    # close-up stills of the head and chest, for checking the face
     _aim = K.aim
     K.aim = lambda cam, direction, target, scale: _aim(cam, direction, (0.05, 0, 1.80), 1.3)
 
 # ------------------------------------------------------------------ colours and materials
-SILVER = L(0.80, 0.82, 0.87); SILVER_D = L(0.56, 0.58, 0.64); SILVER_L = L(0.92, 0.93, 0.96)
-VIO = L(0.60, 0.42, 0.80); VIO_D = L(0.40, 0.28, 0.56)
-SUIT = L(0.22, 0.19, 0.27)
-CLOTH = L(0.84, 0.81, 0.76); CLOTH_D = L(0.66, 0.62, 0.62); LINING = L(0.46, 0.36, 0.60)
+SILVER = L(0.60, 0.61, 0.66); SILVER_D = L(0.34, 0.35, 0.41); SILVER_L = L(0.80, 0.81, 0.85)
+VIO = L(0.60, 0.27, 0.76); VIO_D = L(0.36, 0.15, 0.48)
+SUIT = L(0.10, 0.085, 0.13)
+CLOTH = L(0.80, 0.75, 0.65); CLOTH_D = L(0.56, 0.51, 0.49); LINING = L(0.34, 0.22, 0.48)
 SKIN = L(0.66, 0.58, 0.68); SKIN_D = L(0.47, 0.40, 0.52); SKIN_L = L(0.76, 0.69, 0.77)
-GEM = L(0.74, 0.40, 1.0); GEM_L = L(0.90, 0.72, 1.0)
+GEM = L(0.66, 0.26, 0.98); GEM_L = L(0.86, 0.60, 1.0)
 PSI = (0.42, 0.11, 1.0); CORE = (0.85, 0.62, 1.0)   # linear: the keyframe's glow is violet with a pale core
 ARM, SKINM, CLOTHM, SUITM, GEMM, EYEM, GLOWM, AURAM = range(8)
-AURA_C, AURA_E = L(0.80, 0.62, 0.95), L(0.56, 0.30, 0.80)
 MATS = [
-    dict(name='Armour', rough=0.32, coat=0.5, metallic=0.25),
-    dict(name='Skin', rough=0.55, coat=0.1),
+    dict(name='Armour', rough=0.42, coat=0.12, metallic=0.3),
+    dict(name='Skin', rough=0.6, coat=0.03),
     dict(name='Cloth', rough=0.8, coat=0.0),
-    dict(name='Suit', rough=0.65, coat=0.05),
-    dict(name='Crystal', rough=0.12, coat=1.0, emit=0.9),
+    dict(name='Suit', rough=0.75, coat=0.0),
+    dict(name='Crystal', rough=0.15, coat=0.6, emit=0.55),
     dict(name='Eye', color=(0.006, 0.004, 0.012), rough=0.03, coat=1.0),
-    dict(name='Glow', color=PSI, emit=3.0, rough=0.3),
-    dict(name='Aura', color=L(0.72, 0.52, 0.93), rough=0.6, coat=0.0, emit=0.45),   # constant: takes no paint
+    dict(name='Glow', color=PSI, emit=2.2, rough=0.3),
+    dict(name='Aura', color=(0.30, 0.07, 0.80), rough=0.6, coat=0.0, emit=1.3),   # the thin glow rays behind the head; constant: takes no paint
 ]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 d = radians
+DROP = 0.36      # the model is written with the pelvis at z = 1.02 and lowered by this, so the lowest cloth hovers just above the ground
+
+def bone(name, head, tail, parent, s=1):
+    K.bone(name, V(head) - Z * DROP, V(tail) - Z * DROP, parent, s)
 
 def plate(b, pts, radii, bone, c=SILVER, r=VIO, up=X, bend=-0.25, e0=0.72, **kw):
     """An armour plate: a flat tube whose edges carry the trim colour, also toward both ends."""
@@ -103,7 +135,7 @@ def cloth(b, pts, radii, bones, up, bend=-0.2, hem=0.86, **kw):
 # ------------------------------------------------------------------ torso
 def build_torso(b):
     b.side = 1
-    bone('root', (0, 0, 0), (0, 0, 0.3), None)
+    K.bone('root', (0, 0, 0), (0, 0, 0.3), None)
     bone('throne', (0, 0, 0.75), (0, 0, 1.0), 'root')       # the levitation: everything hangs on it
     bone('pelvis', (0, 0, 1.02), (0, 0, 1.16), 'throne')
     bone('spine', (0, 0, 1.16), (0, 0, 1.36), 'pelvis')
@@ -231,9 +263,10 @@ SHARDS = (('shardT', 0, 0.60, 0.062, 0.135), ('shardS', 92, 0.57, 0.052, 0.08)) 
 def build_halo(b):
     b.side = 1
     bone('halo', HC, HC + V((0, 0, 0.3)), 'chest')
-    # the glow inside the ring: a thin lens, pale at the centre and violet at the rim
-    b.blob(HC - X * 0.02, (0.014, 0, 0), 0.37, 0.37, 'halo',
-           lambda t, th, co: mix(AURA_C, AURA_E, ss(0.05, 0.34, V((0, co.y, co.z - HC.z)).length)), up=Z, n=28, k=10, mat=AURAM)
+    # the glow behind the head: thin emissive rays fanning out of the ring's centre (no opaque disc)
+    for a, r1 in ((0, 0.40), (38, 0.27), (-38, 0.27), (72, 0.34), (-72, 0.34), (118, 0.24), (-118, 0.24), (155, 0.20), (-155, 0.20)):
+        b.tube([hpt(a, 0.17, -0.02), hpt(a, 0.17 + (r1 - 0.17) * 0.3, -0.02), hpt(a, r1, -0.02)], [(0.002, 0.002), (0.012, 0.010), (0.001, 0.001)],
+               'halo', PSI, up=X, k=6, n=6, mat=AURAM, caps=(False, False))
     a0, a1, R = ARC
     am = (a0 + a1) / 2
     for s in (1, -1):
@@ -272,8 +305,8 @@ def build_halo(b):
         crystal(b, hpt(a, r), X * sx, Z, w, h, name, depth=w * 0.8, setting=False)
 
 # ------------------------------------------------------------------ arms: wide sleeves, plated forearms, hands on the knees
-SH, EL, WR = V((0, 0.335, 1.66)), V((0.0, 0.56, 1.335)), V((0.39, 0.535, 1.14))
-HN, FT = V((0.485, 0.52, 1.105)), V((0.575, 0.51, 1.05))
+SH, EL, WR = V((0, 0.335, 1.66)), V((-0.07, 0.60, 1.37)), V((0.25, 0.63, 1.115))
+HN, FT = V((0.345, 0.625, 1.085)), V((0.43, 0.615, 1.02))
 FD = (WR - EL).normalized()
 OUT_ = V((0.2, 0.9, 0.4)).normalized()      # the outer face of the forearm
 
@@ -285,14 +318,15 @@ def build_arm(b, s):
     bone(ua, SH, EL, sh, s); bone(fa, EL, WR, ua, s); bone(ha, WR, HN, fa, s); bone(fi, HN, FT, ha, s)
     bone(sl, EL + V((0, 0.02, -0.02)), EL + V((-0.02, 0.05, -0.30)), ua, s)
     # pauldron: three layered plates sweeping out to a point, a crystal on the top one and one on the lame
-    plate(b, [(0, 0.14, 1.79), (0, 0.28, 1.865), (0, 0.46, 1.845), (0, 0.61, 1.80), (0, 0.73, 1.85)],
-          [(0.10, 0.028), (0.175, 0.034), (0.175, 0.034), (0.10, 0.028), (0.015, 0.012)], sh, up=(0, 0.35, 0.94), bend=-0.34, k=18, n=22, e=3.8)
-    plate(b, [(0, 0.35, 1.795), (0, 0.52, 1.735), (0, 0.645, 1.62)], [(0.16, 0.028), (0.165, 0.03), (0.05, 0.022)], sh,
-          up=(0, 0.8, 0.6), bend=-0.34, k=10, n=16, c=SILVER_D, e=3.4)
-    plate(b, [(0, 0.43, 1.685), (0, 0.53, 1.605), (0, 0.55, 1.50)], [(0.135, 0.024), (0.13, 0.026), (0.045, 0.02)], sh,
-          up=(0, 1, 0.2), bend=-0.36, k=8, n=14, e=3.0)
-    crystal(b, (0.06, 0.385, 1.893), (0.4, 0.1, 1), (0, 1, -0.12), 0.062, 0.11, sh)
-    crystal(b, (0.045, 0.56, 1.722), (0.3, 0.72, 0.62), (0, 0.66, -0.75), 0.042, 0.065, sh)
+    ridge = dict(e=1.25, bend=-0.10, e0=0.86)     # a rhombic section: two flat faces meeting in a ridge, violet edges
+    plate(b, [(0, 0.12, 1.79), (0, 0.24, 1.865), (0, 0.42, 1.86), (0, 0.60, 1.805), (0, 0.74, 1.785), (0, 0.85, 1.85)],
+          [(0.06, 0.03), (0.185, 0.05), (0.20, 0.05), (0.14, 0.04), (0.06, 0.022), (0.004, 0.004)], sh, up=(0, 0.25, 0.97), k=None, n=20, **ridge)
+    plate(b, [(0, 0.36, 1.775), (0, 0.52, 1.72), (0, 0.66, 1.64), (0, 0.76, 1.56)],
+          [(0.165, 0.04), (0.175, 0.04), (0.11, 0.03), (0.004, 0.004)], sh, up=(0, 0.6, 0.8), k=None, n=16, c=SILVER_D, **ridge)
+    plate(b, [(0, 0.44, 1.66), (0, 0.54, 1.58), (0, 0.61, 1.47), (0, 0.635, 1.39)],
+          [(0.135, 0.032), (0.14, 0.035), (0.08, 0.026), (0.004, 0.004)], sh, up=(0, 0.9, 0.4), k=None, n=14, **ridge)
+    crystal(b, (0.0, 0.35, 1.915), (0.0, 0.05, 1), (0, 1, -0.05), 0.062, 0.11, sh)
+    crystal(b, (0.0, 0.545, 1.745), (0.0, 0.55, 0.83), (0, 0.83, -0.5), 0.04, 0.062, sh)
     b.blob(SH, (0, 0.03, -0.06), 0.085, 0.085, ua, CLOTH_D, mat=CLOTHM, n=12)
     # sleeve: cream, widening to the elbow, with a violet cuff and a pointed fall hanging below the elbow
     def scol(t, th, co):
@@ -325,8 +359,8 @@ def build_arm(b, s):
            mat=SKINM, capk=1.0, up=HU)
 
 # ------------------------------------------------------------------ legs, crossed (left shin in front and lower)
-HIP, KNEE = V((0.03, 0.13, 1.02)), V((0.49, 0.52, 1.0))
-ANKLE = {1: V((0.43, -0.19, 0.875)), -1: V((0.59, -0.17, 0.905))}   # in the leg's own (left-side) coordinates
+HIP, KNEE = V((0.03, 0.13, 1.00)), V((0.33, 0.62, 0.95))     # lotus: the knees point out sideways
+ANKLE = {1: V((0.50, -0.12, 0.885)), -1: V((0.36, -0.12, 0.975))}   # in the leg's own (left-side) coordinates
 
 def build_leg(b, s):
     b.side = s
@@ -334,7 +368,7 @@ def build_leg(b, s):
     th_, shn, ft = 'thigh' + sfx, 'shin' + sfx, 'foot' + sfx
     ANK = ANKLE[s]
     sd = (ANK - KNEE).normalized()
-    TOE = ANK + V((-0.02, -0.17, -0.17))
+    TOE = ANK + V((0.02, -0.20, -0.12))
     bone(th_, HIP, KNEE, 'pelvis', s); bone(shn, KNEE, ANK, th_, s); bone(ft, ANK, TOE, shn, s)
     td = (KNEE - HIP).normalized()
     b.seg(HIP, KNEE, [(0, (0.12, 0.115)), (0.4, (0.115, 0.105)), (0.85, (0.088, 0.084)), (1, (0.08, 0.078))], 12, th_,
@@ -346,8 +380,9 @@ def build_leg(b, s):
     b.seg(KNEE, ANK, [(0, (0.074, 0.078)), (0.25, (0.088, 0.094)), (0.75, (0.07, 0.074)), (0.92, (0.072, 0.076)), (1, (0.062, 0.066))],
           12, shn, lambda t, th, co: mix(mix(SILVER, SILVER_D, ss(0.2, -0.6, sin(th))), VIO, max(ss(0.84, 0.93, t), ss(0.1, 0.03, t))),
           up=X, n=16, e=2.5)
-    plate(b, [KNEE.lerp(ANK, t) + X * o for t, o in ((0.14, 0.088), (0.45, 0.09), (0.85, 0.074))],
-          [(0.045, 0.02), (0.06, 0.025), (0.038, 0.02)], shn, bend=-0.4, k=8, n=12)
+    FU = V((0.75, 0, 0.66)).normalized()      # the shin's face toward the camera: forward and up
+    plate(b, [KNEE.lerp(ANK, t) + FU * o for t, o in ((0.14, 0.088), (0.45, 0.09), (0.85, 0.074))],
+          [(0.045, 0.02), (0.06, 0.025), (0.038, 0.02)], shn, up=FU, bend=-0.4, k=8, n=12)
     # boot hanging below the other knee: silver with a violet band and a dark sole
     fdn = (TOE - ANK).normalized()
 
@@ -361,49 +396,48 @@ def build_leg(b, s):
 # ------------------------------------------------------------------ the robe's skirts and the tabard
 def build_robe(b):
     b.side = 1
-    # tabard: from the belt forward over the crossed shins, then hanging to a point
-    bone('tab1', (0.16, 0, 1.08), (0.68, 0, 0.99), 'pelvis')
-    bone('tab2', (0.68, 0, 0.99), (0.71, 0, 0.62), 'tab1')
-    bone('tab3', (0.71, 0, 0.62), (0.69, 0, 0.26), 'tab2')
+    # tabard: from the belt forward over the crossed shins, then a short fall to a point
+    bone('tab1', (0.16, 0, 1.08), (0.60, 0, 0.99), 'pelvis')
+    bone('tab2', (0.60, 0, 0.99), (0.66, 0, 0.76), 'tab1')
+    bone('tab3', (0.66, 0, 0.76), (0.66, 0, 0.52), 'tab2')
     def tw(t, co):
         z = co.z
-        a, c = ss(0.92, 0.80, z) * (1 if co.x > 0.57 else 0), ss(0.68, 0.50, z) * (1 if co.x > 0.57 else 0)
+        a, c = ss(0.97, 0.88, z) * (1 if co.x > 0.5 else 0), ss(0.80, 0.70, z) * (1 if co.x > 0.5 else 0)
         return [('tab1', 1 - a), ('tab2', a - c), ('tab3', c)]
     def tcol(t, th, co):
         c = mix(CLOTH, CLOTH_D, 0.4 * ss(0.3, 1.0, abs(cos(th))))
         c = mix(c, VIO, max(ss(0.70, 0.80, abs(cos(th))), ss(0.86, 0.90, t)))
         c = mix(c, CLOTH_D, ss(0.03, 0.0, abs(abs(cos(th)) - 0.25)) * ss(0.3, 0.5, t) * 0.6)   # a fine inner line
         return mix(c, LINING, ss(-0.3, -0.7, sin(th)))
-    b.tube([(0.165, 0, 1.085), (0.42, 0, 1.035), (0.655, 0, 1.005), (0.72, 0, 0.93), (0.725, 0, 0.75), (0.72, 0, 0.52), (0.705, 0, 0.34),
-            (0.70, 0, 0.24)],
-           [(0.085, 0.016), (0.10, 0.016), (0.105, 0.018), (0.105, 0.018), (0.10, 0.016), (0.105, 0.016), (0.11, 0.016), (0.012, 0.01)],
-           tw, tcol, up=(0.8, 0, 0.6), k=30, n=14, e=3.2, capk=0.5, mat=CLOTHM)
-    # back skirt: one broad pointed panel
-    bone('robeB1', (-0.16, 0, 1.10), (-0.40, 0, 0.74), 'pelvis')
-    bone('robeB2', (-0.40, 0, 0.74), (-0.50, 0, 0.26), 'robeB1')
-    cloth(b, [(-0.15, 0, 1.16), (-0.30, 0, 0.99), (-0.41, 0, 0.74), (-0.47, 0, 0.48), (-0.50, 0, 0.22)],
-          [(0.19, 0.03), (0.30, 0.03), (0.34, 0.028), (0.30, 0.024), (0.015, 0.012)], blend('robeB1', 'robeB2', 0.35, 0.7), up=(-1, 0, -0.2),
+    b.tube([(0.165, 0, 1.085), (0.38, 0, 1.05), (0.575, 0, 1.01), (0.65, 0, 0.94), (0.665, 0, 0.80), (0.665, 0, 0.64), (0.66, 0, 0.52)],
+           [(0.085, 0.016), (0.10, 0.016), (0.11, 0.018), (0.11, 0.018), (0.115, 0.016), (0.12, 0.016), (0.012, 0.01)],
+           tw, tcol, up=(0.8, 0, 0.6), k=26, n=14, e=3.2, capk=0.5, mat=CLOTHM)
+    # back tail: one broad pointed panel spreading backward
+    bone('robeB1', (-0.16, 0, 1.10), (-0.44, 0, 0.86), 'pelvis')
+    bone('robeB2', (-0.44, 0, 0.86), (-0.72, 0, 0.54), 'robeB1')
+    cloth(b, [(-0.15, 0, 1.16), (-0.31, 0, 1.02), (-0.47, 0, 0.85), (-0.61, 0, 0.68), (-0.72, 0, 0.52)],
+          [(0.19, 0.03), (0.31, 0.03), (0.37, 0.028), (0.31, 0.024), (0.015, 0.012)], blend('robeB1', 'robeB2', 0.35, 0.7), up=(-0.7, 0, 0.7),
           bend=-0.3, k=18, n=20)
     for s in (1, -1):
         b.side = s
         sfx = '.L' if s > 0 else '.R'
-        # side skirt: from the hip out over the back of the thigh, hanging long behind the knee
-        bone('robeS1' + sfx, (-0.08, 0.20, 1.10), (-0.13, 0.52, 0.80), 'pelvis', s)
-        bone('robeS2' + sfx, (-0.13, 0.52, 0.80), (-0.20, 0.60, 0.18), 'robeS1' + sfx, s)
-        cloth(b, [(-0.06, 0.17, 1.16), (-0.09, 0.40, 1.02), (-0.13, 0.54, 0.80), (-0.17, 0.61, 0.50), (-0.21, 0.62, 0.14)],
-              [(0.14, 0.03), (0.20, 0.03), (0.215, 0.028), (0.18, 0.024), (0.015, 0.012)], blend('robeS1' + sfx, 'robeS2' + sfx, 0.35, 0.7),
-              up=(-0.35, 0.9, 0.2), bend=-0.3, k=18, n=18)
-        # front skirt: the open coat's edge lying over the knee and falling outside it
-        bone('robeF1' + sfx, (0.14, 0.24, 1.10), (0.30, 0.61, 1.00), 'pelvis', s)
-        bone('robeF2' + sfx, (0.30, 0.61, 1.00), (0.27, 0.69, 0.30), 'robeF1' + sfx, s)
-        cloth(b, [(0.15, 0.20, 1.15), (0.22, 0.38, 1.125), (0.29, 0.57, 1.075), (0.305, 0.665, 0.92), (0.29, 0.69, 0.62), (0.27, 0.68, 0.30)],
-              [(0.06, 0.02), (0.09, 0.022), (0.105, 0.022), (0.11, 0.022), (0.105, 0.02), (0.012, 0.01)],
-              blend('robeF1' + sfx, 'robeF2' + sfx, 0.45, 0.7), up=(0.3, 0.7, 0.66), bend=-0.2, k=20, n=16)
+        # side tail: from the hip diagonally out and back, flaring like a short cape
+        bone('robeS1' + sfx, (-0.10, 0.20, 1.10), (-0.33, 0.54, 0.87), 'pelvis', s)
+        bone('robeS2' + sfx, (-0.33, 0.54, 0.87), (-0.52, 0.82, 0.54), 'robeS1' + sfx, s)
+        cloth(b, [(-0.09, 0.17, 1.16), (-0.21, 0.37, 1.03), (-0.34, 0.55, 0.86), (-0.44, 0.70, 0.68), (-0.52, 0.82, 0.52)],
+              [(0.14, 0.03), (0.24, 0.03), (0.29, 0.028), (0.25, 0.024), (0.015, 0.012)], blend('robeS1' + sfx, 'robeS2' + sfx, 0.35, 0.7),
+              up=(-0.45, 0.6, 0.66), bend=-0.3, k=18, n=18)
+        # front edge of the open coat: over the thigh behind the hand, then falling outward beside the knee
+        bone('robeF1' + sfx, (0.12, 0.24, 1.12), (0.10, 0.66, 1.03), 'pelvis', s)
+        bone('robeF2' + sfx, (0.10, 0.66, 1.03), (0.07, 0.92, 0.56), 'robeF1' + sfx, s)
+        cloth(b, [(0.14, 0.20, 1.15), (0.11, 0.40, 1.105), (0.09, 0.60, 1.065), (0.085, 0.74, 0.96), (0.08, 0.84, 0.76), (0.07, 0.92, 0.55)],
+              [(0.06, 0.02), (0.09, 0.022), (0.11, 0.022), (0.13, 0.022), (0.13, 0.02), (0.012, 0.01)],
+              blend('robeF1' + sfx, 'robeF2' + sfx, 0.45, 0.7), up=(0.15, 0.6, 0.78), bend=-0.2, k=20, n=16)
     b.side = 1
 
 # ------------------------------------------------------------------ floating trident ornaments
-OC = V((0.12, 0.93, 0.90))                       # centre of the ornament's crystal
-OA = V((0, 0.36, -0.93)).normalized()           # its long axis: down and outward
+OC = V((0.02, 1.08, 0.99))                       # centre of the ornament's crystal
+OA = V((0, 0.50, -0.87)).normalized()           # its long axis: down and outward
 OL = (X * cos(radians(25)) - OA.cross(X).normalized() * sin(radians(25))).normalized()   # across: forward and a little outward
 O = lambda t, n=0.0: OC + OA * t + OL * n       # t along the axis, n across
 
@@ -431,6 +465,11 @@ def build_ornament(b, s):
         crystal(b, O(-0.35), nrm * sy, OA, 0.028, 0.055, name, depth=0.024, setting=False)
 
 def build(b):
+    vert = b.vert
+
+    def lowered(co, color, bn, t):   # colour and weight functions see the coordinates as written
+        return vert(co - Z * DROP, color, (lambda t_, c_: bn(t_, co)) if callable(bn) else bn, t)
+    b.vert = lowered
     build_torso(b)
     build_head(b)
     build_halo(b)
@@ -598,8 +637,8 @@ FX = dict(clip='Attack', color=PSI, trails=
 UNIT = dict(
     slug='cerebral_elder',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/cerebral_elder_idle.png',
-    describe='a gaunt grey-violet alien elder with a large bald veined head, floating cross-legged in the lotus position, in silver-white plate armour and long cream robes with violet trim and violet crystals, a halo of silver arcs and violet crystals behind his head and a floating silver trident-shaped crystal ornament at each side',
-    paint_style='polished silver-white armour plates with violet trim lines and faceted violet crystal insets, cream robe cloth with violet borders and soft folds, dark grey-violet trousers and undersuit, wrinkled pale grey-violet skin with raised veins on the skull, dark glossy eyes with a violet glint.',
+    describe='a gaunt grey-violet alien elder with a large bald veined head, floating cross-legged in the lotus position, in dark silver plate armour and short cream robes with violet trim and violet crystals, a halo of silver arcs and violet crystals behind his head and a floating silver trident-shaped crystal ornament at each side',
+    paint_style='dark burnished silver armour plates with deep shading, saturated violet trim lines and faceted saturated violet crystal insets, cream robe cloth with violet borders and soft folds, near-black trousers and undersuit, wrinkled pale grey-violet skin with raised veins on the skull, dark glossy eyes with a violet glint.',
     build=build,
     materials=MATS,
     limb_bones=('shoulder', 'uarm', 'farm', 'hand', 'fingers', 'sleeve', 'orn'),
@@ -607,6 +646,6 @@ UNIT = dict(
     clips={'Walk': dict(frames=WALK_FRAMES, pose=walk, loop=True, travel=TRAVEL),
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
     fx=FX,
-    frame=((0.08, 0, 1.42), 2.05),   # the figure fills the picture; the kit would frame the full halo-to-hem height
+    frame=((0.02, 0, 1.17), 2.35),   # the figure fills the picture; the kit would frame the full halo-to-hem height
 )
 run(UNIT, __file__)
