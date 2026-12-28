@@ -1,0 +1,127 @@
+# To do
+
+Order: finish 1, then 2, then 3. The map objects start only when the owner says so.
+
+## 1. Units: improvement round (running)
+
+All 79 units are built and painted. The round goes over them again, always fixing the unit that is furthest from
+its artwork, judged from the game camera in `<slug>/overview.jpg`.
+
+- Reworked so far: `grave_burrower`, `sky_leviathan`, `dread_gargoyle`, `psi_grey` (two passes), `mothership_carrier`,
+  `cloak_gunship`, `sky_bastion`, `star_dreadnought`, `astral_vagrant` (two passes), `cerebral_elder` (first pass),
+  `thorn_viper`.
+- In work: `phase_prism_saucer`, `vampire_bat_fiend`, `ghoul_thrall`, `stag_behemoth`, `cerebral_elder` (second pass),
+  `burial_shroud`.
+- Next candidates: `napalm_wheeler` (thin bike, artwork is a chunky trike); the squat mechs `jet_jumper`,
+  `colossus_mech`, `pulse_bot`, `specter_android`; `prismatic_saucer` (thin); `spectral_lasher` (small, thin tendrils);
+  `blighted_bloater` and its shroud; `dread_nosferatu_shroud`; `mortar_stag`, `sonic_bat`, `vector_interceptor` (small in
+  the frame).
+- Known leftovers:
+  - `astral_vagrant`: the head is turned 36 degrees toward the game camera in the model itself; undo it and use a
+    backward tilt as `psi_grey` does.
+  - `grave_burrower_shroud`: its `Hatch` reveals a smooth red-striped worm, which no longer matches the reworked bone
+    wyrm.
+  - Most `Hatch` clips reveal plain inner parts.
+
+## 2. Buildings (not started)
+
+Every structure of the game needs a 3D model. The list is `assets/catalog/structures.ron` in the game repository
+(52 entries on 2026-12-28, plus the fourth faction's 19 from `faction_derivations.ron`: 71 in all). The
+footprint is in map cells; one cell is one metre in the file.
+
+Still to settle before the first one: where the artwork of each building lies, which clips a building needs (the catalog knows the
+states `Idle` and `Constructing`), and the delivery directory (proposal: `buildings/<slug>/<slug>.glb`). Start with one
+building as a trial.
+
+### Automaton Directorate (17)
+
+| Slug | Name | Footprint |
+|---|---|---|
+| `foundry_core_dome` | Foundry Core Dome | 5x5 |
+| `orbital_relay_dome` | Orbital Relay Dome | 5x5 |
+| `planetary_bulwark_dome` | Planetary Bulwark Dome | 5x5 |
+| `capacitor_dome` | Capacitor Dome | 2x2 |
+| `plasma_siphon_dome` | Plasma Siphon Dome | 3x3 |
+| `assembly_bay_dome` | Assembly Bay Dome | 3x3 |
+| `mechanics_lab_dome` | Mechanics Lab Dome | 3x3 |
+| `fortress_bunker_dome` | Fortress Bunker Dome | 3x3 |
+| `radar_beacon_dome` | Radar Beacon Dome | 1x1 |
+| `flak_array_dome` | Flak Array Dome | 2x2 |
+| `machining_plant_dome` | Machining Plant Dome | 3x3 |
+| `covert_ops_nexus_dome` | Covert Ops Nexus Dome | 3x3 |
+| `aerospace_hangar_dome` | Aerospace Hangar Dome | 3x3 |
+| `weapons_arsenal_dome` | Weapons Arsenal Dome | 3x3 |
+| `fusion_reactor_dome` | Fusion Reactor Dome | 3x3 |
+| `tech_module_pod` | Tech Module Pod | 2x2 |
+| `duplicator_module_pod` | Duplicator Module Pod | 2x2 |
+
+### Cosmic Enclave (16)
+
+| Slug | Name | Footprint |
+|---|---|---|
+| `citadel_nexus_dome` | Citadel Nexus Dome | 5x5 |
+| `psi_pylon_dome` | Psi Pylon Dome | 2x2 |
+| `rift_siphon_dome` | Rift Siphon Dome | 3x3 |
+| `warp_gate_dome` | Gate Dome | 3x3 |
+| `phase_gate_dome` | Phase Gate Dome | 3x3 |
+| `crystalline_forge_dome` | Crystalline Forge Dome | 3x3 |
+| `tesla_sentinel_dome` | Tesla Sentinel Dome | 2x2 |
+| `harmonic_recharge_dome` | Harmonic Recharge Dome | 2x2 |
+| `cybernetics_conduit_dome` | Cybernetics Conduit Dome | 3x3 |
+| `templar_conclave_dome` | Templar Conclave Dome | 3x3 |
+| `stellar_portal_dome` | Stellar Portal Dome | 3x3 |
+| `robotic_foundry_dome` | Robotic Foundry Dome | 3x3 |
+| `psionic_archives_dome` | Psionic Archives Dome | 3x3 |
+| `void_sanctuary_dome` | Void Sanctuary Dome | 2x2 |
+| `robotic_assembly_bay_dome` | Robotic Assembly Bay Dome | 3x3 |
+| `celestial_beacon_dome` | Celestial Beacon Dome | 3x3 |
+
+### Sylvan Swarm (19)
+
+| Slug | Name | Footprint |
+|---|---|---|
+| `ancient_tree_dome` | Ancient Tree Dome | 5x5 |
+| `canopy_grove_dome` | Canopy Grove Dome | 5x5 |
+| `primal_world_tree_dome` | Primal World Tree Dome | 5x5 |
+| `spore_vent_dome` | Spore Vent Dome | 3x3 |
+| `spawning_hollow_dome` | Spawning Hollow Dome | 3x3 |
+| `metamorphic_chamber_dome` | Metamorphic Chamber Dome | 3x3 |
+| `thorn_lasher_dome` | Thorn Lasher Dome | 2x2 |
+| `spore_spire_dome` | Spore Spire Dome | 2x2 |
+| `carapace_mound_dome` | Carapace Mound Dome | 3x3 |
+| `caustic_nursery_dome` | Caustic Nursery Dome | 3x3 |
+| `spine_den_dome` | Spine Den Dome | 3x3 |
+| `burrow_spire_dome` | Burrow Spire Dome | 3x3 |
+| `chitin_spire_dome` | Chitin Spire Dome | 2x2 |
+| `apex_spire_dome` | Apex Spire Dome | 2x2 |
+| `infestation_nursery_dome` | Infestation Nursery Dome | 3x3 |
+| `subterranean_network_dome` | Subterranean Network Dome | 3x3 |
+| `behemoth_den_dome` | Behemoth Den Dome | 3x3 |
+| `moss_seedpod_dome` | Moss Seedpod | 1x1 |
+| `tunnel_maw_dome` | Tunnel Maw Dome | 3x3 |
+
+### Nocturne Coven
+
+Not in `structures.ron`: its buildings are the Swarm's 19, renamed and described in the `structures:` list of
+`faction_derivations.ron` (Crypt Citadel, Vampire Keep, Cathedral of Night, Blood Well, Graveyard Pit, Bone Spine
+Turret, Alchemical Ossuary and so on). Each entry there gives the look in words for the states `Idle` and
+`Constructing`. Take the full list from that file when the buildings start.
+
+## 3. Map objects (not started; after units and buildings, when the owner says so)
+
+The request list is `docs/media/map-objects-3d.md` in the game repository (commit `b323c74b2`). It holds the rules
+(scale, axes, no ground plate, materials, triangle budgets) and the reference sprite of each object. Delivery:
+`map_objects/<slug>/<slug>.glb`; variants `<slug>_a.glb`, `<slug>_b.glb`.
+
+21 objects, in the list's order:
+
+1. **Trial:** `mineral_field`, one variant. The owner looks at it in the game before the rest is made.
+2. **Play objects:** `mineral_field` (variants `_a`, `_b`, `_c`), `gas_geyser` (plasma as a node named `plume`),
+   `watchtower` (node `dish`, material `owner`).
+3. **First decorations:** `fungal_tree`, `crystal_pillar`, `rock_small` (3 variants), `boulder_large` (2),
+   `boulder_cluster` (2), `pipe_segment`, `crate_wreck`, `glow_flowers` (2).
+4. **Remaining small decorations:** `debris_plates`, `crystal_shards`, `shrub_dry`, `shrub_teal`, `grass_tuft_a`,
+   `grass_tuft_b`.
+5. **Last** (only on maps not offered at present): `spire_tree`, `ruined_column`, `antenna_mast`, `ruin_wall`.
+
+No model needed: ground, cliffs, ramps, flat marks on the ground, `base_crest`, creep, fog and effects.
