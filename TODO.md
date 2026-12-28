@@ -35,7 +35,7 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
 
 ## 2. Buildings (in work since 2026-12-28; brief: `kit/BRIEF_BUILDING.md`)
 
-Done: `capacitor_dome`, `assembly_bay_dome`, `mechanics_lab_dome`. In work: `foundry_core_dome`, `plasma_siphon_dome`, `fortress_bunker_dome`, `radar_beacon_dome`.
+Done: `capacitor_dome`, `assembly_bay_dome`, `mechanics_lab_dome`, `foundry_core_dome`. In work: `plasma_siphon_dome`, `fortress_bunker_dome`, `radar_beacon_dome`, `flak_array_dome`.
 
 Every structure of the game needs a 3D model. The list is `assets/catalog/structures.ron` in the game repository
 (52 entries on 2026-12-28, plus the fourth faction's 19 from `faction_derivations.ron`: 71 in all). The
