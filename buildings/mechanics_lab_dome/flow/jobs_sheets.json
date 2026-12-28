@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/mechanics_lab_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a round armoured engineering laboratory: a riveted grey steel drum wall under a grey steel dome with yellow and blue riveted straps and yellow plates, a black-and-yellow hazard-stripe band round the foot of the dome, on top a large round skylight of glowing amber glass under a grey steel spoked lattice, six bent yellow buttress arms on blue feet around the wall, a blue and yellow armoured door housing with a grey double door and two hydraulic struts in front, round glowing cyan portholes on the sides, and a grey machine block with two rusty chimney pipes at the back), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/mechanics_lab_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a round armoured engineering laboratory: a riveted grey steel drum wall under a grey steel dome with yellow and blue riveted straps and yellow plates, a black-and-yellow hazard-stripe band round the foot of the dome, on top a large round skylight of glowing amber glass under a grey steel spoked lattice, six bent yellow buttress arms on blue feet around the wall, a blue and yellow armoured door housing with a grey double door and two hydraulic struts in front, round glowing cyan portholes on the sides, and a grey machine block with two rusty chimney pipes at the back), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/mechanics_lab_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a round armoured engineering laboratory: a riveted grey steel drum wall under a grey steel dome with yellow and blue riveted straps and yellow plates, a black-and-yellow hazard-stripe band round the foot of the dome, on top a large round skylight of glowing amber glass under a grey steel spoked lattice, six bent yellow buttress arms on blue feet around the wall, a blue and yellow armoured door housing with a grey double door and two hydraulic struts in front, round glowing cyan portholes on the sides, and a grey machine block with two rusty chimney pipes at the back), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
