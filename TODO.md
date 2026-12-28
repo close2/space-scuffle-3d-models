@@ -11,8 +11,9 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   `cloak_gunship`, `sky_bastion`, `star_dreadnought`, `astral_vagrant` (two passes), `cerebral_elder` (two passes),
   `thorn_viper`, `phase_prism_saucer`, `vampire_bat_fiend`, `ghoul_thrall`, `stag_behemoth`, `burial_shroud`,
   `napalm_wheeler`, `colossus_mech`, `pulse_bot`, `jet_jumper`, `specter_android`, `spectral_lasher`, `blighted_bloater`, `prismatic_saucer`,
-  `mortar_stag`, `sonic_bat`, `vector_interceptor`, `dread_nosferatu`.
-- In work: `shadow_visitor`, `crypt_stalker`, `railgun_crawler`.
+  `mortar_stag`, `sonic_bat`, `vector_interceptor`, `dread_nosferatu`,
+  `crypt_stalker`.
+- In work: `shadow_visitor`, `railgun_crawler`, `dread_nosferatu_shroud`.
 - Next candidates (ranked from the contact sheets of 2026-12-28): `dread_nosferatu_shroud` and
   `blighted_bloater_shroud` (must match their reworked units),
   `repair_shuttle` (small in the frame),
@@ -27,6 +28,8 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   - `colossus_mech`, `pulse_bot`: backs unpainted.
   - `prismatic_saucer`: the centre crystal is a blunt cone that washes out white in `Attack`; make it a fat faceted
     gem. The underside is unpainted.
+  - `crypt_stalker`: second pass wanted. The hood still hides most of the skull from the game camera, the bone
+    claw on the pauldron reads as a splayed hand, and the top is unpainted (Flow failed the top view three times).
   - Most `Hatch` clips reveal plain inner parts.
 
 ## 2. Buildings (not started)
