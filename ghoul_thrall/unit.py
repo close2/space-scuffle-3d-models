@@ -1,34 +1,73 @@
-"""Ghoul Thrall (nocturne_coven): a hunched ghoul on all fours with crystal shards growing from its back.
+"""Ghoul Thrall (nocturne_coven): an upright, hunched, gaunt ghoul with red crystal shards growing from its upper
+back, long arms with clawed hands, a pickaxe in its right hand and torn crimson rags.
 Run: ../kit/unit.sh ghoul_thrall stills clip=Walk clip=Attack"""
-import sys, os
+import sys, os, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
+import unitkit as K
 from unitkit import *
+
+# ------------------------------------------------------------------ paint views
+# The pickaxe, the sash and the thigh wrap are not symmetric, so the kit's mirrored side view would paint the
+# left half with the right half's picture. The unit is painted from both sides, and from the back as well.
+_set_views, _write_jobs = K.set_views, K.write_jobs
+
+def set_views(ob, limb_bones):
+    _set_views(ob, ())
+    s, f = VIEWS['side'], VIEWS['front']
+    VIEWS['side'] = s[:5] + (False, False)
+    VIEWS['left'] = (V((-1, 0, 0)), V((0, 0, 1)), -s[2], s[3], s[4], False, False)
+    VIEWS['back'] = (V((0, -1, 0)), f[1], 0.0, f[3], f[4], False, False)
+
+def write_jobs(unit):
+    extra = {n: VIEWS.pop(n) for n in ('left', 'back')}
+    _write_jobs(unit)
+    VIEWS.update(extra)
+    p = os.path.join(K.OUT, 'flow', 'jobs_paint.json')
+    jobs = json.load(open(p))
+    side, front = jobs['paint_side'], jobs['paint_front']
+    ref = lambda n: os.path.join(K.OUT, 'paint', 'ref_%s.png' % n)
+    jobs['paint_side']['prompt'] = side['prompt'].replace('an exact side view', 'an exact side view from its right, facing right')
+    jobs['paint_left'] = {'ref': [ref('left'), side['ref'][1]],
+                          'prompt': side['prompt'].replace('from its right, facing right', 'from its left, facing left')}
+    jobs['paint_back'] = {'ref': [ref('back'), front['ref'][1]],
+                          'prompt': front['prompt'].replace('an exact front view', 'an exact rear view: the camera is directly behind the subject, which faces away from the viewer. The face and eyes are NOT visible; we see the bald back of the head, the hunched back with the crystals and the red cloth, the backs of the arms and legs and the heels')}
+    json.dump(jobs, open(p, 'w'), indent=1)
+
+K.set_views, K.write_jobs = set_views, write_jobs
 
 # ------------------------------------------------------------------ materials and colours
 MATS = [
     dict(name='Flesh', rough=0.62, coat=0.12),
     dict(name='Cloth', rough=0.9, coat=0.0),
-    dict(name='Crystal', rough=0.12, coat=1.0, emit=0.45),
+    dict(name='Crystal', rough=0.12, coat=1.0, emit=0.22),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.35, coat=0.4, tile=0.35),
-    dict(name='Glow', color=L(1.0, 0.10, 0.08), emit=4.0, rough=0.3),
+    dict(name='Glow', color=L(1.0, 0.10, 0.08), emit=2.2, rough=0.3),
     dict(name='Leather', rough=0.6, coat=0.15),
     dict(name='Metal', rough=0.38, coat=0.2, metallic=0.8),
 ]
 FLESHM, CLOTH, CRYSTAL, HORNM, GLOWM, LEATHER, METAL = range(7)
 
-FLESH = L(0.74, 0.76, 0.72); FLESH_D = L(0.47, 0.50, 0.51); FLESH_L = L(0.87, 0.88, 0.83)
-PINK = L(0.63, 0.50, 0.50)
-RED = L(0.52, 0.15, 0.17); RED_D = L(0.30, 0.08, 0.10); RED_L = L(0.68, 0.26, 0.26)
-LEATH = L(0.38, 0.26, 0.14); LEATH_D = L(0.22, 0.14, 0.08)
-BONEC = L(0.88, 0.82, 0.62); TOOTH = L(0.92, 0.86, 0.55); CLAW = L(0.40, 0.32, 0.20)
+FLESH = L(0.70, 0.72, 0.68); FLESH_D = L(0.44, 0.47, 0.47); FLESH_L = L(0.83, 0.84, 0.79)
+PINK = L(0.60, 0.50, 0.52)
+RED = L(0.50, 0.16, 0.19); RED_D = L(0.30, 0.08, 0.11); RED_L = L(0.64, 0.26, 0.28)
+LEATH = L(0.40, 0.28, 0.16); LEATH_D = L(0.24, 0.16, 0.09)
+BONEC = L(0.88, 0.82, 0.62); TOOTH = L(0.92, 0.86, 0.55); CLAW = L(0.52, 0.44, 0.28)
 STEEL = L(0.52, 0.54, 0.58); STEEL_D = L(0.24, 0.25, 0.29)
-CRY = L(0.85, 0.06, 0.09); CRY_D = L(0.36, 0.01, 0.04); CRY_L = L(1.0, 0.36, 0.32)
-WOOD = L(0.42, 0.28, 0.16)
+CRY = L(0.72, 0.05, 0.09); CRY_D = L(0.36, 0.01, 0.04); CRY_L = L(1.0, 0.36, 0.32)
+WOOD = L(0.44, 0.30, 0.17)
+DARK = L(0.13, 0.08, 0.08)
 Y = V((0, 1, 0)); X = V((1, 0, 0))
 
 def flesh(dark=0.5):
     """Pale flesh, darker on the underside of the part."""
     return lambda t, th, co: mix(FLESH, FLESH_D, dark * ss(0.2, -0.8, sin(th)))
+
+LEGF = L(0.64, 0.60, 0.57); LEGF_D = L(0.40, 0.35, 0.35)
+
+def legflesh(t, th, co):
+    """Leg flesh where no paint view reaches (behind the hanging hands): the warm grey of the painted skin, with
+    a darker underside and a faint muscle streak so it does not show as a flat pale patch."""
+    return mix(LEGF, LEGF_D, 0.6 * ss(0.2, -0.8, sin(th)) + 0.18 * sin(th * 3 + t * 5) ** 2)
 
 def cloth(t, th, co):
     return mix(mix(RED, RED_D, 0.5 + 0.5 * sin(t * 37 + th * 2)), RED_L, 0.35 * ss(0.5, 1.0, sin(th)))
@@ -37,228 +76,340 @@ def tatter(b, base, tip, w, bone, up, sag=0.0):
     """A torn strip of cloth hanging from base to a pointed tip."""
     base, tip = V(base), V(tip)
     mid = base.lerp(tip, 0.55) + V(up).normalized() * sag
-    b.tube([base, base.lerp(mid, 0.6), mid, tip], [(w, 0.01), (w * 0.95, 0.01), (w * 0.7, 0.009), (0.004, 0.004)], bone,
+    b.tube([base, base.lerp(mid, 0.6), mid, tip], [(w, 0.016), (w * 0.95, 0.016), (w * 0.7, 0.013), (0.005, 0.005)], bone,
            lambda t, th, co: mix(RED, RED_D, 0.25 + 0.6 * t), up=up, k=9, n=8, mat=CLOTH, capk=1.0)
 
 def wrap(b, p0, p1, keys, t0, t1, bone, up, turns=5):
     """Cloth bandage wound around part of a limb segment."""
     ts = [t0 + (t1 - t0) * i / 20 for i in range(21)]
-    b.tube([V(p0).lerp(V(p1), t) for t in ts], [keyed(keys, t) + V((0.012, 0.012)) for t in ts], bone,
+    b.tube([V(p0).lerp(V(p1), t) for t in ts], [keyed(keys, t) + V((0.014, 0.014)) for t in ts], bone,
            lambda t, th, co: mix(RED, RED_D, 0.5 + 0.5 * sin(t * turns * 2 * pi + th)), up=up, n=14, mat=CLOTH, capk=0.2,
-           mod=lambda t, th: 1 + 0.06 * sin(t * turns * 2 * pi + th) ** 2)
+           mod=lambda t, th: 1 + 0.07 * sin(t * turns * 2 * pi + th) ** 2)
 
 def strap(b, p0, p1, keys, t, bone, up, buckle):
     """Leather strap with a steel buckle around a limb segment."""
     p0, p1 = V(p0), V(p1)
     d = (p1 - p0).normalized()
     c = p0.lerp(p1, t)
-    r = keyed(keys, t) + V((0.022, 0.022))
-    b.tube([c - d * 0.03, c + d * 0.03], [r, r], bone, mix(LEATH, LEATH_D, 0.2), up=up, n=14, mat=LEATHER, e=2.3, capk=0.1)
+    r = keyed(keys, t) + V((0.026, 0.026))
+    b.tube([c - d * 0.035, c + d * 0.035], [r, r], bone, mix(LEATH, LEATH_D, 0.2), up=up, n=14, mat=LEATHER, e=2.3, capk=0.1)
     bk = V(buckle).normalized()
-    b.blob(c + bk * (max(r) + 0.004), d * 0.045, 0.04, 0.014, bone, STEEL, up=bk, e=5, mat=METAL, n=10, k=6)
+    b.blob(c + bk * (max(r) + 0.004), d * 0.05, 0.045, 0.016, bone, STEEL, up=bk, e=5, mat=METAL, n=10, k=6)
+
+def ribbon(b, pts, nrms, widths, thick, bone, color, mat, k=30, n=10):
+    """A flat band lofted along pts whose flat side faces nrms[i] at each point (the kit's tube has one fixed up)."""
+    pts, nrms = cr(pts, k), cr(nrms, k)
+    ws = [w[0] for w in cr([V((w, w)) for w in widths], k)]
+    arc = [0.0]
+    for p0, p1 in zip(pts, pts[1:]):
+        arc.append(arc[-1] + (p1 - p0).length)
+    circ = 4 * (max(ws) + thick)
+    b.charts.append([circ, arc[-1], []])
+    rings = []
+    for i, p in enumerate(pts):
+        tg = (pts[min(i + 1, k - 1)] - pts[max(i - 1, 0)]).normalized()
+        nr = (nrms[i] - tg * nrms[i].dot(tg)).normalized()
+        sd = tg.cross(nr)
+        ring = []
+        for j in range(n):
+            th = 2 * pi * j / n
+            c, s = cos(th), sin(th)
+            co = p + sd * copysign(abs(c) ** 0.5, c) * ws[i] + nr * copysign(abs(s) ** 0.5, s) * thick
+            ring.append(b.vert(co, color(i / (k - 1), th, co), bone, i / (k - 1)))
+        rings.append(ring)
+    uv = lambda i, j: (j / n, arc[i] / 0.5)
+    auv = lambda i, j: (j / n * circ, arc[i])
+    for i in range(k - 1):
+        for j in range(n):
+            j1 = (j + 1) % n
+            b.face((rings[i][j], rings[i][j1], rings[i + 1][j1], rings[i + 1][j]),
+                   (uv(i, j), uv(i, j + 1), uv(i + 1, j + 1), uv(i + 1, j)), mat,
+                   (auv(i, j), auv(i, j + 1), auv(i + 1, j + 1), auv(i + 1, j)))
+    for end in (0, k - 1):
+        pv = b.vert(pts[end], color(end / (k - 1), pi / 2, pts[end]), bone, end / (k - 1))
+        for j in range(n):
+            b.face((rings[end][j], rings[end][(j + 1) % n], pv), (uv(end, j), uv(end, j + 1), uv(end, j + 0.5)), mat,
+                   (auv(end, j), auv(end, j + 1), auv(end, j + 0.5)))
 
 # ------------------------------------------------------------------ torso
-TP = [V((-0.64, 0, 0.86)), V((-0.40, 0, 0.93)), V((-0.12, 0, 1.05)), V((0.16, 0, 1.19)), V((0.42, 0, 1.26)), V((0.57, 0, 1.28))]
-TR = [(0.17, 0.15), (0.215, 0.175), (0.18, 0.15), (0.29, 0.25), (0.33, 0.25), (0.19, 0.17)]
+# The spine rises from the hips and bends forward into the hunched chest; the hump of the upper back sits on top.
+TP = [V((-0.14, 0, 0.88)), V((-0.135, 0, 1.00)), V((-0.10, 0, 1.15)), V((-0.03, 0, 1.32)), V((0.05, 0, 1.47)), V((0.13, 0, 1.59))]
+TR = [(0.185, 0.15), (0.205, 0.16), (0.15, 0.12), (0.225, 0.185), (0.29, 0.215), (0.20, 0.16)]
 TFINE, RFINE = cr(TP, 101), cr(TR, 101)
 
-def lift(x):
-    """The side sheet has hips and, more so, shoulders higher than the first layout: torso parts are raised by this."""
-    return 0.05 + 0.10 * ss(-0.7, 0.45, x)
-
-def W(p):
-    p = V(p)
-    return V((p.x, p.y, p.z + lift(p.x)))
-
 def tw(t, co):
-    a, c = ss(-0.48, -0.26, co.x), ss(-0.04, 0.18, co.x)
+    a, c = ss(1.00, 1.14, co.z), ss(1.28, 1.42, co.z)
     return [('pelvis', 1 - a), ('spine', a * (1 - c)), ('chest', a * c)]
 
+def tz(z):
+    """Torso parameter at height z."""
+    return min(range(101), key=lambda i: abs(TFINE[i].z - z)) / 100
+
 def tframe(t):
-    """Centre, axis, dorsal direction and radii of the torso at t."""
+    """Centre, axis, front direction and radii (across, front-back) of the torso at t."""
     i = max(1, min(99, int(t * 100)))
     tg = (TFINE[i + 1] - TFINE[i - 1]).normalized()
-    return TFINE[i], tg, V((-tg.z, 0, tg.x)), RFINE[i]
+    return TFINE[i], tg, (X - tg * X.dot(tg)).normalized(), RFINE[i]
+
+def tsurf(z, phi, out=0.0):
+    """Point on the torso at height z and angle phi (degrees: 0 left, 90 front, 180 right, 270 back) and its normal."""
+    c, tg, fr, r = tframe(tz(z))
+    cs, sn = cos(radians(phi)), sin(radians(phi))
+    x = copysign(abs(cs) ** (2 / 2.2), cs) * r[0]
+    y = copysign(abs(sn) ** (2 / 2.2), sn) * r[1]
+    n = (Y * x / r[0] ** 2 + fr * y / r[1] ** 2).normalized()
+    return c + Y * x + fr * y + n * out, n
+
+HUMP = V((-0.08, 0, 1.59))
 
 def build_torso(b):
     b.side = 1
     bone('root', (0, 0, 0), (0, 0, 0.3), None)
-    bone('pelvis', W((-0.62, 0, 0.88)), W((-0.35, 0, 0.95)), 'root')
-    bone('spine', W((-0.35, 0, 0.95)), W((0.08, 0, 1.14)), 'pelvis')
-    bone('chest', W((0.08, 0, 1.14)), W((0.50, 0, 1.27)), 'spine')
-    bone('neck', W((0.50, 0, 1.29)), (0.70, 0, 1.50), 'chest')
+    bone('pelvis', (-0.135, 0, 0.95), (-0.10, 0, 1.14), 'root')
+    bone('spine', (-0.10, 0, 1.14), (-0.01, 0, 1.36), 'pelvis')
+    bone('chest', (-0.01, 0, 1.36), (0.10, 0, 1.57), 'spine')
+    bone('neck', (0.12, 0, 1.56), (0.29, 0, 1.57), 'chest')
+
+    def ribband(t, th):
+        return ss(0.47, 0.55, t) * ss(0.84, 0.74, t) * ss(0.25, 0.55, abs(cos(th)) + 0.35 * ss(0.62, 0.5, t) * max(0.0, sin(th)))
 
     def col(t, th, co):
-        c = mix(FLESH_D, FLESH, ss(-0.7, 0.2, sin(th)))
-        ribs = ss(0.42, 0.52, t) * ss(0.86, 0.76, t) * ss(0.45, -0.3, sin(th))
-        c = mix(c, FLESH_D, 0.6 * ribs * sin(t * pi * 22) ** 2)
-        return mix(c, FLESH_L, 0.5 * ss(0.7, 1.0, sin(th)))
+        c = mix(FLESH_D, FLESH, ss(-0.9, 0.1, sin(th)))
+        c = mix(c, FLESH_D, 0.65 * ribband(t, th) * sin(t * pi * 26) ** 2)
+        c = mix(c, FLESH_D, 0.45 * ss(0.5, 0.28, t) * ss(0.12, 0.3, t) * ss(0.5, 1.0, sin(th)))        # sunken belly
+        c = mix(c, FLESH_D, 0.5 * ss(0.985, 1.0, sin(th)) * ss(0.25, 0.5, t))                              # midline
+        return mix(c, FLESH_L, 0.45 * ss(0.72, 0.9, t) * ss(0.2, 0.9, sin(th)))
 
     def ribs(t, th):
-        return 1 + 0.035 * ss(0.42, 0.52, t) * ss(0.86, 0.76, t) * ss(0.45, -0.3, sin(th)) * sin(t * pi * 22) ** 2
-    b.tube(TP, TR, tw, col, k=45, n=24, e=2.2, mod=ribs, mat=FLESHM)
+        return 1 + 0.045 * ribband(t, th) * sin(t * pi * 26) ** 2
+    b.tube(TP, TR, tw, col, k=45, n=28, e=2.2, mod=ribs, mat=FLESHM, up=X)
     # hump of the upper back, where the crystals break through
-    b.blob((0.20, 0, 1.39), (0.22, 0, 0.05), 0.25, 0.13, 'chest',
-           lambda t, th, co: mix(FLESH, PINK, 0.5 * ss(0.3, 1.0, sin(th))), n=18, k=10, e=2.2, mat=FLESHM)
+    b.blob(HUMP, (0.07, 0, 0.18), 0.245, 0.17, 'chest',
+           lambda t, th, co: mix(FLESH, mix(PINK, FLESH_L, 0.5), 0.6 * ss(1.62, 1.76, co.z)), up=(-1, 0, 0.35), n=20, k=12, e=2.2, mat=FLESHM)
     for s in (1, -1):
         b.side = s
-        b.blob((0.26, 0.20, 1.36), (0.13, 0.05, 0.03), 0.11, 0.07, 'chest', FLESH_L, up=(0, 0.4, 1), n=10, k=7, mat=FLESHM)
-        b.blob((0.36, 0.15, 1.03), (0.10, 0.02, 0.03), 0.13, 0.06, 'chest', FLESH, up=(0, 0.2, -1), n=10, k=7, mat=FLESHM)
+        # the muscle from neck to shoulder, shoulder blade, hip bone
+        b.blob((0.05, 0.20, 1.565), (0.0, 0.12, -0.02), 0.10, 0.05, 'chest', flesh(0.3), up=Z, n=12, k=8, mat=FLESHM)
+        b.blob((-0.17, 0.17, 1.44), (0.0, 0.05, 0.10), 0.07, 0.045, 'chest', FLESH, up=(-1, 0.3, 0), n=10, k=7, mat=FLESHM)
+        b.blob((-0.05, 0.165, 1.02), (0.06, 0.0, 0.02), 0.05, 0.045, 'pelvis', FLESH_L, up=(0.3, 1, 0), n=10, k=7, mat=FLESHM)
     b.side = 1
     # vertebrae showing along the lower back
-    for t in (0.06, 0.14, 0.22, 0.30, 0.38, 0.46):
-        c, tg, up, r = tframe(t)
-        b.blob(c + up * (r[1] - 0.005), tg * 0.035, 0.035, 0.03, tw, FLESH_L, up=up, n=8, k=6, mat=FLESHM)
-    b.tube([(0.44, 0, 1.24), (0.58, 0, 1.31), (0.72, 0, 1.36)], [(0.17, 0.16), (0.135, 0.13), (0.12, 0.12)], 'neck',
+    for z in (1.00, 1.07, 1.14, 1.21, 1.28, 1.35):
+        p, n = tsurf(z, 270, -0.008)
+        b.blob(p, Z * 0.032, 0.034, 0.03, tw, FLESH_L, up=n, n=8, k=6, mat=FLESHM)
+    b.tube([(0.09, 0, 1.545), (0.19, 0, 1.555), (0.31, 0, 1.56)], [(0.125, 0.115), (0.105, 0.10), (0.095, 0.095)], 'neck',
            flesh(0.7), k=7, n=14, mat=FLESHM)
-    # ragged collar and the rags hanging from it
-    ts = [0.60 + 0.34 * i / 10 for i in range(11)]
-    b.tube([tframe(t)[0] for t in ts], [tframe(t)[3] * 1.06 + V((0.01, 0.01)) for t in ts], 'chest', cloth, n=24, e=2.2,
-           mat=CLOTH, capk=0.1, mod=lambda t, th: 1 + 0.02 * sin(th * 9 + t * 5))
-    for s in (1, -1):
-        b.side = s
-        for y, x, ln in ((0.10, 0.34, 0.30), (0.24, 0.36, 0.22)):
-            tatter(b, (x, y, 1.02 + 0.06 * (y > 0.2)), (x - 0.05, y * 0.9, 1.02 - ln), 0.07, 'chest', X)
-        tatter(b, (0.10, 0.20, 1.40), (-0.16, 0.24, 1.26), 0.07, 'chest', (0, 0.5, 1), sag=0.02)
+
+def build_rags(b):
+    """The cloth over the hump, the sash across the chest and the strap under it."""
     b.side = 1
-    tatter(b, (0.10, 0.0, 1.44), (-0.22, 0.03, 1.27), 0.08, 'chest', Z, sag=0.03)
+    # mantle: covers the back and the right of the hump, the flesh with the crystals shows above and in front
+    b.blob(HUMP + V((-0.03, -0.03, -0.02)), (0.06, 0, 0.18), 0.30, 0.21, 'chest', cloth, up=(-1, -0.1, 0.35), n=20, k=12,
+           e=2.2, mat=CLOTH)
+    for y, x, ln in ((-0.31, -0.02, 0.20), (-0.27, -0.16, 0.26), (-0.12, -0.27, 0.30), (0.03, -0.29, 0.24), (0.15, -0.25, 0.18)):
+        tatter(b, (x, y, 1.47), (x * 1.04, y * 1.03, 1.47 - ln), 0.07, 'chest', V((x + 0.08, y, 0)).normalized())
+    # sash: from the right shoulder down across the chest to the left flank and up the back
+    path = [(1.63, 152), (1.56, 128), (1.47, 100), (1.385, 70), (1.31, 38), (1.275, 5), (1.29, -30), (1.34, -62), (1.41, -88)]
+    pn = [tsurf(z, phi, 0.012) for z, phi in path]
+    ribbon(b, [p for p, n in pn], [n for p, n in pn], [0.075, 0.095, 0.105, 0.105, 0.09, 0.08, 0.08, 0.085, 0.09], 0.016, tw,
+           cloth, CLOTH)
+    for (z, phi), ln in (((1.36, 96), 0.20), ((1.325, 76), 0.25), ((1.28, 55), 0.17), ((1.245, 30), 0.21)):
+        p, n = tsurf(z, phi, 0.025)
+        tatter(b, p, p + n * 0.03 - Z * ln, 0.05, tw, n)
+    # leather strap around the lower ribs
+    c, tg, fr, r = tframe(tz(1.245))
+    b.tube([c - tg * 0.022, c + tg * 0.022], [r * 1.04 + V((0.008, 0.008))] * 2, tw, mix(LEATH, LEATH_D, 0.3), n=24, e=2.2,
+           mat=LEATHER, capk=0.1, up=X)
 
 def build_crystals(b):
     b.side = 1
-    shards = [((0.18, 0.00, 1.46), (-0.22, 0.05, 1), 0.46, 0.080), ((0.31, 0.10, 1.45), (0.30, 0.30, 1), 0.34, 0.062),
-              ((0.04, -0.10, 1.43), (-0.55, -0.30, 1), 0.38, 0.062), ((0.25, -0.13, 1.43), (0.10, -0.50, 1), 0.30, 0.052),
-              ((0.06, 0.13, 1.43), (-0.30, 0.55, 1), 0.27, 0.050), ((-0.08, 0.02, 1.37), (-0.80, 0.10, 1), 0.25, 0.046),
-              ((0.38, -0.03, 1.42), (0.60, -0.10, 1), 0.21, 0.042), ((0.12, 0.21, 1.37), (0.0, 1.0, 0.8), 0.15, 0.032),
-              ((0.30, -0.22, 1.35), (0.2, -1.0, 0.7), 0.14, 0.030), ((-0.04, -0.17, 1.33), (-0.5, -1.0, 0.8), 0.13, 0.028)]
+    shards = [((-0.07, 0.00, 1.755), (-0.22, 0.03, 1), 0.44, 0.078), ((0.03, 0.09, 1.745), (0.22, 0.34, 1), 0.31, 0.058),
+              ((-0.16, -0.08, 1.72), (-0.60, -0.26, 1), 0.34, 0.060), ((0.01, -0.11, 1.735), (0.16, -0.50, 1), 0.28, 0.050),
+              ((-0.13, 0.11, 1.72), (-0.42, 0.50, 1), 0.25, 0.048), ((-0.22, 0.02, 1.68), (-0.95, 0.10, 1), 0.23, 0.044),
+              ((0.09, -0.02, 1.72), (0.62, -0.08, 1), 0.19, 0.040), ((-0.06, 0.20, 1.68), (0.0, 1.0, 0.8), 0.14, 0.032),
+              ((0.02, -0.20, 1.67), (0.2, -1.0, 0.7), 0.13, 0.030), ((-0.20, -0.17, 1.64), (-0.6, -1.0, 0.8), 0.13, 0.028)]
     for i, (base, d, ln, r) in enumerate(shards):
-        base, d = V(base), V(d).normalized()
+        base, d, ln, r = V(base) - Z * 0.02, V(d).normalized(), ln * 0.78, r * 0.9
 
         def col(t, th, co, i=i):
             c = mix(CRY_D, CRY, ss(0.0, 0.5, t))
-            c = mix(c, CRY_L, 0.6 * ss(0.6, 1.0, t) + 0.25 * max(0.0, cos(th * 3 + i)))
-            return c
-        b.tube([base - d * 0.06, base + d * ln * 0.12, base + d * ln * 0.68, base + d * ln],
+            return mix(c, CRY_L, 0.6 * ss(0.6, 1.0, t) + 0.25 * max(0.0, cos(th * 3 + i)))
+        b.tube([base - d * 0.07, base + d * ln * 0.12, base + d * ln * 0.68, base + d * ln],
                [r * 0.7, r, r * 0.92, 0.004], 'chest', col, n=6, mat=CRYSTAL, capk=0.2, up=d.orthogonal(), S=0.3)
         for f in b.charts[-1][2]:
             f.smooth = False   # facets
         # torn skin around the root
-        b.blob(base - d * 0.03, d.orthogonal().normalized() * r * 1.5, r * 1.5, 0.03, 'chest', PINK, up=d, n=8, k=6, mat=FLESHM)
+        b.blob(base - d * 0.035, d.orthogonal().normalized() * r * 1.5, r * 1.5, 0.03, 'chest', PINK, up=d, n=8, k=6, mat=FLESHM)
 
 # ------------------------------------------------------------------ head
+# The head is modelled in its own space (HC centre, HD nose direction, HF up) and placed by HX: pushed forward
+# in front of the chest and pitched down, as the hunched ghoul carries it.
 HD = V((0.96, 0, -0.28)).normalized()
 HF = V((0.28, 0, 0.96)).normalized()
 HC = V((0.86, 0, 1.52))
-JAW_OPEN = radians(22)
+JAW_OPEN = radians(24)
 JP = HC - HD * 0.02 - HF * 0.17
 JD = HD * cos(JAW_OPEN) - HF * sin(JAW_OPEN)
 JF = HF * cos(JAW_OPEN) + HD * sin(JAW_OPEN)
-MUZZLE = HC + HD * 0.32 - HF * 0.10
+HEAD_AT, HEAD_SIZE, HEAD_PITCH = V((0.41, 0, 1.555)), 0.79, radians(-9)
+
+def HX(p):
+    return HEAD_AT + (Ry(HEAD_PITCH) @ (V(p) - HC)) * HEAD_SIZE
 
 def hp(along, up=0.0, side=0.0):
     return HC + HD * along + HF * up + Y * side
 
 def build_head(b):
     b.side = 1
-    bone('head', (0.70, 0, 1.50), HC + HD * 0.30, 'neck')
-    bone('jaw', JP, JP + JD * 0.30, 'head')
+    bone('head', (0.29, 0, 1.57), HX(HC + HD * 0.30), 'neck')
+    bone('jaw', HX(JP), HX(JP + JD * 0.30), 'head')
+    plain = b.vert
+    b.vert = lambda co, color, bone_, t: plain(HX(co), color, bone_, t)
 
     def col(t, th, co):
         c = mix(FLESH_D, FLESH, ss(-0.5, 0.3, sin(th)))
         return mix(c, FLESH_L, 0.6 * ss(0.5, 1.0, sin(th)))
     # cranium, then the short upper jaw below and in front of it
     b.tube([hp(-0.215), hp(-0.13, 0.01), hp(-0.01, 0.015), hp(0.10, 0.0), hp(0.175, -0.03)],
-           [(0.08, 0.08), (0.185, 0.18), (0.215, 0.205), (0.19, 0.175), (0.12, 0.10)], 'head', col,
+           [(0.08, 0.08), (0.185, 0.18), (0.21, 0.205), (0.185, 0.175), (0.12, 0.10)], 'head', col,
            up=HF, k=18, n=20, e=2.15, mat=FLESHM, capk=0.3)
-    b.tube([hp(0.06, -0.10), hp(0.18, -0.095), hp(0.27, -0.095), hp(0.325, -0.10)],
+    b.tube([hp(0.06, -0.10), hp(0.17, -0.095), hp(0.225, -0.095), hp(0.262, -0.10)],
            [(0.13, 0.07), (0.13, 0.075), (0.115, 0.07), (0.085, 0.055)], 'head',
            lambda t, th, co: mix(FLESH, FLESH_D, 0.3 + 0.5 * ss(0.3, -0.6, sin(th))), up=HF, k=9, n=14, e=2.3, mat=FLESHM)
     # brow ridge, cheekbones, nose holes
     b.tube([hp(0.165, 0.075, -0.17), hp(0.215, 0.10, -0.06), hp(0.205, 0.085, 0), hp(0.215, 0.10, 0.06), hp(0.165, 0.075, 0.17)],
-           [0.03, 0.042, 0.034, 0.042, 0.03], 'head', FLESH, k=11, n=8, mat=FLESHM, up=HF)
+           [0.022, 0.03, 0.024, 0.03, 0.022], 'head', FLESH, k=11, n=8, mat=FLESHM, up=HF)
     for s in (1, -1):
         b.side = s
         b.blob(hp(0.19, -0.055, 0.135), HD * 0.08, 0.04, 0.04, 'head', FLESH_L, n=8, k=6, mat=FLESHM)
-        b.blob(hp(0.33, -0.065, 0.026), HF * 0.03, 0.018, 0.014, 'head', L(0.12, 0.08, 0.08), up=HF, n=8, k=5, mat=CLOTH)
+        b.blob(hp(0.268, -0.065, 0.026), HF * 0.03, 0.018, 0.014, 'head', DARK, up=HF, n=8, k=5, mat=CLOTH)
         # eye socket and glowing eye
         n = (HD * 0.9 + HF * 0.25 + Y * 0.35).normalized()
         e = hp(0.185, 0.02, 0.095)
-        b.blob(e, n.cross(HF).normalized() * 0.07, 0.07, 0.035, 'head', L(0.14, 0.08, 0.08), up=n, n=12, k=8, mat=CLOTH)
-        b.blob(e + n * 0.022, n.cross(HF).normalized() * 0.036, 0.036, 0.02, 'head', CRY, up=n, n=10, k=6, mat=GLOWM)
+        b.blob(e - HF * 0.01, n.cross(HF).normalized() * 0.088, 0.085, 0.04, 'head', DARK, up=n, n=12, k=8, mat=CLOTH)
+        b.blob(e + n * 0.03 - HF * 0.01, n.cross(HF).normalized() * 0.034, 0.034, 0.02, 'head', CRY, up=n, n=10, k=6, mat=GLOWM)
         # pointed ear
-        b.tube([hp(0.0, -0.02, 0.19), hp(-0.08, 0.03, 0.26), hp(-0.20, 0.10, 0.31)], [(0.035, 0.015), (0.06, 0.014), (0.004, 0.004)],
+        b.tube([hp(0.0, -0.02, 0.19), hp(-0.07, 0.01, 0.255), hp(-0.15, 0.03, 0.30)], [(0.035, 0.018), (0.06, 0.018), (0.005, 0.005)],
                'head', lambda t, th, co: mix(PINK, FLESH, t), up=(1, 0.6, 0), k=8, n=8, mat=FLESHM, capk=1.0)
         # jaw hinge
         b.blob(JP + Y * 0.115 + HD * 0.02, HF * 0.08, 0.04, 0.05, 'head', FLESH_D, up=HD, n=8, k=6, mat=FLESHM)
-        # upper teeth on an arc under the muzzle; the fourth is the fang
+        # upper teeth on an arc under the muzzle; the third is the fang
         for i, a in enumerate((9, 27, 45, 62, 80)):
-            p = hp(0.205, -0.135) + HD * 0.105 * cos(radians(a)) + Y * 0.10 * sin(radians(a))
-            ln = 0.10 if i == 2 else 0.055
-            b.spine(p + HF * 0.02, p - HF * ln + HD * 0.01, 0.019 if i == 2 else 0.015, 'head', c0=TOOTH, c1=BONEC, mat=HORNM)
+            p = hp(0.16, -0.135) + HD * 0.10 * cos(radians(a)) + Y * 0.10 * sin(radians(a))
+            ln = 0.105 if i == 2 else 0.06
+            b.spine(p + HF * 0.02, p - HF * ln + HD * 0.01, 0.021 if i == 2 else 0.017, 'head', c0=TOOTH, c1=BONEC, mat=HORNM)
         # lower teeth
         for i, a in enumerate((12, 34, 55, 76)):
-            p = JP + JD * 0.20 + JF * 0.02 + JD * 0.09 * cos(radians(a)) + Y * 0.085 * sin(radians(a))
-            ln = 0.085 if i == 1 else 0.05
-            b.spine(p - JF * 0.01, p + JF * ln, 0.017 if i == 1 else 0.014, 'jaw', c0=TOOTH, c1=BONEC, mat=HORNM)
+            p = JP + JD * 0.15 + JF * 0.02 + JD * 0.09 * cos(radians(a)) + Y * 0.085 * sin(radians(a))
+            ln = 0.09 if i == 1 else 0.055
+            b.spine(p - JF * 0.01, p + JF * ln, 0.019 if i == 1 else 0.016, 'jaw', c0=TOOTH, c1=BONEC, mat=HORNM)
     b.side = 1
     # dark mouth: roof on the skull, floor and tongue on the jaw
-    b.blob(hp(0.14, -0.125), HD * 0.15, 0.10, 0.04, 'head', L(0.22, 0.04, 0.05), up=HF, n=10, k=7, mat=CLOTH)
-    b.tube([JP - JD * 0.03, JP + JD * 0.10, JP + JD * 0.24, JP + JD * 0.31],
+    b.blob(hp(0.13, -0.125), HD * 0.14, 0.10, 0.04, 'head', L(0.22, 0.04, 0.05), up=HF, n=10, k=7, mat=CLOTH)
+    b.tube([JP - JD * 0.03, JP + JD * 0.10, JP + JD * 0.20, JP + JD * 0.255],
            [(0.125, 0.04), (0.125, 0.045), (0.105, 0.042), (0.06, 0.03)], 'jaw',
            lambda t, th, co: mix(mix(FLESH_D, FLESH, ss(0.3, -0.5, sin(th))), L(0.25, 0.05, 0.06), ss(0.5, 0.9, sin(th))),
            up=JF, k=10, n=14, e=2.4, mat=FLESHM)
-    b.blob(JP + JD * 0.17 + JF * 0.04, JD * 0.10, 0.05, 0.02, 'jaw', L(0.55, 0.16, 0.18), up=JF, n=8, k=6, mat=CLOTH)
+    b.blob(JP + JD * 0.14 + JF * 0.04, JD * 0.08, 0.05, 0.02, 'jaw', L(0.55, 0.16, 0.18), up=JF, n=8, k=6, mat=CLOTH)
+    b.vert = plain
 
-# ------------------------------------------------------------------ limbs
-SH, WR, HT = V((0.44, 0.38, 1.35)), V((0.66, 0.44, 0.13)), V((0.93, 0.47, 0.04))
-ARM_L, ARM_POLE = (0.73, 0.73), V((-1, 0.35, 0.3))
-HP, AN, TOE = V((-0.55, 0.21, 0.93)), V((-0.74, 0.27, 0.13)), V((-0.43, 0.31, 0.04))
-LEG_L, LEG_POLE = (0.54, 0.52), V((1, 0.25, 0.1))
+# ------------------------------------------------------------------ arms
+# Left-side coordinates; the right arm is the mirror image except for its wrist, which hangs straighter to carry
+# the pickaxe.
+SH, EL = V((0.02, 0.375, 1.52)), V((-0.13, 0.57, 1.15))
+WRIST = {1: V((0.16, 0.60, 0.84)), -1: V((0.07, 0.62, 0.80))}
+HAND_D = {1: V((0.30, -0.04, -0.95)).normalized(), -1: V((-0.30, -0.03, -0.95)).normalized()}
+PICK_D = V((0.72, 0.07, -0.69)).normalized()          # along the handle, from the fist to the head
+HAND_LEN = 0.30
 
-def digits(b, wrist, tip, bone, offs, ln, r, thumb=False):
-    """Palm or sole plus clawed fingers or toes lying on the ground, from the wrist toward tip."""
-    fwd = V((tip.x - wrist.x, tip.y - wrist.y, 0)).normalized()
-    sd = Z.cross(fwd)
-    b.blob(wrist + fwd * 0.09 - Z * 0.035, fwd * 0.12, r * 2.6, 0.05, bone, lambda t, th, co: mix(FLESH, PINK, 0.3 + 0.5 * t),
-           n=12, k=8, mat=FLESHM)
-    todo = [(o, o * 0.22, ln * (1 - 0.12 * abs(o))) for o in offs]
-    if thumb:
-        todo.append((-2.6, -0.9, ln * 0.7))
-    for o, yaw, l in todo:
-        d = (fwd * cos(yaw) + sd * sin(yaw)).normalized()
-        base = wrist + fwd * (0.15 if abs(o) < 2 else 0.05) + sd * o * r * 1.25
-        base.z = 0.075
-        tipp = base + d * l
-        tipp.z = 0.03
-        b.tube([base, base + d * l * 0.5 + Z * 0.035, tipp], [r, r * 0.95, r * 0.7], bone,
-               lambda t, th, co: mix(FLESH, PINK, 0.4 + 0.5 * t), k=7, n=8, mat=FLESHM)
-        end = tipp + d * 0.10
-        end.z = 0.004
-        b.spine(tipp - d * 0.02 + Z * 0.006, end, r * 0.72, bone, c0=CLAW, c1=BONEC, mid=tipp + d * 0.045 + Z * 0.022, mat=HORNM)
+def hand(b, wr, d, pn, bone_, grip):
+    """A large hand hanging from the wrist along d, its claws curling toward pn; grip closes it into a fist."""
+    wa = d.cross(pn).normalized()
+    pn = wa.cross(d).normalized()
+    skin = lambda t, th, co: mix(FLESH, PINK, 0.35 + 0.5 * t)
+    b.blob(wr + d * 0.105, d * 0.115, 0.088, 0.042, bone_, skin, up=pn, n=12, k=8, mat=FLESHM)
+    for o in (-1.5, -0.5, 0.5, 1.5):
+        base = wr + d * 0.185 + wa * o * 0.046
+        d1 = (d + wa * o * 0.13 + pn * (0.55 if grip else 0.12)).normalized()
+        l1 = 0.105 * (1 - 0.06 * abs(o))
+        mid = base + d1 * l1
+        d2 = ((pn * 1.0 - d * 0.35) if grip else (d * 0.55 + pn * 0.85 + wa * o * 0.05)).normalized()
+        tip = mid + d2 * 0.085
+        b.tube([base, mid, tip], [0.027, 0.024, 0.019], bone_, skin, k=7, n=8, mat=FLESHM)
+        d3 = ((-d * 1.0 + pn * 0.1) if grip else (pn * 1.0 - d * 0.15)).normalized()
+        b.spine(tip - d2 * 0.015, tip + d2 * 0.035 + d3 * (0.03 if grip else 0.075), 0.019, bone_, c0=CLAW, c1=BONEC,
+                mid=tip + d2 * 0.035, mat=HORNM)
+    base = wr + d * 0.07 - wa * 0.078
+    dt = (d * 0.6 - wa * 0.55 + pn * (0.75 if grip else 0.35)).normalized()
+    tip = base + dt * 0.105
+    b.tube([base, tip], [0.03, 0.021], bone_, skin, k=5, n=8, mat=FLESHM)
+    d3 = (dt * 0.5 + pn + wa * (0.8 if grip else 0.0)).normalized()
+    b.spine(tip - dt * 0.015, tip + d3 * 0.065, 0.019, bone_, c0=CLAW, c1=BONEC, mat=HORNM)
+    return wr + d * 0.215 + pn * 0.052     # where a gripped handle passes
+
+def pickaxe(b, g, bone_):
+    """Miner's pick: wooden handle through the fist at g, steel head with a long curved pick and a short poll."""
+    h = PICK_D
+    up = (Z - h * Z.dot(h)).normalized()
+    butt, top = g - h * 0.20, g + h * 0.47
+    b.tube([butt, top], [0.03, 0.028], bone_, lambda t, th, co: mix(WOOD, LEATH_D, 0.4 * sin(t * 40) ** 2), n=8, mat=LEATHER, k=6)
+    b.blob(butt, h * 0.03, 0.038, 0.038, bone_, LEATH_D, n=8, k=5, mat=LEATHER)
+    b.tube([butt.lerp(top, 0.08), butt.lerp(top, 0.22)], [0.034, 0.034], bone_, cloth, n=8, mat=CLOTH, k=5)
+    hc = top - h * 0.03
+    b.tube([hc - h * 0.055, hc + h * 0.055], [(0.045, 0.05), (0.045, 0.05)], bone_, STEEL_D, n=8, e=5, mat=METAL, up=up, capk=0.3)
+    b.tube([hc + up * 0.12, hc + up * 0.05, hc, hc - up * 0.13 - h * 0.02, hc - up * 0.26 - h * 0.085, hc - up * 0.335 - h * 0.17],
+           [(0.03, 0.035), (0.034, 0.04), (0.036, 0.045), (0.03, 0.036), (0.02, 0.026), (0.004, 0.006)], bone_,
+           lambda t, th, co: mix(STEEL, STEEL_D, ss(0.75, 0.2, t) * 0.6 + 0.3 * ss(0.3, -0.5, sin(th))), k=17, n=8, e=4,
+           mat=METAL, up=h, capk=1.2)
 
 def build_arm(b, s):
     b.side = s
     sfx = '.L' if s > 0 else '.R'
     ua, fa, ha = 'uarm' + sfx, 'farm' + sfx, 'hand' + sfx
-    EL, _ = ik2(SH, WR, ARM_L[0], ARM_L[1], ARM_POLE)
-    bone(ua, SH, EL, 'chest', s); bone(fa, EL, WR, ua, s); bone(ha, WR, HT, fa, s)
+    WR, hd = WRIST[s], HAND_D[s]
+    bone(ua, SH, EL, 'chest', s); bone(fa, EL, WR, ua, s); bone(ha, WR, WR + hd * HAND_LEN, fa, s)
     nrm = (EL - SH).cross(WR - EL).normalized()
-    b.blob(SH + V((-0.03, -0.03, 0.02)), (0.02, 0.05, 0.10), 0.16, 0.17, ua,
-           lambda t, th, co: mix(FLESH, FLESH_L, 0.5 * t), up=X, n=14, k=9, mat=FLESHM)
-    uk = [(0, (0.12, 0.12)), (0.35, (0.125, 0.135)), (0.8, (0.085, 0.09)), (1, (0.08, 0.08))]
+    # big bony shoulder, then the upper arm with its biceps
+    b.blob(SH + V((-0.01, 0.01, 0.0)), (0.0, 0.065, -0.07), 0.135, 0.125, ua,
+           lambda t, th, co: mix(FLESH, FLESH_L, 0.5 * ss(1.45, 1.62, co.z)), up=X, n=14, k=9, mat=FLESHM)
+    uk = [(0, (0.10, 0.10)), (0.4, (0.103, 0.113)), (0.85, (0.074, 0.078)), (1, (0.072, 0.072))]
     b.seg(SH, EL, uk, 12, ua, flesh(0.6), up=nrm, n=14, mat=FLESHM)
-    b.blob(EL, (EL - SH).normalized() * 0.07, 0.082, 0.082, fa, FLESH_D, up=nrm, n=10, mat=FLESHM)
-    fk = [(0, (0.085, 0.085)), (0.25, (0.115, 0.11)), (0.7, (0.09, 0.085)), (1, (0.07, 0.06))]
+    b.blob(EL, (EL - SH).normalized() * 0.07, 0.076, 0.076, fa, FLESH_D, up=nrm, n=10, mat=FLESHM)
+    fk = [(0, (0.078, 0.078)), (0.25, (0.10, 0.094)), (0.7, (0.082, 0.076)), (1, (0.066, 0.058))]
     b.seg(EL, WR, fk, 12, fa, flesh(0.6), up=nrm, n=14, mat=FLESHM)
-    wrap(b, EL, WR, fk, 0.42, 0.97, fa, nrm)
-    strap(b, EL, WR, fk, 0.62, fa, nrm, (0.5, 1, 0))
-    fd = (WR - EL).normalized()
-    tatter(b, EL.lerp(WR, 0.45) - X * 0.09, EL.lerp(WR, 0.45) + V((-0.26, 0.02, -0.10)), 0.045, fa, nrm)
-    b.blob(WR, fd * 0.05, 0.07, 0.06, ha, PINK, up=nrm, n=10, mat=FLESHM)
-    digits(b, WR, HT, ha, (-1.5, -0.5, 0.5, 1.5), 0.17, 0.026, thumb=True)
-    if s < 0:   # the rag over the right shoulder
-        b.blob(SH + V((-0.04, -0.01, 0.05)), (0.03, 0.06, 0.09), 0.18, 0.19, ua, cloth, up=X, n=14, k=9, mat=CLOTH)
-        tatter(b, SH + V((0.02, 0.14, -0.08)), SH + V((0.0, 0.17, -0.36)), 0.07, ua, Y)
-        tatter(b, SH + V((-0.12, 0.10, -0.08)), SH + V((-0.20, 0.12, -0.30)), 0.06, ua, Y)
+    wrap(b, EL, WR, fk, 0.40, 0.98, fa, nrm)
+    strap(b, EL, WR, fk, 0.66, fa, nrm, (0.9, 0.5 if s > 0 else 1.0, 0.1))
+    mid = EL.lerp(WR, 0.45)
+    tatter(b, mid + V((-0.07, 0.05, 0)), mid + V((-0.12, 0.07, -0.26)), 0.05, fa, (-0.6, 1, 0))
+    tatter(b, mid + V((-0.09, -0.02, 0.04)), mid + V((-0.16, -0.03, -0.17)), 0.04, fa, (-1, 0, 0))
+    b.blob(WR, hd * 0.05, 0.07, 0.06, ha, PINK, up=nrm, n=10, mat=FLESHM)
+    if s > 0:
+        hand(b, WR, hd, V((-0.55, -0.8, 0.1)), ha, False)
+    else:
+        pn = PICK_D.cross(hd)
+        pn = pn if pn.y < 0 else -pn
+        pickaxe(b, hand(b, WR, hd, pn, ha, True), ha)
+
+# ------------------------------------------------------------------ legs
+HP, AN, TOE = V((-0.11, 0.15, 0.95)), V((-0.05, 0.27, 0.12)), V((0.23, 0.335, 0.04))
+LEG_L, LEG_POLE = (0.47, 0.45), V((1, 0.35, 0))
+
+def toes(b, heel, tip, bone_, offs, ln, r):
+    """Sole plus clawed toes lying on the ground, from heel toward tip."""
+    fwd = V((tip.x - heel.x, tip.y - heel.y, 0)).normalized()
+    sd = Z.cross(fwd)
+    skin = lambda t, th, co: mix(FLESH, PINK, 0.3 + 0.5 * t)
+    b.blob(heel + fwd * 0.09 - Z * 0.035, fwd * 0.12, r * 2.9, 0.05, bone_, skin, n=12, k=8, mat=FLESHM)
+    for o in offs:
+        d = (fwd * cos(o * 0.2) + sd * sin(o * 0.2)).normalized()
+        base = heel + fwd * 0.15 + sd * o * r * 1.3
+        base.z = 0.07
+        tipp = base + d * ln * (1 - 0.1 * abs(o))
+        tipp.z = 0.032
+        b.tube([base, base.lerp(tipp, 0.5) + Z * 0.03, tipp], [r, r * 0.95, r * 0.72], bone_, skin, k=7, n=8, mat=FLESHM)
+        end = tipp + d * 0.09
+        end.z = 0.006
+        b.spine(tipp - d * 0.02 + Z * 0.006, end, r * 0.72, bone_, c0=CLAW, c1=BONEC, mid=tipp + d * 0.04 + Z * 0.02, mat=HORNM)
 
 def build_leg(b, s):
     b.side = s
@@ -267,174 +418,176 @@ def build_leg(b, s):
     KN, _ = ik2(HP, AN, LEG_L[0], LEG_L[1], LEG_POLE)
     bone(th_, HP, KN, 'pelvis', s); bone(sh_, KN, AN, th_, s); bone(ft, AN, TOE, sh_, s)
     nrm = (KN - HP).cross(AN - KN).normalized()
-    b.blob(HP + V((-0.03, -0.02, 0.0)), (0.05, 0, 0.09), 0.15, 0.15, th_, flesh(0.5), up=Y, n=12, k=8, mat=FLESHM)
-    tk = [(0, (0.135, 0.14)), (0.35, (0.13, 0.14)), (1, (0.09, 0.09))]
-    b.seg(HP, KN, tk, 12, th_, flesh(0.6), up=nrm, n=14, mat=FLESHM)
+    b.blob(HP + V((-0.02, 0.0, 0.0)), (0.03, 0.02, 0.09), 0.135, 0.14, th_, legflesh, up=Y, n=12, k=8, mat=FLESHM)
+    tk = [(0, (0.115, 0.12)), (0.35, (0.112, 0.122)), (0.85, (0.084, 0.088)), (1, (0.082, 0.082))]
+    b.seg(HP, KN, tk, 12, th_, legflesh, up=nrm, n=14, mat=FLESHM)
     if s > 0:
-        wrap(b, HP, KN, tk, 0.45, 0.72, th_, nrm, turns=3)
-    b.blob(KN, (KN - HP).normalized() * 0.07, 0.09, 0.095, sh_, FLESH_L, up=nrm, n=10, mat=FLESHM)
-    sk = [(0, (0.09, 0.09)), (0.3, (0.095, 0.11)), (1, (0.062, 0.062))]
-    b.seg(KN, AN, sk, 12, sh_, flesh(0.6), up=nrm, n=12, mat=FLESHM)
-    wrap(b, KN, AN, sk, 0.38, 1.0, sh_, nrm)
-    tatter(b, KN.lerp(AN, 0.4) - X * 0.09, KN.lerp(AN, 0.4) + V((-0.24, 0.02, -0.02)), 0.04, sh_, nrm)
+        wrap(b, HP, KN, tk, 0.42, 0.74, th_, nrm, turns=3)
+    b.blob(KN + X * 0.015, (KN - HP).normalized() * 0.07, 0.088, 0.092, sh_, LEGF, up=nrm, n=10, mat=FLESHM)
+    sk = [(0, (0.085, 0.088)), (0.3, (0.09, 0.105)), (1, (0.06, 0.06))]
+    b.seg(KN, AN, sk, 12, sh_, legflesh, up=nrm, n=12, mat=FLESHM)
+    wrap(b, KN, AN, sk, 0.42, 1.0, sh_, nrm)
+    mid = KN.lerp(AN, 0.45)
+    tatter(b, mid + V((-0.07, 0.05, 0)), mid + V((-0.20, 0.09, -0.10)), 0.045, sh_, (-0.5, 1, 0.3))
+    tatter(b, mid + V((0.05, 0.08, 0.02)), mid + V((0.04, 0.16, -0.14)), 0.04, sh_, (0.3, 1, 0))
     # heel, wrapped instep and toes
     b.blob(AN + V((-0.03, 0, -0.06)), (0.07, 0, -0.02), 0.06, 0.065, ft, PINK, n=10, mat=FLESHM)
-    b.tube([AN + V((0.0, 0, 0.0)), AN.lerp(TOE, 0.45) + Z * 0.0], [(0.07, 0.07), (0.085, 0.05)], ft,
+    b.tube([AN, AN.lerp(TOE, 0.5)], [(0.07, 0.07), (0.088, 0.052)], ft,
            lambda t, th, co: mix(RED, RED_D, 0.5 + 0.5 * sin(t * 14 + th)), n=12, mat=CLOTH, k=6)
     fwd = TOE - AN
-    digits(b, AN + V((fwd.x, fwd.y, 0)) * 0.25, TOE, ft, (-1.2, 0, 1.2), 0.13, 0.03)
+    toes(b, AN + V((fwd.x, fwd.y, 0)) * 0.22, TOE, ft, (-1.5, -0.5, 0.5, 1.5), 0.12, 0.027)
 
 # ------------------------------------------------------------------ gear
 def build_gear(b):
     b.side = 1
-    c, tg, up, r = tframe(0.19)
-    b.tube([c - tg * 0.04, c + tg * 0.04], [r * 1.07 + V((0.012, 0.012))] * 2, tw, mix(LEATH, LEATH_D, 0.3), n=24, e=2.2,
-           mat=LEATHER, capk=0.1)
-    for y in (0.0, 0.215, -0.215):   # buckles: under the belly and on both hips
-        d = (Y * (1 if y > 0 else -1) if y else -up)
-        p = c + d * ((r[0] if y else r[1]) * 1.07 + 0.016)
-        b.blob(p, (Z if y else Y) * 0.05, 0.045, 0.014, 'pelvis', STEEL, up=d, e=5, mat=METAL, n=10, k=6)
-    # two bones dangling from the right hip
-    for x, ln, yy in ((-0.30, 0.24, -0.25), (-0.40, 0.20, -0.255)):
-        p = V((x, yy, 0.90))
-        b.tube([p, p - Z * 0.03, p - Z * ln * 0.5, p - Z * (ln - 0.03), p - Z * ln], [0.03, 0.017, 0.015, 0.017, 0.03], 'bones',
+    # belt with a big buckle
+    c, tg, fr, r = tframe(tz(1.03))
+    b.tube([c - tg * 0.04, c + tg * 0.04], [r * 1.07 + V((0.012, 0.012))] * 2, 'pelvis', mix(LEATH, LEATH_D, 0.3), n=24, e=2.2,
+           mat=LEATHER, capk=0.1, up=X)
+    p, n = tsurf(1.03, 96, 0.03)
+    b.blob(p, Y * 0.055, 0.055, 0.016, 'pelvis', STEEL, up=n, e=5, mat=METAL, n=10, k=6)
+    b.blob(p + n * 0.012, Y * 0.03, 0.03, 0.012, 'pelvis', LEATH_D, up=n, e=5, mat=LEATHER, n=8, k=5)
+    # two bones dangling in front of the right hip
+    bone('bones', (0.03, -0.17, 1.00), (0.05, -0.17, 0.76), 'pelvis')
+    for (x, yy), ln in (((0.045, -0.20), 0.25), ((0.065, -0.115), 0.21)):
+        p = V((x, yy, 0.985))
+        b.tube([p, p - Z * 0.03, p - Z * ln * 0.5, p - Z * (ln - 0.03), p - Z * ln], [0.032, 0.018, 0.016, 0.018, 0.032], 'bones',
                BONEC, k=13, n=8, mat=HORNM, up=X)
-        b.tube([p + Z * 0.05, p - Z * 0.01], [0.008, 0.008], 'bones', LEATH_D, n=6, mat=LEATHER)
-    bone('bones', W((-0.35, -0.25, 0.95)), W((-0.35, -0.25, 0.70)), 'pelvis')
-    # loincloth: a long front flap under the belly and a shorter one behind
-    bone('cloth_f1', W((-0.36, 0, 0.78)), W((-0.34, 0, 0.52)), 'pelvis')
-    bone('cloth_f2', W((-0.34, 0, 0.52)), W((-0.32, 0, 0.24)), 'cloth_f1')
-    bone('cloth_b', W((-0.70, 0, 0.96)), W((-0.90, 0, 0.45)), 'pelvis')
+        b.tube([p + Z * 0.06, p - Z * 0.01], [0.009, 0.009], 'bones', LEATH_D, n=6, mat=LEATHER)
+    # loincloth: a long torn flap in front, a shorter one behind, rags on the hips
+    bone('cloth_f1', (0.05, 0, 1.00), (0.10, 0, 0.74), 'pelvis')
+    bone('cloth_f2', (0.10, 0, 0.74), (0.11, 0, 0.46), 'cloth_f1')
+    bone('cloth_b', (-0.30, 0, 1.00), (-0.34, 0, 0.60), 'pelvis')
 
     def fw(t, co):
-        w = ss(0.58, 0.46, co.z)
+        w = ss(0.80, 0.68, co.z)
         return [('cloth_f1', 1 - w), ('cloth_f2', w)]
-    b.tube([(-0.36, 0, 0.80), (-0.35, 0, 0.62), (-0.335, 0, 0.44), (-0.325, 0, 0.32)],
-           [(0.17, 0.014), (0.16, 0.014), (0.14, 0.012), (0.12, 0.01)], fw, cloth, up=X, k=14, n=12, mat=CLOTH, e=3)
-    for y, z in ((0.07, 0.14), (-0.06, 0.20), (0.0, 0.24)):
-        tatter(b, (-0.325, y, 0.34), (-0.32, y * 1.2, z), 0.045, 'cloth_f2', X)
-    b.tube([(-0.36, 0, 0.72), (-0.35, 0, 0.60)], [(0.035, 0.012), (0.03, 0.012)], 'cloth_f1', LEATH, up=X, n=8, mat=LEATHER)
-    b.blob((-0.335, 0, 0.57), (0, 0, 0.03), 0.028, 0.012, 'cloth_f1', STEEL, up=X, e=4, mat=METAL, n=8, k=5)
-    b.tube([(-0.69, 0, 0.98), (-0.83, 0, 0.82), (-0.88, 0, 0.62)], [(0.17, 0.014), (0.17, 0.014), (0.13, 0.01)],
+    b.tube([(0.045, 0, 1.03), (0.085, 0, 0.88), (0.105, 0, 0.72), (0.11, 0, 0.58)],
+           [(0.16, 0.018), (0.15, 0.018), (0.125, 0.016), (0.105, 0.014)], fw, cloth, up=X, k=14, n=12, mat=CLOTH, e=3)
+    for y, z in ((0.065, 0.40), (-0.06, 0.45), (0.0, 0.34)):
+        tatter(b, (0.11, y, 0.60), (0.115, y * 1.2, z), 0.045, 'cloth_f2', X)
+    b.tube([(0.075, 0, 0.99), (0.12, 0, 0.80)], [(0.036, 0.014), (0.03, 0.014)], 'cloth_f1', LEATH, up=X, n=8, mat=LEATHER)
+    b.blob((0.125, 0, 0.775), (0, 0, 0.035), 0.03, 0.014, 'cloth_f1', STEEL, up=X, e=4, mat=METAL, n=8, k=5)
+    b.tube([(-0.30, 0, 1.03), (-0.33, 0, 0.86), (-0.335, 0, 0.72)], [(0.16, 0.018), (0.155, 0.018), (0.12, 0.014)],
            'cloth_b', cloth, up=X, k=10, n=12, mat=CLOTH, e=3)
-    for y, z in ((0.08, 0.42), (-0.07, 0.36), (0.0, 0.48)):
-        tatter(b, (-0.88, y, 0.64), (-0.91, y * 1.2, z), 0.05, 'cloth_b', X)
+    for y, z in ((0.075, 0.52), (-0.07, 0.47), (0.0, 0.57)):
+        tatter(b, (-0.335, y, 0.74), (-0.34, y * 1.2, z), 0.05, 'cloth_b', X)
     for s in (1, -1):
         b.side = s
-        tatter(b, (-0.42, 0.22, 0.92), (-0.50, 0.30, 0.60), 0.07, 'pelvis', Y)
-        tatter(b, (-0.56, 0.20, 0.95), (-0.68, 0.27, 0.66), 0.06, 'pelvis', Y)
+        tatter(b, (-0.06, 0.225, 1.02), (-0.03, 0.30, 0.70), 0.075, 'pelvis', Y)
+        tatter(b, (-0.19, 0.20, 1.02), (-0.22, 0.27, 0.74), 0.065, 'pelvis', Y)
     b.side = 1
-    # pickaxe carried across the back, its head behind the hips
-    A, B = V((-0.74, -0.13, 1.06)), V((0.00, -0.30, 1.33))
-    hd = (B - A).normalized()
-    b.tube([A - hd * 0.06, B], [0.03, 0.026], 'spine', lambda t, th, co: mix(WOOD, LEATH_D, 0.4 * sin(t * 40) ** 2),
-           n=8, mat=LEATHER, k=6)
-    b.tube([A.lerp(B, 0.72), A.lerp(B, 0.95)], [0.033, 0.033], 'spine', cloth, n=8, mat=CLOTH, k=5)
-    b.tube([A + V((0.03, -0.40, -0.16)), A + V((0.0, -0.20, -0.03)), A, A + V((0.0, 0.20, -0.02)), A + V((0.03, 0.36, -0.12))],
-           [(0.008, 0.008), (0.035, 0.03), (0.05, 0.04), (0.035, 0.03), (0.008, 0.008)], 'spine',
-           lambda t, th, co: mix(STEEL_D, STEEL, abs(2 * t - 1)), k=17, n=8, e=4, mat=METAL, up=hd, capk=1.5)
-    b.tube([A.lerp(B, 0.30) + V((0, 0.02, 0.04)), A.lerp(B, 0.30) + V((0, -0.02, -0.10))], [0.016, 0.016], 'spine', LEATH,
-           n=6, mat=LEATHER)
 
 
 def build(b):
-    plain = b.vert
-    b.vert = lambda co, color, bone_, t: plain(W(co), color, bone_, t)
     build_torso(b)
+    build_rags(b)
     build_crystals(b)
     build_gear(b)
-    b.vert = plain
     build_head(b)
     for s in (1, -1):
         build_arm(b, s)
         build_leg(b, s)
+    b.side = 1
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 24, 24
-STRIDE, DUTY = 0.56, 0.58
-PHASE = {('arm', 1): 0.0, ('leg', -1): 0.06, ('arm', -1): 0.5, ('leg', 1): 0.56}   # diagonal pairs together
+STRIDE, DUTY = 0.62, 0.60
 
 def legs():
-    out = []
-    for (kind, s), ph in PHASE.items():
-        sfx = '.L' if s > 0 else '.R'
-        names, pole, lift, droop = ((('uarm', 'farm', 'hand'), ARM_POLE, 0.20, 35) if kind == 'arm'
-                                    else (('thigh', 'shin', 'foot'), LEG_POLE, 0.15, 40))
-        out.append(dict(bones=tuple(n + sfx for n in names), pole=(pole.x, pole.y * s, pole.z), ph=ph, lift=lift, s=s,
-                        droop=droop))
-    return out
+    return [dict(bones=tuple(n + sfx for n in ('thigh', 'shin', 'foot')), pole=(1, 0.35 * s, 0), ph=ph, lift=0.17, s=s, droop=24)
+            for s, sfx, ph in ((1, '.L', 0.0), (-1, '.R', 0.5))]
 
 def walk(f):
-    """A loping walk on all fours: diagonal pairs step together, the shoulders dip onto the planted hand, the hips
-    sway the other way, the head stays level and the rags lag behind."""
+    """A hunched shamble on two legs: the trunk sinks onto each planted foot and rolls from side to side, the long
+    arms swing loosely against the legs, the head stays level, the rags lag behind."""
     phi = (f % NFRAMES) / NFRAMES
     w = 2 * pi * phi
     d = radians
-    yaw = d(4.0) * sin(w)
+    yaw = -d(6.0) * cos(w)            # the hip of the leading leg goes forward (left leads at phi = 0)
     fk = {
-        'pelvis': (Rz(-yaw) @ Rx(d(3.5) * sin(w + 0.4)), (0, 0.02 * sin(w), 0.03 * cos(2 * w + 0.5) - 0.01)),
-        'spine': (Rz(yaw) @ Ry(d(2.0) * sin(2 * w + 0.3)),),
-        'chest': (Rz(yaw) @ Rx(-d(5.0) * sin(w + 0.4)) @ Ry(d(2.5) * sin(2 * w - 0.5)),),
-        'neck': (Rz(-0.7 * yaw) @ Ry(-d(3.0) * sin(2 * w - 0.9)),),
-        'head': (Rz(-0.5 * yaw) @ Rx(d(4.0) * sin(w + 0.4)) @ Ry(d(3.5) * sin(2 * w - 1.6)),),
-        'jaw': (Ry(d(5.0) * sin(2 * w - 2.2)),),
-        'cloth_f1': (Ry(d(9.0) * sin(2 * w - 1.2) + d(6.0)) @ Rx(d(5.0) * sin(w - 0.6)),),
-        'cloth_f2': (Ry(d(11.0) * sin(2 * w - 2.2) + d(6.0)) @ Rx(d(7.0) * sin(w - 1.4)),),
+        'pelvis': (Rz(yaw) @ Rx(d(3.0) * sin(w)) @ Ry(d(3.0)), (0.03, 0.03 * sin(w), -0.06 + 0.025 * cos(2 * w + 0.5))),
+        'spine': (Rz(-0.8 * yaw) @ Ry(d(3.0) + d(1.5) * sin(2 * w + 0.3)),),
+        'chest': (Rz(-1.3 * yaw) @ Rx(-d(3.0) * sin(w)) @ Ry(d(2.0) + d(2.0) * sin(2 * w - 0.5)),),
+        'neck': (Rz(0.7 * yaw) @ Ry(-d(3.0)),),
+        'head': (Rz(0.4 * yaw) @ Ry(-d(4.0) + d(2.5) * sin(2 * w - 1.2)),),
+        'jaw': (Ry(d(4.0) * sin(2 * w - 2.0)),),
+        'cloth_f1': (Ry(-d(8.0) * sin(2 * w - 1.2) - d(8.0)) @ Rx(d(4.0) * sin(w - 0.6)),),
+        'cloth_f2': (Ry(-d(10.0) * sin(2 * w - 2.2) + d(5.0)) @ Rx(d(6.0) * sin(w - 1.4)),),
         'cloth_b': (Ry(d(8.0) * sin(2 * w - 1.5) + d(8.0)) @ Rx(d(6.0) * sin(w - 1.0)),),
         'bones': (Ry(d(12.0) * sin(2 * w - 1.4)) @ Rx(d(6.0) * sin(w - 0.8)),),
     }
-    return fk, (lambda lg: step(lg, phi, STRIDE, DUTY)), {}
+    for s, sfx, amp in ((1, '.L', 17.0), (-1, '.R', 10.0)):
+        sw = s * cos(w - 0.25)           # +1: this arm is back while its own leg is forward
+        fk['uarm' + sfx] = (Ry(d(amp) * sw - d(3)),)
+        fk['farm' + sfx] = (Ry(-d(4) - d(0.7 * amp) * (0.5 - 0.5 * s * cos(w - 0.7))),)   # the elbow bends on the forward swing
+        fk['hand' + sfx] = (Ry(-d(0.4 * amp) * s * cos(w - 1.1)),)
+
+    def foot(lg):
+        off, sw = step(lg, phi, STRIDE, DUTY, 0.02)
+        return off + V((0, -lg['s'] * 0.05, 0)), sw      # the walk is narrower than the wide rest stance
+    return fk, foot, {}
 
 def attack(f):
-    """Gnawing Bite: the ghoul sinks back and rears its head with the jaw dropping wide (frames 0-6), lunges head and
-    shoulders forward (7-10), the jaw snaps shut at 11, then it settles back into the rest pose by 24. Hands and
-    feet stay planted."""
+    """Claw swipe: the ghoul twists back and raises its open left hand beside the head (frames 0-6), then throws the
+    shoulder forward and rakes the claws down across the front (7-11), the body following through, and settles back
+    into the rest pose by 24. The feet stay planted, the pickaxe arm swings back as a counterweight."""
     d = radians
 
     def c(keys, lag=0.0):
         return curve([(0, 0, 's')] + keys + [(ATTACK_FRAMES, 0, 's')], f - lag)
+    twist = c([(6, 26, 's'), (10, -30, 'i'), (14, -20, 'o')])
+    lean = c([(6, -7, 's'), (10, 15, 'i'), (14, 10, 'o')])
     fk = {
-        'pelvis': (Ry(d(c([(6, -4, 's'), (10, 5, 'i'), (14, 3, 'o')]))),
-                   (c([(6, -0.12, 's'), (10, 0.17, 'i'), (14, 0.12, 'o')]), 0, c([(6, -0.05, 's'), (10, -0.02, 'i'), (14, -0.02, 'o')]))),
-        'spine': (Ry(d(c([(6, -6, 's'), (10, 7, 'i'), (14, 4, 'o')]))),),
-        'chest': (Ry(d(c([(6, -9, 's'), (10, 11, 'i'), (14, 7, 'o')]))), (c([(6, -0.04, 's'), (10, 0.10, 'i'), (14, 0.07, 'o')]), 0, 0)),
-        'neck': (Ry(d(c([(6, -20, 's'), (10, 6, 'i'), (14, 4, 'o')]))),),
-        'head': (Ry(d(c([(6, -24, 's'), (9, -14, 's'), (11, 10, 'i'), (15, 5, 'o')]))),),
-        'jaw': (Ry(d(c([(6, 36, 's'), (9.5, 42, 's'), (11, -21, 'i'), (16, -17, 's')]))),),
-        'cloth_f1': (Ry(d(c([(6, -10, 's'), (11, 16, 'i'), (16, -6, 's')]))),),
-        'cloth_f2': (Ry(d(c([(7, -14, 's'), (12, 22, 'i'), (17, -8, 's')]))),),
+        'pelvis': (Rz(d(twist * 0.25)), (c([(6, -0.05, 's'), (10, 0.10, 'i'), (14, 0.07, 'o')]), 0,
+                                         c([(6, -0.02, 's'), (10, -0.07, 'i'), (14, -0.05, 'o')]))),
+        'spine': (Rz(d(twist * 0.35)) @ Ry(d(lean * 0.5)),),
+        'chest': (Rz(d(twist * 0.40)) @ Ry(d(lean * 0.5)),),
+        'neck': (Rz(-d(twist * 0.5)) @ Ry(-d(lean * 0.4)),),
+        'head': (Rz(-d(twist * 0.4)) @ Ry(d(c([(6, -8, 's'), (10, 6, 'i'), (14, 3, 'o')]))),),
+        'jaw': (Ry(d(c([(6, 10, 's'), (10, 24, 'i'), (15, 8, 's')]))),),
+        'uarm.L': (Rx(d(c([(6, 100, 's'), (10, -12, 'i'), (14, -8, 'o')]))) @ Ry(d(c([(6, -30, 's'), (10, -82, 'i'), (14, -48, 'o')]))),),
+        'farm.L': (Rx(d(c([(6, 45, 's'), (10, 0, 'i')]))) @ Ry(d(c([(6, -10, 's'), (10, 14, 'i'), (14, 6, 'o')]))),),
+        'hand.L': (Ry(d(c([(6, -30, 's'), (10, 22, 'i'), (14, 8, 'o')]))),),
+        'uarm.R': (Ry(d(c([(6, -10, 's'), (10, 20, 'i'), (14, 12, 'o')]))),),
+        'farm.R': (Ry(d(c([(6, -6, 's'), (10, 6, 'i'), (14, 4, 'o')]))),),
+        'hand.R': (Ry(0.0),),
+        'cloth_f1': (Ry(d(c([(6, 8, 's'), (11, -16, 'i'), (16, 6, 's')]))),),
+        'cloth_f2': (Ry(d(c([(7, 12, 's'), (12, -22, 'i'), (17, 8, 's')]))),),
         'cloth_b': (Ry(d(c([(6, -8, 's'), (11, 20, 'i'), (16, -6, 's')]))),),
-        'bones': (Ry(d(c([(6, -14, 's'), (11, 24, 'i'), (16, -10, 's'), (20, 4, 's')]))),),
+        'bones': (Ry(d(c([(6, 12, 's'), (11, -24, 'i'), (16, 10, 's'), (20, -4, 's')]))),),
     }
-    scales = {'neck': 1 + c([(7, 0.0, 's'), (10, 0.45, 'i'), (13, 0.0, 'o')])}   # the neck stretches into the bite
+    scales = {'hand.L': 1 + c([(7, 0.0, 's'), (9.5, 0.35, 'i'), (12, 0.0, 'o')])}   # the claws smear into the swipe
     return fk, planted, scales
 
-def _bone_point(name, p):
-    """World position, in the current frame, of a rest-pose point carried by a bone."""
-    arm = bpy.data.objects['ghoul_thrallRig']
-    return arm.matrix_world @ arm.pose.bones[name].matrix @ arm.data.bones[name].matrix_local.inverted() @ V(p)
 
-def upper_teeth(frame):
-    return _bone_point('head', hp(0.10, -0.14)), _bone_point('head', hp(0.33, -0.17))
+def red_bloom(path):
+    """The kit's bloom at reduced strength and only on red pixels (trail, sparks, crystals, eyes): the stock one also
+    blooms the pale painted flesh and washes the ghoul white during the swipe."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
+    bright = a * np.clip((a.max(2, keepdims=True) - 0.82) / 0.18, 0, 1) * (a.min(2, keepdims=True) < 0.75)
+    bright = bright * (a[:, :, 0:1] > a[:, :, 1:2] * 1.5)
+    b = Image.fromarray((bright * 255).astype(np.uint8))
+    glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.3), (16, 0.35), (40, 0.3)))
+    Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
 
-def lower_teeth(frame):
-    return _bone_point('jaw', JP + JD * 0.06 + JF * 0.05), _bone_point('jaw', JP + JD * 0.31 + JF * 0.07)
-
+K.bloom = red_bloom
 
 UNIT = dict(
     slug='ghoul_thrall',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/ghoul_thrall_idle.png',
-    describe='a hunched pale grey ghoul with red crystal shards growing from its back, torn crimson rags, a belt with bones and a pickaxe',   # the sheets were asked for with: here crouched down on all fours, the pickaxe strapped across its back,
-    paint_style='pale grey dead flesh with painted muscle shading and scars, torn crimson cloth wraps, brown leather straps with steel buckles, glowing red crystals and eyes.',
+    describe='a hunched pale grey ghoul standing upright, with red crystal shards growing from its upper back, torn crimson rags, a belt with bones and a pickaxe in its right hand',
+    paint_style='pale grey dead flesh with painted muscle shading, ribs and scars, torn crimson cloth wraps, brown leather straps with steel buckles, a wooden pickaxe with a dark steel head, glowing red crystals and eyes.',
     materials=MATS,
+    frame=((0.10, 0.0, 1.02), 1.72),
     build=build,
-    limb_bones=('uarm', 'farm', 'hand', 'thigh', 'shin', 'foot'),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
     # the glow follows the crystals and eyes of the keyframe, which are blood red (the catalog text says cyan)
     fx=dict(clip='Attack', color=(1.0, 0.07, 0.05),
-            trails=[dict(seg=upper_teeth, window=(7.5, 13.0), reach=0.9, sparks=0.03),
-                    dict(seg=lower_teeth, window=(9.5, 13.0), reach=0.9, sparks=0.03)]),
+            trails=[dict(bone='hand.L', window=(6.5, 13.0), reach=0.9, sparks=0.03)]),
 )
 run(UNIT, __file__)

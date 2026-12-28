@@ -9,18 +9,17 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
 
 - Reworked so far: `grave_burrower`, `sky_leviathan`, `dread_gargoyle`, `psi_grey` (two passes), `mothership_carrier`,
   `cloak_gunship`, `sky_bastion`, `star_dreadnought`, `astral_vagrant` (two passes), `cerebral_elder` (first pass),
-  `thorn_viper`.
-- In work: `phase_prism_saucer`, `vampire_bat_fiend`, `ghoul_thrall`, `stag_behemoth`, `cerebral_elder` (second pass),
-  `burial_shroud`.
-- Next candidates: `napalm_wheeler` (thin bike, artwork is a chunky trike); the squat mechs `jet_jumper`,
-  `colossus_mech`, `pulse_bot`, `specter_android`; `prismatic_saucer` (thin); `spectral_lasher` (small, thin tendrils);
-  `blighted_bloater` and its shroud; `dread_nosferatu_shroud`; `mortar_stag`, `sonic_bat`, `vector_interceptor` (small in
-  the frame).
+  `thorn_viper`, `phase_prism_saucer`, `vampire_bat_fiend`, `ghoul_thrall`.
+- In work: `stag_behemoth`, `cerebral_elder` (second pass), `burial_shroud`, `napalm_wheeler`.
+- Next candidates: the squat mechs `jet_jumper`, `colossus_mech`, `pulse_bot`, `specter_android`; `prismatic_saucer`
+  (thin); `spectral_lasher` (small, thin tendrils); `blighted_bloater` and its shroud; `dread_nosferatu_shroud`;
+  `mortar_stag`, `sonic_bat`, `vector_interceptor` (small in the frame).
 - Known leftovers:
   - `astral_vagrant`: the head is turned 36 degrees toward the game camera in the model itself; undo it and use a
     backward tilt as `psi_grey` does.
   - `grave_burrower_shroud`: its `Hatch` reveals a smooth red-striped worm, which no longer matches the reworked bone
     wyrm.
+  - `ghoul_thrall`: flat pale patches on thighs and shins in `Walk` (faces no paint view sees).
   - Most `Hatch` clips reveal plain inner parts.
 
 ## 2. Buildings (not started)
