@@ -243,6 +243,8 @@ def build_arm(b, s):
     bone(pa, SH, SH + V((0, 0.2, 0.15)), 'chest', s)
     bone(ua, SH, EL, 'chest', s); bone(fa, EL, WR, ua, s)
     bone(ha, WR, FIST, fa, s); bone(gu, G0, MUZZLE, ha, s)
+    # mark for the game: where the shot leaves the pistol and its direction
+    bone('fx_muzzle' + sfx, MUZZLE, MUZZLE + AD * 0.1, gu, s)
     # pauldron: sloped yellow box with hazard marks on top, front and outside, a raised rim plate and a grey skirt
     up = V((0, 0.38, 1)).normalized()
     out = V((0, 1, -0.38)).normalized()
