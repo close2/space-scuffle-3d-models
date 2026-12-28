@@ -12,9 +12,9 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   `thorn_viper`, `phase_prism_saucer`, `vampire_bat_fiend`, `ghoul_thrall`, `stag_behemoth`, `burial_shroud`,
   `napalm_wheeler`, `colossus_mech`, `pulse_bot`, `jet_jumper`, `specter_android`, `spectral_lasher`, `blighted_bloater`, `prismatic_saucer`,
   `mortar_stag`, `sonic_bat`, `vector_interceptor`, `dread_nosferatu`,
-  `crypt_stalker`, `railgun_crawler`.
-- In work: `shadow_visitor`, `twin_soul_avatar`, `crypt_stalker` (second pass).
-- Next candidates: `repair_shuttle` (small in the frame, otherwise decent).
+  `crypt_stalker`, `railgun_crawler`, `shadow_visitor`.
+- In work: `twin_soul_avatar`, `crypt_stalker` (second pass), `repair_shuttle`.
+- Next candidates: none ranked; build fresh contact sheets and re-rank.
   The two shrouds `dread_nosferatu_shroud` and `blighted_bloater_shroud` were checked on 2026-12-28 and are fine
   apart from their `Hatch`. Look at the artwork itself before writing a brief: the small side-by-side sheets
   misled twice (`pulse_bot`, `burial_shroud`).
