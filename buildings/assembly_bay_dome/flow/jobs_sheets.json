@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/assembly_bay_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a wide low armoured factory dome where robots are built: a dome plated in grey steel with a navy blue band and a yellow belt, eight ribs running from yellow shoes at its foot to a grey hub with a small sensor turret and two antennas on top, wide blue ribs with slatted louvre grilles and yellow caps, narrow grey straps each carrying a round cyan lamp, round glowing cyan vents with slats in toothed gear-like steel frames, a toothed grey ring base, and on the front a boxy grey steel porch with chamfered corners, black-and-yellow hazard stripes and a heavy double sliding door under small amber lights), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/assembly_bay_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a wide low armoured factory dome where robots are built: a dome plated in grey steel with a navy blue band and a yellow belt, eight ribs running from yellow shoes at its foot to a grey hub with a small sensor turret and two antennas on top, wide blue ribs with slatted louvre grilles and yellow caps, narrow grey straps each carrying a round cyan lamp, round glowing cyan vents with slats in toothed gear-like steel frames, a toothed grey ring base, and on the front a boxy grey steel porch with chamfered corners, black-and-yellow hazard stripes and a heavy double sliding door under small amber lights), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/assembly_bay_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a wide low armoured factory dome where robots are built: a dome plated in grey steel with a navy blue band and a yellow belt, eight ribs running from yellow shoes at its foot to a grey hub with a small sensor turret and two antennas on top, wide blue ribs with slatted louvre grilles and yellow caps, narrow grey straps each carrying a round cyan lamp, round glowing cyan vents with slats in toothed gear-like steel frames, a toothed grey ring base, and on the front a boxy grey steel porch with chamfered corners, black-and-yellow hazard stripes and a heavy double sliding door under small amber lights), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
