@@ -21,18 +21,23 @@ CYAN = L(0.35, 0.88, 1.0); HOSEG = L(0.28, 0.72, 0.24)
 HULL, JOINT, GLOW, CORE, LENS, HOSE = range(6)
 MATS = [dict(name='Armour', rough=0.5, coat=0.15, metallic=0.45),
         dict(name='Joint', rough=0.45, coat=0.1, metallic=0.75),
-        dict(name='Glow', color=GREEN, emit=1.6, rough=0.3),
-        dict(name='GlowCore', color=GCORE, emit=1.8, rough=0.3),
+        dict(name='Glow', color=GREEN, emit=1.3, rough=0.3),
+        dict(name='GlowCore', color=GCORE, emit=1.5, rough=0.3),
         dict(name='Lens', color=CYAN, emit=0.9, rough=0.15),
         dict(name='Hose', color=HOSEG, emit=0.25, rough=0.5)]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 ZC = 1.86           # height of the fuselage axis: the skids hang about 1.05 above the ground
-FW, FH = 0.56, 0.46  # half-width and half-height of the cabin
+FW, FH = 0.72, 0.57  # half-width and half-height of the cabin
+KY, KZ = FW / 0.56, FH / 0.46   # the cabin's dressing was laid out on a 0.56 x 0.46 hull: H() scales it
 WX = 0.15           # the wing's and the nacelles' station along the hull
 
 def P(x, y, z):
     """Hull coordinates: z is measured from the fuselage axis."""
     return V((x, y, ZC + z))
+
+def H(x, y, z):
+    """Hull coordinates of a point laid out on the slimmer 0.56 x 0.46 cabin, moved out to the real one."""
+    return V((x, y * KY, ZC + z * KZ))
 
 def dense(pts, radii, step):
     """Subdivides a polyline and its radii linearly, so vertex colours get resolution without rounding corners."""
@@ -106,7 +111,7 @@ def band_col(x, y, z, th):
     if sin(th) < -0.6:
         return mix(GUNM, DARK, 0.4)
     if x > BANDS[0]:
-        c = STEEL if z > -0.16 else (YEL if y > 0.14 else STEEL_D)
+        c = (STEEL if x < 1.34 else mix(STEEL_D, GUNM, 0.5)) if z > -0.16 else (YEL if y > 0.14 else STEEL_D)
     elif x > BANDS[1]:
         c = YEL if z > -0.05 else BLUE
     elif x > BANDS[2]:
@@ -144,25 +149,32 @@ def build_fuselage(b):
     bone('root', (0, 0, 0), (0, 0, 0.3), None)
     bone('hull', (0, 0, ZC), (0.4, 0, ZC), 'root')
     st = [(-1.86, 0.26, 0.05, 0.04), (-1.85, 0.26, 0.17, 0.12), (-1.82, 0.26, 0.21, 0.15), (-1.55, 0.23, 0.25, 0.18),
-          (-0.80, 0.10, 0.38, 0.31), (-0.61, 0.02, 0.53, 0.44), (-0.50, 0.0, FW, FH), (0.80, 0.0, FW, FH),
+          (-0.80, 0.10, 0.38, 0.31), (-0.61, 0.02, 0.53, 0.44), (-0.50, 0.0, 0.56, 0.46), (0.80, 0.0, 0.56, 0.46),
           (1.00, -0.03, 0.52, 0.42), (1.32, -0.09, 0.43, 0.33), (1.50, -0.12, 0.37, 0.28), (1.53, -0.12, 0.33, 0.24),
           (1.54, -0.12, 0.19, 0.14), (1.543, -0.12, 0.05, 0.04)]
+    def grow(x):
+        u = min(1.0, max(0.0, (x + 0.80) / 0.19))        # the boom keeps its size, the cabin and nose are bulked up
+        return 1 + (KY - 1) * u, 1 + (KZ - 1) * u
+    st = [(x, z, a * grow(x)[0], h * grow(x)[1]) for x, z, a, h in st]
     st = cut(st, BANDS)
     pts, rad = dense([P(x, 0, z) for x, z, a, h in st], [(a, h) for x, z, a, h in st], 0.05)
     xs = [p.x for p in pts]
-    b.tube(pts, rad, 'hull', lambda t, th, co: band_col(xs[round(t * (len(xs) - 1))], abs(co.y), co.z - ZC, th),
+    b.tube(pts, rad, 'hull', lambda t, th, co: band_col(xs[round(t * (len(xs) - 1))], abs(co.y) / KY, (co.z - ZC) / KZ, th),
            up=Z, e=6, n=32, capk=0.1, mod=lambda t, th: 1 - 0.15 * max(0.0, sin(th)) * sin(2 * th) ** 2)
-    # dorsal ridge with a hooded intake, its run-out down the boom, and the nose hood
-    box(b, P(0.05, 0, FH + 0.01), X, 0.62, 0.22, 0.06, 'hull', STEEL_L, step=0.1)
-    c = P(0.14, 0, FH + 0.095)
-    box(b, c, X, 0.16, 0.14, 0.045, 'hull', vent(c, X, 0.16))
-    box(b, P(-0.33, 0, FH + 0.09), X, 0.11, 0.10, 0.03, 'hull', STEEL)
-    box(b, P(-0.90, 0, 0.415), (1, 0, -0.02), 0.25, 0.15, 0.04, 'hull', STEEL)
+    # roof: a broad grey ridge in two steps with a hooded intake on top, its run-out down the boom, the nose hood
+    box(b, P(0.05, 0, FH + 0.03), X, 0.66, 0.27, 0.075, 'hull', STEEL, step=0.1)
+    box(b, P(0.02, 0, FH + 0.125), X, 0.40, 0.19, 0.04, 'hull', STEEL_L, step=0.1)
+    c = P(0.16, 0, FH + 0.185)
+    box(b, c, X, 0.17, 0.14, 0.05, 'hull', vent(c, X, 0.17))
+    box(b, P(-0.25, 0, FH + 0.18), X, 0.10, 0.10, 0.03, 'hull', STEEL)
+    box(b, P(0.80, 0, FH + 0.04), (1, 0, -0.12), 0.14, 0.20, 0.045, 'hull', STEEL_L)
+    box(b, P(-0.90, 0, 0.44), (1, 0, -0.02), 0.25, 0.15, 0.04, 'hull', STEEL)
     box(b, P(-1.22, 0, 0.44), (1, 0, -0.05), 0.09, 0.08, 0.025, 'hull', STEEL_L)
-    box(b, P(1.22, 0, 0.295), (1, 0, -0.46), 0.20, 0.26, 0.03, 'hull', STEEL_L)
+    box(b, P(1.22, 0, 0.335), (1, 0, -0.52), 0.20, 0.33, 0.035, 'hull', mix(STEEL_D, GUNM, 0.4))
+    box(b, P(1.19, 0, 0.375), (1, 0, -0.52), 0.10, 0.17, 0.025, 'hull', STEEL)
     # chin: warning plate across the nose and a dark block between the guns
-    hazard(b, P(1.545, 0, -0.29), Y, 0.21, 0.012, 0.06, 'hull')
-    box(b, P(1.40, 0, -0.40), X, 0.14, 0.25, 0.05, 'hull', STEEL_D)
+    hazard(b, P(1.545, 0, -0.34), Y, 0.27, 0.012, 0.075, 'hull')
+    box(b, P(1.40, 0, -0.48), X, 0.14, 0.31, 0.06, 'hull', STEEL_D)
     # booster nozzles under the root of the boom
     for s in (1, -1):
         b.side = s
@@ -170,29 +182,35 @@ def build_fuselage(b):
                lambda t, th, co: mix(GUNM, DARK, ss(0.6, 0.95, t)), n=14, mat=JOINT, capk=0.0)
     b.side = 1
 
-SPY, SPZ = 0.60, -0.15           # axis of the sponsons
+SPY, SPZ = FW + 0.05, -0.20       # axis of the sponsons
 
 def build_flank(b, s):
     """One side of the hull's dressing: plates, vents, sensor pod and lenses, sponson."""
     b.side = s
-    box(b, P(0.56, 0.33, FH), X, 0.17, 0.12, 0.03, 'hull', BLUE)
-    box(b, P(-0.36, 0.34, FH), X, 0.16, 0.12, 0.03, 'hull', BLUE)
-    c, d = P(0.66, 0.45, 0.385), V((1, 0.45, -0.1))
+    # roof armour: shingled plates beside the ridge (each one's rear edge lies on the next), a hooded vent on
+    # them, and heavier plates on the chamfered shoulder
+    for x, col in ((0.72, STEEL_L), (0.36, YEL), (0.0, BLUE), (-0.36, STEEL)):
+        box(b, P(x, 0.43, FH + 0.04), (1, 0, -0.15), 0.215, 0.20, 0.048, 'hull', col, bev=0.1)
+    c = P(0.30, 0.37, FH + 0.10)
+    box(b, c, X, 0.12, 0.075, 0.04, 'hull', vent(c, X, 0.12))
+    for x, ln, col in ((0.62, 0.25, BLUE_D), (0.12, 0.22, YEL), (-0.34, 0.20, BLUE)):
+        box(b, P(x, 0.585, 0.475), X, ln, 0.16, 0.05, 'hull', col, up=(0, 0.62, 0.78), bev=0.1)
+    c, d = H(0.66, 0.45, 0.385), V((1, 0.45, -0.1))
     box(b, c, d, 0.11, 0.095, 0.06, 'hull', vent(c, d, 0.11), up=(-0.1, 0.6, 1))
-    box(b, P(1.15, 0.48, -0.14), (1, -0.28, 0), 0.14, 0.02, 0.10, 'hull', BLUE)
-    box(b, P(0.92, 0.545, 0.14), X, 0.11, 0.02, 0.11, 'hull', YEL_D)
+    box(b, H(1.15, 0.48, -0.14), (1, -0.28, 0), 0.14, 0.02, 0.10, 'hull', BLUE)
+    box(b, H(0.92, 0.545, 0.14), X, 0.11, 0.02, 0.11, 'hull', YEL_D)
     # bullet sensor pod and the lenses under it
-    b.tube([P(1.00, 0.50, 0.03), P(1.36, 0.45, -0.01), P(1.47, 0.432, -0.025), P(1.52, 0.425, -0.03)],
+    b.tube([H(1.00, 0.50, 0.03), H(1.36, 0.45, -0.01), H(1.47, 0.432, -0.025), H(1.52, 0.425, -0.03)],
            [0.088, 0.082, 0.05, 0.014], 'hull', lambda t, th, co: mix(STEEL_D, STEEL_L, ss(0.5, 1.0, t)), n=12, mat=JOINT)
-    for c, nrm, r in ((P(1.495, 0.325, -0.115), (0.75, 0.65, 0.0), 0.066), (P(1.548, 0.17, -0.165), (1, 0.1, 0), 0.036),
-                      (P(1.535, 0.265, -0.205), (0.9, 0.4, 0), 0.034)):
+    for c, nrm, r in ((H(1.495, 0.325, -0.115), (0.75, 0.65, 0.0), 0.088), (H(1.548, 0.17, -0.165), (1, 0.1, 0), 0.05),
+                      (H(1.535, 0.265, -0.205), (0.9, 0.4, 0), 0.048)):
         b.spot(c, nrm, r, 'hull', color=CYAN, ring=DARK, mat=LENS)
     # sponson: grey box with a door panel, a brown frame round the arm's mount and a yellow top
     def spon_col(t, th, co):
         x, z = co.x, co.z - ZC - SPZ
-        if z > 0.21:
+        if z > 0.25:
             return YEL
-        if abs(co.y) < SPY + 0.10:
+        if abs(co.y) < SPY + 0.115:
             return STEEL_D
         if 0.27 < x < 0.60 and z < 0.12:
             return BROWN
@@ -200,20 +218,26 @@ def build_flank(b, s):
             return STEEL_D
         return STEEL
     st = [(-0.60, 0.4), (-0.595, 0.85), (-0.56, 1.0), (0.84, 1.0), (0.875, 0.85), (0.88, 0.4)]
-    pts, rad = dense([P(x, SPY, SPZ) for x, k in st], [(0.15 * k, 0.28 * k) for x, k in st], 0.04)
+    pts, rad = dense([P(x, SPY, SPZ) for x, k in st], [(0.17 * k, 0.33 * k) for x, k in st], 0.04)
     b.tube(pts, rad, 'hull', spon_col, up=Z, e=6, n=16, capk=0.0)
-    hazard(b, P(0.72, SPY + 0.153, SPZ + 0.04), X, 0.11, 0.012, 0.13, 'hull')
-    box(b, P(-0.17, SPY + 0.15, SPZ), X, 0.24, 0.012, 0.17, 'hull', GUNM)
+    hazard(b, P(0.72, SPY + 0.173, SPZ + 0.05), X, 0.12, 0.012, 0.17, 'hull', period=0.11)
+    box(b, P(-0.12, SPY + 0.17, SPZ), X, 0.20, 0.012, 0.19, 'hull', GUNM)
+    # slatted side vent in a brown frame
+    c = P(-0.46, SPY + 0.172, SPZ)
+    box(b, c, X, 0.10, 0.02, 0.17, 'hull', BROWN)
+    box(b, c + Y * 0.012, X, 0.07, 0.02, 0.135, 'hull', lambda t, th, co: DARK if int(floor((co.z + 10) / 0.03)) % 2 else STEEL_D, step=0.02)
     b.side = 1
 
 # ------------------------------------------------------------------ wings and fans
-NC = P(WX, 1.52, 0.22)           # centre of the left nacelle
-NPIV = P(WX, 1.08, 0.28)         # the spar it tilts on
+WY = 0.24                        # the wings start this much further out than on the slim hull
+NS = 1.17                        # scale of the nacelle and its fan
+NC = P(WX, 1.57 + WY, 0.29)      # centre of the left nacelle
+NPIV = P(WX, 1.08 + WY, 0.34)    # the spar it tilts on
 NBLADES = 12
 FAN_Z = 0.32
 
 def wing_col(t, th, co):
-    x, y = co.x - WX, abs(co.y)
+    x, y = co.x - WX, abs(co.y) - WY
     if sin(th) < -0.5:
         return STEEL_D
     if 0.70 < y < 1.0 and cos(th) > 0.6 and abs(sin(th)) < 0.6:
@@ -223,7 +247,7 @@ def wing_col(t, th, co):
     return YEL if x > -0.2 else YEL_D
 
 def nac_col(t, th, co):
-    z = co.z - NC.z
+    z = (co.z - NC.z) / NS
     if z < -0.43:
         return mix(GUNM, DARK, 0.5 * (sin(th * 9) > 0))
     if z > 0.38:
@@ -236,37 +260,39 @@ def build_wing(b, s):
     b.side = s
     sfx = '.L' if s > 0 else '.R'
     nac, fan = 'nac' + sfx, 'fan' + sfx
+    W = lambda y, z=0.34: P(WX, y + WY, z)
+    N = lambda x=0.0, y=0.0, z=0.0: NC + V((x, y, z)) * NS
+    R = lambda *r: [x * NS for x in r]
+    F = N(z=FAN_Z)
     bone(nac, NPIV, NPIV + Y * 0.3, 'hull', s)
-    bone(fan, NC + Z * FAN_Z, NC + Z * (FAN_Z + 0.22), nac, s)
-    pts, rad = dense([P(WX, 0.40, 0.31), P(WX, 0.62, 0.30), P(WX, 1.02, 0.28), P(WX, 1.03, 0.28)],
-                     [(0.45, 0.09), (0.39, 0.09), (0.32, 0.085), (0.20, 0.05)], 0.02)
+    bone(fan, F, F + Z * 0.22, nac, s)
+    pts, rad = dense([W(0.34), W(0.62), W(1.02), W(1.03)], [(0.50, 0.10), (0.42, 0.10), (0.34, 0.09), (0.20, 0.05)], 0.02)
     b.tube(pts, rad, 'hull', wing_col, up=Z, e=6, n=16, capk=0.0)
-    box(b, P(WX + 0.13, 0.50, 0.40), Y, 0.08, 0.14, 0.02, 'hull', BLUE_D)
+    box(b, W(0.50, 0.46) + X * 0.13, Y, 0.09, 0.15, 0.02, 'hull', BLUE_D)
     # spar and its collar
-    b.tube([P(WX, 1.0, 0.28), P(WX, 1.18, 0.28)], [0.14, 0.14], 'hull', STEEL_D, n=14, mat=JOINT, capk=0.0)
-    b.tube([P(WX, 1.035, 0.28), P(WX, 1.05, 0.28), P(WX, 1.09, 0.28), P(WX, 1.105, 0.28)], [0.155, 0.19, 0.19, 0.155], 'hull', GUNM,
-           n=14, mat=JOINT, capk=0.0)
+    b.tube([W(1.0), W(1.20)], [0.15, 0.15], 'hull', STEEL_D, n=14, mat=JOINT, capk=0.0)
+    b.tube([W(1.035), W(1.05), W(1.09), W(1.105)], [0.165, 0.20, 0.20, 0.165], 'hull', GUNM, n=14, mat=JOINT, capk=0.0)
     # nacelle shell, intake and exhaust
     prof = [(-0.60, 0.22), (-0.575, 0.27), (-0.45, 0.30), (-0.41, 0.357), (-0.33, 0.405), (0.24, 0.42), (0.36, 0.405),
             (0.44, 0.366), (0.46, 0.336)]
     prof = cut(prof, (-0.43, -0.14, 0.38))
-    pts, rad = dense([NC + Z * z for z, r in prof], [r for z, r in prof], 0.05)
+    pts, rad = dense([N(z=z) for z, r in prof], [r * NS for z, r in prof], 0.05)
     b.tube(pts, rad, nac, nac_col, n=28, up=X, capk=0.0, caps=(True, False))
-    b.tube([NC + Z * 0.46, NC + Z * 0.44, NC + Z * 0.36, NC + Z * 0.30], [0.336, 0.313, 0.308, 0.306], nac,
+    b.tube([N(z=0.46), N(z=0.44), N(z=0.36), N(z=0.30)], R(0.336, 0.313, 0.308, 0.306), nac,
            lambda t, th, co: mix(STEEL_D, DARK, ss(0.0, 0.5, t)), n=28, up=X, mat=JOINT, capk=0.0, caps=(False, True))
-    box(b, NC + Y * 0.42, Z, 0.23, 0.115, 0.028, nac, BLUE, up=Y)
-    box(b, NC + Y * 0.445 - Z * 0.06, Z, 0.09, 0.055, 0.02, nac, STEEL_L, up=Y)
-    box(b, NC + X * 0.415 + Z * 0.05, Z, 0.19, 0.022, 0.10, nac, YEL_D, up=Y)
-    box(b, NC - X * 0.415 + Z * 0.05, Z, 0.19, 0.022, 0.10, nac, STEEL, up=Y)
-    # fan: hub, spinner and blades
-    F = NC + Z * FAN_Z
-    b.tube([F - Z * 0.01, F + Z * 0.06, F + Z * 0.16, F + Z * 0.24, F + Z * 0.27], [0.13, 0.12, 0.086, 0.04, 0.009], fan,
-           lambda t, th, co: mix(STEEL_D, STEEL_L, ss(0.2, 1.0, t)), n=14, up=X, mat=JOINT, capk=0.3)
+    box(b, N(y=0.42), Z, 0.23 * NS, 0.115 * NS, 0.028 * NS, nac, BLUE, up=Y)
+    box(b, N(y=0.445, z=-0.06), Z, 0.09 * NS, 0.055 * NS, 0.02 * NS, nac, STEEL_L, up=Y)
+    box(b, N(x=0.415, z=0.05), Z, 0.19 * NS, 0.022 * NS, 0.10 * NS, nac, YEL_D, up=Y)
+    box(b, N(x=-0.415, z=0.05), Z, 0.19 * NS, 0.022 * NS, 0.10 * NS, nac, STEEL, up=Y)
+    # fan: hub, cone spinner and blades
+    b.tube([F - Z * 0.01 * NS, F + Z * 0.06 * NS, F + Z * 0.16 * NS, F + Z * 0.25 * NS, F + Z * 0.29 * NS],
+           R(0.14, 0.13, 0.092, 0.042, 0.009), fan, lambda t, th, co: mix(STEEL_D, STEEL_L, ss(0.2, 1.0, t)), n=14, up=X,
+           mat=JOINT, capk=0.3)
     for i in range(NBLADES):
         a = 2 * pi * i / NBLADES
         r, tn = V((cos(a), sin(a), 0)), V((-sin(a), cos(a), 0))
-        b.tube([F + r * 0.10 + Z * 0.04, F + r * 0.30 + Z * 0.04], [(0.038, 0.006), (0.06, 0.006)], fan,
-               mix(STEEL_D, STEEL, 0.5 * (i % 2)), n=6, up=Z * 0.86 + tn * 0.5, mat=JOINT, capk=0.0, e=2.5)
+        b.tube([F + (r * 0.10 + Z * 0.04) * NS, F + (r * 0.30 + Z * 0.04) * NS], [(0.038 * NS, 0.007), (0.06 * NS, 0.007)], fan,
+               mix(STEEL_D, STEEL_L, 0.7 * (i % 2)), n=6, up=Z * 0.86 + tn * 0.5, mat=JOINT, capk=0.0, e=2.5)
     b.side = 1
 
 # ------------------------------------------------------------------ tail
@@ -298,7 +324,7 @@ SKIDS = (('skidF', 0.50), ('skidB', -0.36))
 def build_skid(b, s, name, x):
     b.side = s
     name += '.L' if s > 0 else '.R'
-    hip, knee = P(x, 0.34, -0.44), P(x + 0.04, 0.46, -0.78)
+    hip, knee = H(x, 0.34, -0.44), H(x + 0.04, 0.46, -0.78)
     bone(name, hip, knee, 'hull', s)
     b.blob(hip, X * 0.09, 0.07, 0.07, 'hull', GUNM, n=10, mat=JOINT)
     b.tube([hip, knee], [(0.045, 0.055), (0.038, 0.046)], name, STEEL_D, e=4, n=8, mat=JOINT, up=X)
@@ -312,19 +338,19 @@ def build_skid(b, s, name, x):
 def build_gun(b, s):
     b.side = s
     gn = 'gun' + ('.L' if s > 0 else '.R')
-    g = P(1.36, 0.30, -0.40)
+    g = H(1.36, 0.30, -0.40)
     bone(gn, g, g + X * 0.4, 'hull', s)
     box(b, g - X * 0.02, X, 0.13, 0.07, 0.065, 'hull', GUNM, mat=JOINT)
-    b.tube([g + X * 0.08, g + X * 0.22, g + X * 0.24], [0.05, 0.05, 0.033], gn, STEEL_D, n=10, mat=JOINT, capk=0.0)
-    b.tube([g + X * 0.22, g + X * 0.54], [0.029, 0.027], gn, GUNM, n=8, mat=JOINT)
-    b.tube([g + X * 0.43, g + X * 0.445, g + X * 0.54, g + X * 0.555], [0.03, 0.044, 0.044, 0.03], gn,
+    b.tube([g + X * 0.08, g + X * 0.22, g + X * 0.24], [0.058, 0.058, 0.04], gn, STEEL_D, n=10, mat=JOINT, capk=0.0)
+    b.tube([g + X * 0.22, g + X * 0.54], [0.036, 0.034], gn, GUNM, n=8, mat=JOINT)
+    b.tube([g + X * 0.43, g + X * 0.445, g + X * 0.54, g + X * 0.555], [0.036, 0.052, 0.052, 0.036], gn,
            lambda t, th, co: mix(STEEL_D, DARK, 0.6 * (sin(t * pi * 5) ** 2 > 0.5)), n=10, mat=JOINT, capk=0.1)
     b.blob(g + X * 0.555, X * 0.012, 0.022, 0.022, gn, DARK, n=6, k=4, mat=JOINT)
     b.side = 1
 
 # ------------------------------------------------------------------ repair arms
-AP = P(0.45, 0.90, -0.36)        # shoulder of the left arm; the arm lies along +X through it
-AS = 1.25                        # scale of the arm's parts
+AP = P(0.50, SPY + 0.31, -0.40)       # shoulder of the left arm; the arm lies along +X through it
+AS = 1.62                        # scale of the arm's parts
 TIPD = 0.74 * AS                 # the beam leaves this far along the arm
 EXT = 0.09                       # how far the emitter telescopes out
 NJAW = 3
@@ -342,18 +368,20 @@ def build_arm(b, s):
     bone(arm, AP, A(0.38), 'hull', s)
     bone(emit, A(0.40), A(0.62), arm, s)
     bone(glow, A(0.41), A(0.60), emit, s)
+    # mark for the game: where the repair beam leaves the emitter, and its direction
+    bone('fx_muzzle' + sfx, A(0.74), A(0.74) + X * 0.1, emit, s)
     # mount on the sponson, with the hose from the hull to the housing
-    box(b, P(AP.x, SPY + 0.165, AP.z - ZC + 0.02), Y, 0.03, 0.15, 0.14, 'hull', BROWN)
-    b.tube([P(AP.x, SPY + 0.14, AP.z - ZC), AP], [0.09, 0.08], 'hull', GUNM, n=10, mat=JOINT, capk=0.0)
-    b.tube([P(0.33, SPY + 0.13, 0.02), P(0.33, 0.90, 0.07), P(0.40, 1.02, -0.08), A(0.07, 0.03, 0.10)], [0.036] * 4, 'hull', HOSEG,
-           n=8, k=10, mat=HOSE)
-    box(b, P(0.33, SPY + 0.15, 0.02), Y, 0.025, 0.06, 0.06, 'hull', STEEL_D, mat=JOINT)
+    box(b, P(AP.x, SPY + 0.185, AP.z - ZC + 0.02), Y, 0.03, 0.19, 0.17, 'hull', BROWN)
+    b.tube([P(AP.x, SPY + 0.14, AP.z - ZC), AP], [0.115, 0.10], 'hull', GUNM, n=10, mat=JOINT, capk=0.0)
+    b.tube([P(0.30, SPY + 0.16, 0.0), P(0.30, SPY + 0.40, 0.10), P(0.44, SPY + 0.47, -0.08), A(0.07, 0.03, 0.10)], [0.05] * 4, 'hull', HOSEG,
+           n=8, k=12, mat=HOSE)
+    box(b, P(0.30, SPY + 0.18, 0.0), Y, 0.03, 0.08, 0.08, 'hull', STEEL_D, mat=JOINT)
     # housing: ball joint, yellow box with a grey cap, collar
     b.blob(AP, X * 0.10 * AS, 0.10 * AS, 0.10 * AS, arm, STEEL_D, n=12, mat=JOINT)
     box(b, A(0.20), X, 0.15 * AS, 0.105 * AS, 0.10 * AS, arm, lambda t, th, co: YEL if co.x - AP.x < 0.27 * AS else YEL_D, step=0.06)
     box(b, A(0.17, 0, 0.10), X, 0.07 * AS, 0.06 * AS, 0.02 * AS, arm, STEEL)
     b.tube([A(0.10, 0.0, 0.10), A(0.14, 0.05, 0.19), A(0.26, 0.05, 0.20), A(0.33, 0.0, 0.10)],
-           [0.024 * AS] * 4, arm, HOSEG, n=8, k=9, mat=HOSE)
+           [0.028 * AS] * 4, arm, HOSEG, n=8, k=9, mat=HOSE)
     b.tube([A(0.33), A(0.35), A(0.42), A(0.44)], R(0.06, 0.08, 0.08, 0.065), arm, STEEL_D, n=12, mat=JOINT, capk=0.0)
     # emitter: glowing tube between two rings, claw base, bright core between the jaws
     b.tube([A(0.41), A(0.62)], R(0.05, 0.05), glow, GREEN, n=12, mat=GLOW, capk=0.0)
@@ -412,7 +440,7 @@ def common(fk, Rh, tilt, spin, Rarm, jaw, skid, fin):
 
 def walk(f):
     """Forward flight: nose down, a slow bob and roll, the nacelles tilted forward and nodding against each other,
-    fans turning twelve blade steps per loop, skids trailing, fins working, the arms swaying under the hull."""
+    fans turning 10 degrees a frame (sixteen blade steps per loop), skids trailing, fins working, the arms swaying under the hull."""
     w = 2 * pi * (f % NFRAMES) / NFRAMES if f != NFRAMES else 2 * pi
     d = radians
     Rh = Rx(d(1.8) * sin(w + 0.6)) @ Ry(d(6.5 + 1.4 * cos(w + 0.3)))
@@ -426,14 +454,14 @@ def walk(f):
         scales['glow' + sfx] = 0.90 + 0.08 * sin(2 * w + 0.8 * s)
     common(fk, Rh,
            tilt=lambda s: d(11.0 + 3.0 * sin(w + 0.9) + 1.5 * s * sin(w + 0.6)),
-           spin=2 * pi * f / NFRAMES, Rarm=Rarm,
+           spin=radians(10.0) * f, Rarm=Rarm,
            jaw=lambda s: d(4.0 + 3.0 * sin(2 * w + s)),
            skid=lambda s, x: d(9.0 + 2.5 * sin(w - 0.6 - x)),
            fin=lambda s: d(5.0) * sin(w + 0.6) + d(1.5) * s * sin(2 * w))
     return fk, planted, scales
 
 F_ON, F_OFF = 7, 19              # the beams are on between these pose frames (half a second)
-GT = V((2.45, 0.0, 0.04))        # the point on the ground they heal
+GT = V((2.75, 0.0, 0.04))        # the point on the ground they heal
 
 def heal_state(f):
     """Heal pose at frame f: hull rotation and offset, per side the arm's world rotation and the beam's start,
@@ -457,7 +485,7 @@ def attack(f):
     """Heal: the arms lift a little (0-2), then swing down and inward onto the ground ahead while the nose dips,
     the emitters telescope out and the claws open (2-6.5); the two repair beams burn from 7 to 19 with the green
     tubes swollen and the hull trembling; claws close, arms fold back, the hull levels into the rest pose at 24
-    (the fans have turned six blade steps, which looks the same)."""
+    (the fans have turned eight blade steps, which looks the same)."""
     d = radians
     Rh, off, arms, on, ext, aim, dip = heal_state(f)
     fk = {'hull': (Rh, off)}
@@ -470,7 +498,7 @@ def attack(f):
         scales['glow' + sfx] = 0.90 - 0.22 * ext - 0.06 * on * sin(f * 2.9 + s)
     common(fk, Rh,
            tilt=lambda s: d(-6.0 * dip + 0.8 * on * sin(f * 2.0 + s)),
-           spin=2 * pi * 6 / NBLADES * f / ATTACK_FRAMES, Rarm={s: arms[s][0] for s, _ in SIDES},
+           spin=radians(10.0) * f, Rarm={s: arms[s][0] for s, _ in SIDES},
            jaw=lambda s: d(4.0 + 24.0 * ext + 2.0 * on * sin(f * 3.3 + s)),
            skid=lambda s, x: d(-5.0 * dip),
            fin=lambda s: d(-4.0) * s * max(dip, 0.0))
@@ -553,6 +581,7 @@ UNIT = dict(
     describe='an armoured tilt-rotor repair dropship: a boxy fuselage of yellow, blue and grey riveted armour plates, a ducted turbine engine pod on each stubby shoulder wing, a tail boom with two canted fins, landing skids, two nose guns, and a repair arm with a glowing green nanite emitter on each side',
     paint_style='weathered painted armour plates in mustard yellow, steel blue and grey gunmetal with rivets, chipped edges, panel lines and black-yellow hazard stripes, dark turbine intakes with fan blades, cyan sensor lenses on the nose, glowing green repair emitters and green hoses.',
     build=build,
+    frame=((0.05, 0.0, ZC - 0.12), 3.1),   # the cameras show the hull and pods large; the kit would frame the whole span
     materials=MATS,
     legs=[],
     limb_bones=('nac', 'fan', 'arm', 'emit', 'glow', 'jaw'),
