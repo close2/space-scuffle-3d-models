@@ -4,6 +4,46 @@ Run: ../kit/unit.sh colossus_mech stills clip=Walk clip=Attack"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+import unitkit as K, json
+
+# ------------------------------------------------------------------ paint views: the two arms differ, so each side has its own view
+_set_views, _write_jobs = K.set_views, K.write_jobs
+
+def set_views(ob, limb_bones):
+    _set_views(ob, limb_bones)
+    sd = VIEWS['side']
+    VIEWS['side'] = sd[:5] + (False, False)
+    VIEWS['left'] = (V((-1, 0, 0)), sd[1], -sd[2], sd[3], sd[4], False, False)
+
+def write_jobs(unit):
+    left = VIEWS.pop('left', None)
+    _write_jobs(unit)
+    if left is None:
+        return
+    VIEWS['left'] = left
+    p = os.path.join(K.OUT, 'flow', 'jobs_paint.json')
+    if not os.path.exists(p):
+        return
+    jobs = json.load(open(p))
+    side = jobs['paint_side']
+    jobs['paint_left'] = {'ref': [os.path.join(K.OUT, 'paint', 'ref_left.png'), side['ref'][1]],
+                          'prompt': side['prompt'].replace('an exact side view', 'an exact side view of its left side, the front of the machine pointing to the left')}
+    json.dump(jobs, open(p, 'w'), indent=1)
+
+K.set_views, K.write_jobs = set_views, write_jobs
+
+def cyan_bloom(path):
+    """The kit's bloom at reduced strength, limited to cyan pixels: the stock one also blooms the lit yellow armour."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
+    cy = (a[..., 2:3] > a[..., 0:1] * 1.25) & (a[..., 1:2] > a[..., 0:1] * 1.1)
+    bright = a * np.clip((a.max(2, keepdims=True) - 0.82) / 0.18, 0, 1) * cy
+    im = Image.fromarray((bright * 255).astype(np.uint8))
+    glow = sum(np.asarray(im.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.35), (16, 0.4), (40, 0.3)))
+    Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
+
+K.bloom = cyan_bloom
 
 # ------------------------------------------------------------------ colours and materials
 STEEL = L(0.47, 0.47, 0.46); STEEL_L = L(0.62, 0.62, 0.60); STEEL_D = L(0.29, 0.29, 0.30)
@@ -16,7 +56,7 @@ PLATE, DARK, GLOWM = 0, 1, 2
 MATS = [
     dict(name='Plate', rough=0.5, coat=0.1, metallic=0.4),
     dict(name='Gunmetal', rough=0.38, coat=0.1, metallic=0.85),
-    dict(name='Glow', color=CYAN, emit=3.0, rough=0.3),
+    dict(name='Glow', color=CYAN, emit=1.8, rough=0.3),
 ]
 
 def hazard(freq=7.0, a=YEL, c=BLACK, ax=(1, 0, 1)):
@@ -73,7 +113,7 @@ def build_torso(b):
     ubone('torso', (0, 0, 1.78), (0, 0, 2.9), 'pelvis')
     ubone('head', (0.40, 0, 2.50), (0.66, 0, 2.48), 'torso')
     # pelvis: dark hip block, waist rings, yellow codpiece with a navy tip, tail plate
-    box(b, (0, -0.34, 1.52), (0, 0.34, 1.52), 0.25, 0.19, 'pelvis', GUN_L, Z, mat=DARK)
+    box(b, (0, -0.38, 1.52), (0, 0.38, 1.52), 0.25, 0.19, 'pelvis', GUN_L, Z, mat=DARK)
     cyl(b, (0, 0, 1.62), (0, 0, 1.88), 0.31, 'pelvis', lambda t, th, co: mix(GUN, GUN_L, sin(t * pi * 3) ** 2), (1, 0, 0), rings=3, n=18)
     box(b, (0.27, 0, 1.64), (0.33, 0, 1.22), 0.21, 0.09, 'pelvis', edge(YEL, YEL_D), (1, 0, 0.15), k=3)
     box(b, (0.37, 0, 1.36), (0.39, 0, 1.12), 0.13, 0.06, 'pelvis', edge(NAVY), (1, 0, 0.15))
@@ -81,7 +121,7 @@ def build_torso(b):
     box(b, (-0.30, 0, 1.66), (-0.36, 0, 1.28), 0.22, 0.08, 'pelvis', edge(NAVY_D, NAVY), (-1, 0, 0.15), k=3)
     for s in (1, -1):
         b.side = s
-        cyl(b, (0, 0.28, 1.52), (0, 0.50, 1.52), 0.17, 'pelvis', GUN, (1, 0, 0))
+        cyl(b, (0, 0.30, 1.52), (0, 0.54, 1.52), 0.17, 'pelvis', GUN, (1, 0, 0))
         rivet(b, (0.365, 0.14, 1.56), (1, 0, 0.1), 'pelvis'); rivet(b, (0.40, 0.14, 1.30), (1, 0, 0.1), 'pelvis')
     b.side = 1
     # core block (dark, mostly hidden) and back engine block
@@ -145,44 +185,52 @@ def build_torso(b):
         cyl(b, (-0.08, 0.72, 2.54), (-0.08, 0.96, 2.54), 0.22, 'torso', GUN, (1, 0, 0), rings=2, n=16)
     b.side = 1
 
-PODC = V((-0.22, 0.60, 3.36))      # centre of the left pod
+PODC = V((-0.25, 0.68, 3.52))      # centre of the left pod
+PS = 1.35                          # pod size against the first model
 
 def build_pod(b, s):
     b.side = s
     pd = 'pod.L' if s > 0 else 'pod.R'
-    ubone(pd, (-0.28, 0.58, 3.08), (0.16, 0.58, 3.22), 'torso', s)
-    # yoke on the roof, pivot, the pod
-    box(b, (-0.30, 0.56, 2.86), (-0.30, 0.58, 3.10), 0.11, 0.13, 'torso', edge(STEEL_D), (1, 0, 0), mat=DARK)
-    cyl(b, (-0.28, 0.36, 3.10), (-0.28, 0.80, 3.10), 0.09, pd, joint, (1, 0, 0), n=12)
-    AX = V((0.96, 0, 0.14)).normalized(); UP = V((-0.14, 0, 0.96)).normalized()
-    P = lambda f, u=0.0, y=0.0: PODC + AX * f + UP * u + V((0, y, 0))
+    ubone(pd, (-0.30, 0.68, 3.24), (0.16, 0.68, 3.38), 'torso', s)
+    # post on the roof with a stepped foot, pivot drum, the pod
+    box(b, (-0.30, 0.66, 2.84), (-0.30, 0.66, 2.94), 0.20, 0.20, 'torso', edge(STEEL_D, STEEL), (1, 0, 0), mat=DARK)
+    box(b, (-0.30, 0.67, 2.90), (-0.30, 0.68, 3.24), 0.15, 0.17, 'torso', edge(GUN_L, STEEL_D), (1, 0, 0), mat=DARK)
+    cyl(b, (-0.30, 0.42, 3.24), (-0.30, 0.94, 3.24), 0.11, pd, joint, (1, 0, 0), n=12, rings=1)
+    AX = V((0.97, 0, 0.10)).normalized(); UP = V((-0.10, 0, 0.97)).normalized()
+    P = lambda f, u=0.0, y=0.0: PODC + AX * f * 1.08 + (UP * u + V((0, y, 0))) * PS
+    R = lambda *r: tuple(x * PS for x in r)
     def pcol(t, th, co):
-        return mix(edge(mix(STEEL, STEEL_D, 0.5), STEEL, 0.85)(t, th, co), STEEL_D, ss(0.30, 0.28, t) * ss(0.20, 0.22, t))
+        return mix(edge(mix(STEEL, STEEL_D, 0.6), STEEL, 0.85)(t, th, co), STEEL_D, ss(0.30, 0.28, t) * ss(0.20, 0.22, t))
     b.tube([P(-0.42), P(-0.38), P(-0.20), P(0.30), P(0.36), P(0.365)],
-           [(0.25, 0.17), (0.29, 0.21), (0.31, 0.225), (0.31, 0.225), (0.29, 0.205), (0.27, 0.185)], pd, pcol, up=UP, e=5.5, n=20, capk=0.02, caps=(True, False))
-    b.tube([P(0.365), P(0.33)], [(0.27, 0.185), (0.265, 0.18)], pd, GUN, up=UP, e=5.5, n=20, capk=0.02, caps=(False, True), mat=DARK)
-    box(b, P(-0.30, 0.235), P(0.10, 0.235), 0.16, 0.03, pd, edge(STEEL_D), UP, mat=DARK)
-    box(b, P(-0.10, 0, 0.31), P(0.10, 0, 0.31), 0.12, 0.03, pd, edge(STEEL_D), (0, 1, 0), mat=DARK)
-    box(b, P(-0.24, 0, -0.31), P(-0.10, 0, -0.31), 0.10, 0.025, pd, edge(YEL_D, YEL), (0, -1, 0))
-    for f in (-0.30, 0.26):
+           [R(0.25, 0.17), R(0.29, 0.21), R(0.31, 0.225), R(0.31, 0.225), R(0.29, 0.205), R(0.27, 0.185)], pd, pcol, up=UP, e=5.5, n=20, capk=0.02, caps=(True, False))
+    b.tube([P(0.365), P(0.33)], [R(0.27, 0.185), R(0.265, 0.18)], pd, GUN, up=UP, e=5.5, n=20, capk=0.02, caps=(False, True), mat=DARK)
+    b.tube([P(0.20), P(0.215), P(0.275), P(0.29)], [R(0.31, 0.225), R(0.335, 0.25), R(0.335, 0.25), R(0.31, 0.225)], pd, edge(STEEL_D, STEEL, 0.85),
+           up=UP, e=5.5, n=20, capk=0.02, mat=DARK)                                                   # raised front collar
+    box(b, P(-0.30, 0.235), P(0.10, 0.235), 0.16 * PS, 0.03 * PS, pd, edge(STEEL_D), UP, mat=DARK)
+    box(b, P(-0.10, 0, 0.31), P(0.10, 0, 0.31), 0.12 * PS, 0.03 * PS, pd, edge(STEEL_D), (0, 1, 0), mat=DARK)
+    box(b, P(-0.10, 0, -0.31), P(0.10, 0, -0.31), 0.12 * PS, 0.03 * PS, pd, edge(STEEL_D), (0, -1, 0), mat=DARK)
+    box(b, P(-0.30, 0, 0.315), P(-0.20, 0, 0.315), 0.10 * PS, 0.02 * PS, pd, edge(YEL_D, YEL), (0, 1, 0))
+    for f in (-0.30, 0.14):
         for y in (-0.22, 0.22):
-            rivet(b, P(f, 0.235, y), UP, pd)
+            rivet(b, P(f, 0.235, y), UP, pd, r=0.03)
     # eight missile tubes: 3, 2, 3
     for row, ys in ((0.10, (-0.17, 0.0, 0.17)), (0.0, (-0.085, 0.085)), (-0.10, (-0.17, 0.0, 0.17))):
         for y in ys:
-            b.tube([P(0.32, row, y), P(0.385, row, y), P(0.39, row, y), P(0.34, row, y)], [0.047, 0.047, 0.036, 0.034], pd,
+            b.tube([P(0.32, row, y), P(0.385, row, y), P(0.39, row, y), P(0.34, row, y)], R(0.047, 0.047, 0.036, 0.034), pd,
                    lambda t, th, co: GUN_L if t < 0.6 else BLACK, up=UP, n=8, mat=DARK, capk=0.02)
 
 # ------------------------------------------------------------------ arms and cannons
-SH, EL = V((-0.06, 1.20, 2.48)), V((0.0, 1.24, 1.66))
-GD = V((0.72, 0, -0.69)).normalized()     # gun axis at rest
-GU = V((-GD.z, 0, GD.x))                  # gun "up"
+SH, EL = V((-0.06, 1.22, 2.48)), V((0.02, 1.36, 1.64))
+DOWN = {1: 24.0, -1: 62.0}                # degrees each cannon points below the horizon at rest (left raised, right hanging)
+GDS = {s: V((cos(radians(a)), 0, -sin(radians(a)))) for s, a in DOWN.items()}   # gun axis at rest, per side
 MUZ = 1.95                                # muzzle distance from the elbow along GD
 
 def build_arm(b, s):
     b.side = s
     sfx = '.L' if s > 0 else '.R'
     pa, ua, fa, ba = ('%s%s' % (n, sfx) for n in ('pauld', 'uarm', 'farm', 'barrel'))
+    GD = GDS[s]
+    GU = V((-GD.z, 0, GD.x))                  # gun "up"
     ubone(pa, (-0.08, 0.92, 2.58), (-0.08, 1.55, 2.60), 'torso', s)
     ubone(ua, SH, EL, 'torso', s)
     ubone(fa, EL, EL + GD * 0.6, ua, s)
@@ -243,11 +291,12 @@ def build_arm(b, s):
     box(b, G(1.40, -0.27), G(1.40, -0.06), 0.05, 0.035, ba, STEEL_D, GD, n=8)
 
 # ------------------------------------------------------------------ legs
-DZ = 0.22                          # the upper body (modelled around a hip height of 1.52) is lifted by this
-HIP, ANK = V((0.0, 0.56, 1.52 + DZ)), V((-0.12, 0.62, 0.30))
-L1, L2 = 0.80, 0.82
+DZ = 0.88                          # the upper body (modelled around a hip height of 1.52) is lifted by this
+HIP, ANK = V((0.0, 0.60, 1.52 + DZ)), V((-0.06, 0.88, 0.40))
+L1, L2 = 1.12, 1.12
 POLE = V((1, 0, 0.12))
-TOE = V((0.42, 0.62, 0.09))
+TOE = V((0.66, 0.88, 0.10))
+FS = 1.35                          # foot size against the first model
 
 def build_leg(b, s):
     b.side = s
@@ -257,57 +306,70 @@ def build_leg(b, s):
     bone(th, HIP, K, 'pelvis', s); bone(sh, K, ANK, th, s); bone(ft, ANK, TOE, sh, s)
     td, sd = (K - HIP).normalized(), (ANK - K).normalized()
     tf, sf = V((0, 1, 0)).cross(td) * -1, V((0, 1, 0)).cross(sd) * -1     # "front" of each segment
+    tf.normalize(); sf.normalize()
     if tf.x < 0: tf = -tf
     if sf.x < 0: sf = -sf
     Y = V((0, 1, 0))
-    # hip ball, thigh: dark strut inside a yellow armour shell with a hazard plate on the front
-    cyl(b, HIP + Y * -0.10, HIP + Y * 0.24, 0.23, th, joint, (1, 0, 0), n=16, rings=1)
-    cyl(b, HIP + Y * 0.24, HIP + Y * 0.28, 0.12, th, STEEL, (1, 0, 0), n=10, mat=PLATE)
-    box(b, HIP + td * 0.05, K - td * 0.05, 0.16, 0.18, th, GUN_L, tf, mat=DARK)
-    b.tube([HIP + td * 0.16 + tf * 0.07, HIP + td * 0.22 + tf * 0.09, K - td * 0.20 + tf * 0.09, K - td * 0.14 + tf * 0.08],
-           [(0.22, 0.22), (0.265, 0.25), (0.255, 0.235), (0.21, 0.19)], th, edge(YEL, YEL_D, 0.85), up=tf, e=5.5, n=18, capk=0.05)
-    box(b, HIP + td * 0.26 + tf * 0.34, K - td * 0.26 + tf * 0.325, 0.19, 0.02, th, hazard(6.0), tf, k=10)
-    box(b, HIP + td * 0.22 + tf * 0.335, HIP + td * 0.27 + tf * 0.335, 0.225, 0.03, th, edge(STEEL), tf)
-    box(b, K - td * 0.27 + tf * 0.32, K - td * 0.22 + tf * 0.32, 0.225, 0.03, th, edge(STEEL), tf)
-    for f in (0.245, 0.0):
-        for y in (-0.15, 0.15):
-            p = (HIP + td * 0.245 if f else K - td * 0.245) + tf * 0.36 + Y * y
-            rivet(b, p, tf, th)
-    box(b, HIP + td * 0.30 + Y * 0.265, K - td * 0.30 + Y * 0.265, 0.12, 0.025, th, edge(NAVY), (0, 1, 0), k=3)
-    # knee: axle and a navy knee guard on the shin
-    cyl(b, K + Y * -0.24, K + Y * 0.26, 0.18, sh, joint, (1, 0, 0), n=16, rings=1)
-    cyl(b, K + Y * 0.26, K + Y * 0.30, 0.09, sh, STEEL, (1, 0, 0), n=10, mat=PLATE)
-    b.tube([K + sf * 0.16 - sd * 0.16, K + sf * 0.24 - sd * 0.08, K + sf * 0.27 + sd * 0.14, K + sf * 0.22 + sd * 0.22],
-           [(0.20, 0.07), (0.25, 0.09), (0.25, 0.09), (0.20, 0.06)], sh, edge(NAVY, NAVY_L, 0.85), up=sf, e=5, n=16, bend=-0.14, capk=0.1)
-    for y in (-0.17, 0.17):
-        rivet(b, K + sf * 0.355 + sd * 0.02 + Y * y, sf, sh)
-    # shin: dark strut, yellow greave widening to the ankle
-    box(b, K + sd * 0.05, ANK - sd * 0.02, 0.15, 0.16, sh, GUN_L, sf, mat=DARK)
-    b.tube([K + sd * 0.24 + sf * 0.03, K + sd * 0.30 + sf * 0.05, ANK - sd * 0.14 + sf * 0.05, ANK - sd * 0.06 + sf * 0.04],
-           [(0.21, 0.20), (0.245, 0.24), (0.28, 0.285), (0.25, 0.25)], sh, edge(YEL, YEL_D, 0.85), up=sf, e=5.5, n=18, capk=0.05)
-    box(b, K + sd * 0.34 - sf * 0.20, ANK - sd * 0.20 - sf * 0.23, 0.15, 0.04, sh, edge(NAVY_D, NAVY), sf * -1, k=3)
-    for y in (-0.17, 0.17):
-        rivet(b, ANK - sd * 0.18 + sf * 0.325 + Y * y, sf, sh)
-    # pistons: hip to thigh, thigh to calf (blended between the two bones they join)
+    # hip: a big dark drum with a screw cap, set into a dark socket ring
+    cyl(b, HIP + Y * -0.12, HIP + Y * 0.27, 0.28, th, joint, (1, 0, 0), n=18, rings=1)
+    cyl(b, HIP + Y * 0.27, HIP + Y * 0.32, 0.15, th, STEEL, (1, 0, 0), n=10, mat=PLATE)
+    box(b, HIP + Y * 0.325 + V((-0.11, 0, 0)), HIP + Y * 0.325 + V((0.11, 0, 0)), 0.012, 0.03, th, BLACK, Z, mat=DARK, n=8)
+    # thigh: dark strut inside a yellow armour shell, a stepped collar, a raised hazard plate on the front
+    box(b, HIP + td * 0.05, K - td * 0.05, 0.17, 0.19, th, GUN_L, tf, mat=DARK)
+    b.tube([HIP + td * 0.22 + tf * 0.07, HIP + td * 0.29 + tf * 0.09, K - td * 0.26 + tf * 0.09, K - td * 0.19 + tf * 0.08],
+           [(0.23, 0.23), (0.285, 0.265), (0.275, 0.25), (0.22, 0.20)], th, edge(YEL, YEL_D, 0.85), up=tf, e=5.5, n=18, capk=0.05)
+    b.tube([HIP + td * 0.27 + tf * 0.09, HIP + td * 0.30 + tf * 0.09, HIP + td * 0.40 + tf * 0.09, HIP + td * 0.43 + tf * 0.09],
+           [(0.285, 0.265), (0.31, 0.29), (0.31, 0.29), (0.285, 0.265)], th, edge(YEL_D, YEL, 0.85), up=tf, e=5.5, n=18, capk=0.02)
+    box(b, HIP + td * 0.47 + tf * 0.355, K - td * 0.33 + tf * 0.34, 0.215, 0.03, th, hazard(5.0), tf, k=10)
+    box(b, HIP + td * 0.44 + tf * 0.36, HIP + td * 0.49 + tf * 0.36, 0.245, 0.04, th, edge(STEEL), tf)
+    box(b, K - td * 0.34 + tf * 0.345, K - td * 0.29 + tf * 0.345, 0.245, 0.04, th, edge(STEEL), tf)
+    for p in (HIP + td * 0.465, K - td * 0.315):
+        for y in (-0.17, 0.17):
+            rivet(b, p + tf * 0.395 + Y * y, tf, th)
+    box(b, HIP + td * 0.50 + Y * 0.285, K - td * 0.40 + Y * 0.285, 0.13, 0.035, th, edge(NAVY, NAVY_L), (0, 1, 0), k=3)
+    box(b, HIP + td * 0.36 - tf * 0.18, K - td * 0.36 - tf * 0.16, 0.19, 0.03, th, edge(STEEL_D, STEEL), tf * -1, k=3, mat=DARK)
+    # knee: a double drum and a big navy knee guard on the shin
+    cyl(b, K + Y * -0.26, K + Y * 0.28, 0.21, sh, joint, (1, 0, 0), n=16, rings=1)
+    cyl(b, K + Y * 0.28, K + Y * 0.33, 0.11, sh, STEEL, (1, 0, 0), n=10, mat=PLATE)
+    cyl(b, K - td * 0.20 - tf * 0.10 + Y * -0.22, K - td * 0.20 - tf * 0.10 + Y * 0.22, 0.13, th, joint, (1, 0, 0), n=12)
+    b.tube([K + sf * 0.19 - sd * 0.24, K + sf * 0.29 - sd * 0.12, K + sf * 0.33 + sd * 0.20, K + sf * 0.27 + sd * 0.31],
+           [(0.22, 0.08), (0.285, 0.105), (0.285, 0.105), (0.22, 0.07)], sh, edge(NAVY, NAVY_L, 0.85), up=sf, e=5, n=16, bend=-0.14, capk=0.1)
+    for y in (-0.19, 0.19):
+        rivet(b, K + sf * 0.43 + sd * 0.04 + Y * y, sf, sh)
+    # shin: dark strut, yellow greave widening to the ankle with a stepped cuff, navy calf plate
+    box(b, K + sd * 0.05, ANK - sd * 0.02, 0.16, 0.17, sh, GUN_L, sf, mat=DARK)
+    b.tube([K + sd * 0.34 + sf * 0.03, K + sd * 0.42 + sf * 0.05, ANK - sd * 0.20 + sf * 0.05, ANK - sd * 0.12 + sf * 0.04],
+           [(0.22, 0.21), (0.25, 0.245), (0.30, 0.30), (0.27, 0.265)], sh, edge(YEL, YEL_D, 0.85), up=sf, e=5.5, n=18, capk=0.05)
+    b.tube([ANK - sd * 0.40 + sf * 0.05, ANK - sd * 0.37 + sf * 0.05, ANK - sd * 0.22 + sf * 0.05, ANK - sd * 0.19 + sf * 0.05],
+           [(0.29, 0.29), (0.325, 0.325), (0.335, 0.335), (0.30, 0.30)], sh, edge(YEL_D, YEL, 0.85), up=sf, e=5.5, n=18, capk=0.02)
+    box(b, K + sd * 0.46 - sf * 0.21, ANK - sd * 0.42 - sf * 0.24, 0.16, 0.045, sh, edge(NAVY_D, NAVY), sf * -1, k=3)
+    for y in (-0.19, 0.19):
+        rivet(b, ANK - sd * 0.30 + sf * 0.395 + Y * y, sf, sh)
+    # pistons: hip to thigh, thigh to calf, calf to heel (blended between the two bones they join)
     def piston(p0, p1, b0, b1, r):
         w = lambda t, co: [(b0, 1 - t), (b1, t)]
         b.tube([p0, p0.lerp(p1, 0.55), p0.lerp(p1, 0.56), p1], [r, r, r * 0.55, r * 0.55], w,
                lambda t, a, co: GUN if t < 0.555 else STEEL_L, up=(0, 1, 0), n=8, mat=DARK, capk=0.3)
-    piston(V((-0.26, 0.44, 1.62 + DZ)), HIP.lerp(K, 0.5) - tf * 0.22, 'pelvis', th, 0.05)
-    piston(HIP.lerp(K, 0.5) - tf * 0.23, K.lerp(ANK, 0.5) - sf * 0.24, th, sh, 0.05)
-    # foot: ankle axle, a yellow instep plate, dark sole with two heavy toes and a heel block
+    piston(V((-0.26, 0.48, 1.62 + DZ)), HIP.lerp(K, 0.5) - tf * 0.22, 'pelvis', th, 0.055)
+    piston(HIP.lerp(K, 0.45) - tf * 0.23, K.lerp(ANK, 0.45) - sf * 0.25, th, sh, 0.055)
+    piston(K.lerp(ANK, 0.6) - sf * 0.27, ANK + V((-0.42, 0, -0.14)), sh, ft, 0.045)
+    # foot: ankle drums, a yellow instep plate, dark sole with two heavy toes and a heel block
     A = ANK
-    cyl(b, A + Y * -0.22, A + Y * 0.22, 0.14, ft, joint, (1, 0, 0))
-    box(b, A + V((-0.24, 0, -0.16)), A + V((0.26, 0, -0.17)), 0.27, 0.11, ft, edge(STEEL_D), Z, mat=DARK)
-    box(b, A + V((0.06, 0, -0.02)), A + V((0.36, 0, -0.12)), 0.20, 0.05, ft, edge(YEL_D, YEL), (0.3, 0, 1), k=3)
+    F = lambda x, y, z: A + V((x, y, z)) * FS
+    cyl(b, A + Y * -0.26, A + Y * 0.26, 0.17, ft, joint, (1, 0, 0), rings=1)
+    cyl(b, A + Y * 0.26, A + Y * 0.30, 0.09, ft, STEEL, (1, 0, 0), n=10, mat=PLATE)
+    box(b, F(-0.24, 0, -0.16), F(0.26, 0, -0.17), 0.27 * FS, 0.11 * FS, ft, edge(GUN_L, STEEL_D), Z, mat=DARK)
+    box(b, F(0.04, 0, -0.01), F(0.36, 0, -0.11), 0.21 * FS, 0.05 * FS, ft, edge(YEL_D, YEL), (0.3, 0, 1), k=3)
+    box(b, F(0.10, 0, 0.035), F(0.30, 0, -0.03), 0.13 * FS, 0.03 * FS, ft, edge(RUST, YEL_D), (0.3, 0, 1))
     for y in (-0.15, 0.15):
-        p0, p1 = A + V((0.20, y, -0.15)), A + V((0.58, y * 1.25, -0.20))
-        b.tube([p0, p0.lerp(p1, 0.5) + Z * 0.03, p1], [(0.125, 0.12), (0.125, 0.105), (0.11, 0.08)], ft, edge(STEEL_D, STEEL, 0.85),
-               up=Z, e=5.5, n=12, capk=0.2, mat=DARK)
-        rivet(b, p0.lerp(p1, 0.55) + Z * 0.135, Z, ft)
-    b.tube([A + V((-0.18, 0, -0.12)), A + V((-0.42, 0, -0.20))], [(0.17, 0.12), (0.14, 0.08)], ft, edge(STEEL_D, STEEL, 0.85), up=Z, e=5.5, n=12, capk=0.2, mat=DARK)
+        p0, p1 = F(0.20, y, -0.15), F(0.58, y * 1.25, -0.20)
+        b.tube([p0, p0.lerp(p1, 0.5) + Z * 0.04, p1], [(0.125 * FS, 0.12 * FS), (0.125 * FS, 0.105 * FS), (0.11 * FS, 0.08 * FS)], ft,
+               edge(GUN_L, STEEL_D, 0.85), up=Z, e=5.5, n=12, capk=0.2, mat=DARK)
+        rivet(b, p0.lerp(p1, 0.55) + Z * 0.135 * FS, Z, ft, r=0.032)
+    b.tube([F(-0.18, 0, -0.12), F(-0.42, 0, -0.20)], [(0.17 * FS, 0.12 * FS), (0.14 * FS, 0.08 * FS)], ft, edge(GUN_L, STEEL_D, 0.85),
+           up=Z, e=5.5, n=12, capk=0.2, mat=DARK)
     for y in (-0.29, 0.29):
-        box(b, A + V((-0.10, y, -0.19)), A + V((0.12, y, -0.20)), 0.05, 0.08, ft, edge(STEEL_D, STEEL), Z, n=8, mat=DARK)
+        box(b, F(-0.10, y, -0.19), F(0.12, y, -0.20), 0.05 * FS, 0.08 * FS, ft, edge(GUN_L, STEEL_D), Z, n=8, mat=DARK)
 
 def ubone(name, head, tail, parent, s=1):
     bone(name, V(head) + Z * DZ, V(tail) + Z * DZ, parent, s)
@@ -325,10 +387,10 @@ def build(b):
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 40, 26
-STRIDE, DUTY = 0.50, 0.66
+STRIDE, DUTY = 0.84, 0.64
 
 def legs():
-    return [dict(bones=tuple(n + sfx for n in ('thigh', 'shin', 'foot')), pole=tuple(POLE), ph=ph, lift=0.22, s=s, droop=12)
+    return [dict(bones=tuple(n + sfx for n in ('thigh', 'shin', 'foot')), pole=tuple(POLE), ph=ph, lift=0.34, s=s, droop=14)
             for s, sfx, ph in ((1, '.L', 0.0), (-1, '.R', 0.5))]
 
 def walk(f):
@@ -338,9 +400,9 @@ def walk(f):
     phi = (f % NFRAMES) / NFRAMES
     w = 2 * pi * phi
     sway = cos(w - 0.66 * pi)                    # +1 when the left leg carries
-    dip = -0.055 - 0.055 * cos(2 * w - 0.9)
+    dip = -0.075 - 0.065 * cos(2 * w - 0.9)
     fk = {
-        'pelvis': (Rz(d(3.5) * sin(w + 0.3)) @ Rx(d(-2.5) * sway), (0.02 * sin(2 * w - 0.4), 0.085 * sway, dip)),
+        'pelvis': (Rz(d(3.5) * sin(w + 0.3)) @ Rx(d(-2.5) * sway), (0.03 * sin(2 * w - 0.4), 0.13 * sway, dip)),
         'torso': (Rz(d(-5.5) * sin(w + 0.3)) @ Rx(d(-1.5) * sway) @ Ry(d(2.5) + d(2.2) * sin(2 * w - 1.6)),),
         'head': (Rz(d(5.0) * sin(w - 0.8)) @ Ry(d(-2.0) * sin(2 * w - 1.6)),),
     }
@@ -353,7 +415,7 @@ def walk(f):
     return fk, (lambda lg: step(lg, phi, STRIDE, DUTY, swing_out=0.03)), {}
 
 FIRE = {'.L': 8.0, '.R': 10.0}                  # pose frames at which each cannon fires
-AIM = 40.0                                      # degrees the cannons are raised to level them
+AIM = {'.L': DOWN[1] - 4.0, '.R': DOWN[-1] - 4.0}    # degrees each cannon is raised to level it
 
 def attack(f):
     """Thor's Hammer: brace and level both cannons (0-7), the left fires at 8 and the right at 10, each with a hard
@@ -379,13 +441,14 @@ def attack(f):
         t0 = FIRE[sfx]
         k = kick(t0, 1.0, 1.2, 8.0)
         up = c([(6, 1, 's'), (18, 1, 's')])
-        fk['uarm' + sfx] = (Ry(d(-16 * up - 6 * k)) @ Rx(s * d(-3 * up)),)
+        a = AIM[sfx]
+        fk['uarm' + sfx] = (Ry(d(-0.4 * a * up - 6 * k)) @ Rx(s * d(-3 * up)),)
         fk['pauld' + sfx] = (Ry(d(-6 * up - 5 * k)) @ Rx(s * d(-5 * k)),)
-        fk['farm' + sfx] = (Ry(d(-(AIM - 16) * up - 8 * k)),)
+        fk['farm' + sfx] = (Ry(d(-0.6 * a * up - 8 * k)),)
         fk['pod' + sfx] = (Ry(d(-8.0 * kick(t0, 1.0, 2.0, 10.0) + 3.0 * hold)),)
         # the barrel slides back into the housing along its own (pitched) axis
-        ang = d(pitch - 2.0 * rock - 16 * up - 6 * k - (AIM - 16) * up - 8 * k)
-        ax = Ry(ang) @ GD
+        ang = d(pitch - 2.0 * rock - a * up - 14 * k)
+        ax = Ry(ang) @ GDS[s]
         slide = kick(t0, 1.0, 1.0, 9.0)
         fk['barrel' + sfx] = (Matrix.Identity(4), tuple(ax * (-0.42 * slide)))
     return fk, planted, {}
@@ -440,9 +503,10 @@ def fx_trails():
 UNIT = dict(
     slug='colossus_mech',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/colossus_mech_idle.png',
-    describe='a colossal two-legged armoured dreadnought mech with a boxy torso, a small recessed head with cyan lenses, huge shoulder pauldrons, a long cannon as each forearm and two boxy missile launcher pods on top of its back',
+    describe='a colossal tall two-legged walker mech on long articulated legs with a compact boxy torso, a small recessed head with cyan lenses, huge shoulder pauldrons, a long cannon as each forearm and two boxy missile launcher pods on top of its back',
     paint_style='worn riveted armour plates in ochre yellow and navy blue with black-and-yellow hazard stripes, scratches and rust, dark gunmetal joints, cannon barrels and missile pods, glowing cyan lenses and vents.',
     build=build,
+    frame=((0.25, 0.0, 2.40), 3.95),
     materials=MATS,
     limb_bones=('pauld', 'uarm', 'farm', 'barrel', 'thigh', 'shin', 'foot'),
     legs=legs,
