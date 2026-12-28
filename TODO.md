@@ -125,3 +125,12 @@ The request list is `docs/media/map-objects-3d.md` in the game repository (commi
 5. **Last** (only on maps not offered at present): `spire_tree`, `ruined_column`, `antenna_mast`, `ruin_wall`.
 
 No model needed: ground, cliffs, ramps, flat marks on the ground, `base_crest`, creep, fog and effects.
+
+## 4. Effects (waiting for the specification)
+
+The game side is writing down how effects are to be declared: `docs/media/effects-3d.md` in the game repository (not
+committed on 2026-12-28). When it is there, read it and:
+
+- check the strike effects the units carry today (the glowing effect inside each `Attack`, `Hatch` or ability clip)
+  against it, and list what has to change;
+- apply it to every unit reworked from then on, and to the buildings and map objects (`plume` of the gas geyser).
