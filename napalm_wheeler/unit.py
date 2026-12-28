@@ -3,7 +3,7 @@ wheel on a bronze fork, two rear wheels under hazard-striped fenders, two steel 
 and the napalm emitter's long barrel running forward out of the nose over the front wheel.
 Run: ../kit/unit.sh napalm_wheeler stills clip=Walk clip=Attack
 
-All three tyres carry 15 tread lugs and every wheel face is five-fold symmetric, so a drive loop that turns the
+All three tyres carry 20 tread blocks and every wheel face is five-fold symmetric, so a drive loop that turns the
 wheels by two fifths of a turn is seamless. Tyres and wheel faces are never painted (paint=False): a paint-over
 would differ from lug to lug and pop at every loop."""
 import sys, os
@@ -12,11 +12,11 @@ from unitkit import *
 import unitkit
 from math import floor
 
-YEL = L(0.90, 0.66, 0.13); YEL_L = L(0.96, 0.76, 0.24); YEL_D = L(0.66, 0.46, 0.10)
-BLUE = L(0.20, 0.34, 0.60); BLUE_L = L(0.32, 0.47, 0.72); BLUE_D = L(0.13, 0.21, 0.40)
+YEL = L(0.95, 0.67, 0.17); YEL_L = L(0.99, 0.77, 0.27); YEL_D = L(0.72, 0.48, 0.11)
+BLUE = L(0.27, 0.39, 0.60); BLUE_L = L(0.37, 0.50, 0.70); BLUE_D = L(0.16, 0.24, 0.40)
 GREY = L(0.30, 0.30, 0.31); GREY_L = L(0.50, 0.51, 0.52); GREY_D = L(0.14, 0.14, 0.15)
 STEEL = L(0.42, 0.43, 0.44); STEEL_L = L(0.56, 0.57, 0.58)
-BLK = L(0.09, 0.09, 0.10); RUBBER = L(0.10, 0.10, 0.11); RUBBER_L = L(0.25, 0.25, 0.26)
+BLK = L(0.09, 0.09, 0.10); RUBBER = L(0.15, 0.14, 0.13); RUBBER_L = L(0.30, 0.28, 0.26)
 RUST = L(0.46, 0.29, 0.19); COPPER = L(0.62, 0.42, 0.24); BRONZE = L(0.50, 0.38, 0.24); BRONZE_D = L(0.34, 0.26, 0.17)
 CYAN = L(0.10, 0.85, 0.95); WHITE = L(0.85, 0.85, 0.80)
 FIRE = (1.0, 0.45, 0.08)
@@ -83,24 +83,29 @@ def hazard(axis, period, base=YEL):
     return lambda t, th, co: BLK if floor(co.dot(axis) / (period / 2)) % 2 else base
 
 # ------------------------------------------------------------------ layout
-RW = 0.44                               # tyre radius, the same on all three wheels
-NLUG, NSYM = 15, 5                      # tread lugs per tyre, symmetry of a wheel face
-WF, WR = 0.17, 0.20                     # half width of the front tyre, of a rear tyre
-FH = V((1.45, 0, RW))                   # front hub
-RH = V((-0.82, 0.76, RW))               # left rear hub
-AX = V((-0.82, 0, RW))                  # middle of the rear axle: the hull pitches about it
-PV = V((0.62, 0, 0.60))                 # fork pivot on the hull
-LIFT = 0.14                             # the upper works are modelled this much lower than they end up (see build)
+RW = 0.56                               # tyre radius, the same on all three wheels
+RIM = 0.35                              # radius of the wheel face inside the tyre
+KR = RIM / 0.32                         # the wheel face was drawn for a 0.32 rim
+KF = (RW + 0.12) / 0.565                # the fender was drawn for a crown 0.565 over the hub
+NLUG, NSYM = 20, 5                      # tread lugs per tyre, symmetry of a wheel face
+WF, WR = 0.29, 0.31                     # half width of the front tyre, of a rear tyre
+FH = V((1.70, 0, RW))                   # front hub
+RH = V((-1.00, 0.98, RW))               # left rear hub
+AX = V((-1.00, 0, RW))                  # middle of the rear axle: the hull pitches about it
+PV = V((0.66, 0, 0.80))                 # fork pivot on the hull
+LIFT = 0.26                             # the upper works are modelled this much lower than they end up (see build)
+WY = 1.22                               # hull and deck are widened by this factor after they are built
+GS = 1.2                                # the emitter is scaled by this factor about its mount
 RZ = 0.06                               # extra height of the cab roof over the first draft
-G0 = V((0.74, 0, 0.95)); GN = V((1.22, 0, 0.95)); MUZ = V((2.00, 0, 0.95))   # emitter: mount, barrel start, muzzle (before LIFT)
-TKC = V((-0.78, 0.37, 1.31)); TKL, TKR = 0.46, 0.20        # tank centre, half length, radius
+G0 = V((0.74, 0, 1.02)); GN = G0 + X * 0.48 * GS; MUZ = G0 + X * 1.26 * GS   # emitter: mount, barrel start, muzzle (before LIFT)
+TKC = V((-0.78, 0.37 * WY, 1.34)); TKL, TKR = 0.50, 0.23   # tank centre, half length, radius
 
 def build_frame(b):
     h = 'hull'
     b.side = 1
     # frame: dark keel, rear axle, blue belly skid under the nose
-    bx(b, (-0.12, 0, 0.52), (0.86, 0, 0), 0.33, 0.21, h, GREY_D, mat=METAL)
-    cy(b, AX, (0, 0.58, 0), 0.075, h, GREY)
+    bx(b, (-0.12, 0, 0.62), (0.90, 0, 0), 0.40, 0.25, h, GREY_D, mat=METAL)
+    cy(b, AX, (0, RH.y - WR, 0), 0.09, h, GREY)
     bx(b, (0.42, 0, 0.36), (0.26, 0, 0), 0.36, 0.09, h, BLUE_D)
     for i in range(3):
         for sy in (1, -1):
@@ -108,20 +113,20 @@ def build_frame(b):
     for s in (1, -1):
         b.side = s
         # fork pivot housing
-        cy(b, PV + Y * 0.30, (0, 0.05, 0), 0.17, h, GREY)
+        cy(b, PV + Y * (WF + 0.02), (0, 0.05, 0), 0.20, h, GREY)
         # drum motor ahead of the rear wheel, with a glowing ring
-        cy(b, (-0.30, 0.50, 0.52), (0, 0.10, 0), 0.155, h, GREY)
-        P(b, [(-0.30, 0.595, 0.52), (-0.30, 0.612, 0.52)], [0.125, 0.125], h, CYAN, up=X, e=2, n=18, bev=0, mat=GLOWM)
-        cy(b, (-0.30, 0.62, 0.52), (0, 0.02, 0), 0.10, h, GREY_L)
-        bx(b, (-0.30, 0.645, 0.52), (0.07, 0, 0.02), 0.012, 0.008, h, GREY_D, up=Y, mat=METAL, n=8, e=4)
+        cy(b, (-0.24, 0.58, 0.52), (0, 0.10, 0), 0.155, h, GREY)
+        P(b, [(-0.24, 0.675, 0.52), (-0.24, 0.692, 0.52)], [0.125, 0.125], h, CYAN, up=X, e=2, n=18, bev=0, mat=GLOWM)
+        cy(b, (-0.24, 0.70, 0.52), (0, 0.02, 0), 0.10, h, GREY_L)
+        bx(b, (-0.24, 0.725, 0.52), (0.07, 0, 0.02), 0.012, 0.008, h, GREY_D, up=Y, mat=METAL, n=8, e=4)
         # trailing arm from the keel to the rear hub
         P(b, [(-0.30, 0.42, 0.50), (-0.60, 0.50, 0.46), RH - Y * (WR + 0.05)], [(0.07, 0.05), (0.07, 0.05), (0.08, 0.05)], h, GREY_D,
           up=Y, e=4, mat=METAL)
         # foot step on two struts
-        bx(b, (0.10, 0.62, 0.25), (0.10, 0, 0), 0.07, 0.018, h, GREY, mat=METAL)
+        bx(b, (0.10, 0.72, 0.27), (0.12, 0, 0), 0.08, 0.02, h, GREY, mat=METAL)
         for x in (0.03, 0.17):
-            b.tube([(x, 0.34, 0.42), (x, 0.52, 0.30), (x, 0.58, 0.255)], [0.016] * 3, h, GREY_L, n=6, mat=METAL)
-        bx(b, (-0.82, 0.50, 1.00), (0, 0.10, 0), 0.10, 0.03, h, GREY_D, mat=METAL)      # fender bracket
+            b.tube([(x, 0.40, 0.46), (x, 0.60, 0.33), (x, 0.68, 0.275)], [0.016] * 3, h, GREY_L, n=6, mat=METAL)
+        bx(b, (RH.x, RH.y - WR - 0.08, RW + 0.52), (0, 0.10, 0), 0.12, 0.035, h, GREY_D, mat=METAL)      # fender bracket
     b.side = 1
 
 def build_hull(b):
@@ -135,7 +140,7 @@ def build_hull(b):
       [(0.53, 0.36), (0.55, 0.37), (0.46, 0.30), (0.31, 0.18)], h, shade, e=5, n=28, bev=0.22)
     bx(b, (-0.40, 0, 0.92), (0.03, 0, 0), 0.47, 0.31, h, GREY_D, mat=METAL)            # rear bulkhead
     # gun bay: dark slot in the nose between the blue prongs
-    bx(b, (0.86, 0, 0.97), (0.16, 0, 0), 0.115, 0.14, h, GREY_D, mat=METAL)
+    bx(b, (0.86, 0, 1.02), (0.16, 0, 0), 0.115, 0.15, h, GREY_D, mat=METAL)
     for s in (1, -1):
         b.side = s
         # blue prongs running from the cab roof down the hood to the nose tip
@@ -204,16 +209,16 @@ def build_tank(b, s):
     shade = lambda u, th, co: mix(STEEL, STEEL_L, ss(1.2, 1.42, co.z))
     xs = (-TKL, -TKL + 0.04, -TKL + 0.12, TKL - 0.12, TKL - 0.04, TKL)
     b.tube([T(x) for x in xs], [0.11, 0.165, TKR, TKR, 0.165, 0.11], t, shade, k=18, n=20, mat=METAL, capk=0.3)
-    for x in (-0.28, 0.28):                                            # rusty straps with a buckle
+    for x in (-0.30, 0.30):                                            # rusty straps with a buckle
         cy(b, T(x), X * 0.05, TKR + 0.012, t, mix(RUST, GREY_D, 0.45), n=20)
         bx(b, T(x, 0, TKR + 0.014), X * 0.03, 0.045, 0.012, t, GREY_D, mat=METAL)
-    cy(b, T(-TKL - 0.03), X * 0.03, 0.06, t, GREY_L)                   # rear valve
+    cy(b, T(-TKL - 0.03), X * 0.03, 0.075, t, GREY_L)                   # rear valve
     cy(b, T(TKL + 0.03), X * 0.035, 0.07, t, GREY_L)                   # outlet union
     # feed hose: out of the front end, down along the hull's rear corner into the flank
     hose = lambda u, co: [(t, 1 - ss(0.25, 0.85, u)), ('hull', ss(0.25, 0.85, u))]
-    b.tube([T(TKL + 0.05), T(TKL + 0.16, 0.02, -0.02), T(TKL + 0.20, 0.12, -0.16), T(TKL + 0.18, 0.175, -0.30), (-0.30, 0.53, 0.92)],
-           [0.04] * 5, hose, GREY_D, k=18, n=10, mat=METAL)
-    cy(b, (-0.32, 0.565, 0.93), (0.035, -0.02, 0.01), 0.055, 'hull', COPPER, n=10)
+    b.tube([T(TKL + 0.05), T(TKL + 0.16, 0.02, -0.02), T(TKL + 0.20, 0.12, -0.16), T(TKL + 0.18, 0.175, -0.30), (-0.30, 0.53 * WY, 0.92)],
+           [0.05] * 5, hose, GREY_D, k=18, n=10, mat=METAL)
+    cy(b, (-0.32, 0.565 * WY, 0.93), (0.035, -0.02, 0.01), 0.065, 'hull', COPPER, n=10)
     if s < 0:                                                          # pressure gauge on the right tank's flank
         o = V((0, 0.8, 0.6)).normalized()
         c = T(0.0) + o * TKR
@@ -223,28 +228,32 @@ def build_tank(b, s):
         b.tube([c + o * 0.01 - X * 0.07, c - X * 0.12 + o * 0.03, T(-0.20) + o * (TKR + 0.02)], [0.012] * 3, t, COPPER, n=6, mat=METAL)
 
 def wheel(b, hub, hw, bn, faces=(1, -1)):
-    """Tyre with 15 chevron lugs about a Y axle and a five-spoke face with a glowing ring on the given sides."""
-    lug = lambda t, th: 1 + 0.05 * ss(0.12, 0.3, sin(pi * t)) * (sin(th * NLUG + 5.0 * abs(t - 0.5)) > 0.1)
-    ys = (-hw, -hw * 0.92, -hw * 0.6, -hw * 0.2, hw * 0.2, hw * 0.6, hw * 0.92, hw)
-    RT = RW / 1.05                       # the lugs stand 5% proud and their tips roll on the ground
-    rs = (0.33, 0.385, RT - 0.012, RT, RT, RT - 0.012, 0.385, 0.33)
-    b.tube([hub + Y * y for y in ys], rs, bn, lambda t, th, co: RUBBER_L if lug(t, th) > 1.02 else RUBBER, n=90, up=X, mod=lug,
+    """Fat tyre with 20 raised chevron tread blocks about a Y axle and a five-spoke face with a glowing ring on the
+    given sides."""
+    block = lambda t, th: ss(0.16, 0.26, sin(pi * t)) * (sin(th * NLUG + 9.0 * abs(t - 0.5)) > -0.3) * (abs(t - 0.5) > 0.022)
+    lug = lambda t, th: 1 + 0.07 * block(t, th)
+    ys = (-hw, -hw * 0.97, -hw * 0.86, -hw * 0.62, -hw * 0.25, hw * 0.25, hw * 0.62, hw * 0.86, hw * 0.97, hw)
+    RT = RW / 1.07                       # the blocks stand 7% proud and their tips roll on the ground
+    rs = (RIM + 0.01, RIM + 0.07, RT - 0.075, RT - 0.02, RT, RT, RT - 0.02, RT - 0.075, RIM + 0.07, RIM + 0.01)
+    b.tube([hub + Y * y for y in ys], rs, bn, lambda t, th, co: RUBBER_L if lug(t, th) > 1.035 else RUBBER, n=160, up=X, mod=lug,
            mat=RUBBERM, capk=0.05)
     for sy in faces:
         F = lambda d: hub + Y * sy * (hw + d)
-        disc(b, F(-0.01), Y * 0.02, 0.32, bn, GREY_D, up=X, n=30, mat=WHEELM)                 # dish
-        P(b, [F(0.012), F(0.020)], [0.27, 0.27], bn, CYAN, up=X, e=2, n=30, bev=0, mat=GLOWM, capk=0.01)   # glowing ring: only its rim shows
-        disc(b, F(0.022), Y * 0.008, 0.235, bn, GREY_D, up=X, n=30, mat=WHEELM)
-        lip = [F(0.012) + (X * cos(2 * pi * i / 30) + Z * sin(2 * pi * i / 30)) * 0.305 for i in range(31)]
-        b.tube(lip, [(0.02, 0.022)] * 31, bn, GREY, up=Y, n=8, e=3, mat=WHEELM, caps=(False, False))   # rim lip: a hoop
+        disc(b, F(-0.01), Y * 0.02, RIM, bn, GREY_D, up=X, n=30, mat=WHEELM)                  # dish
+        P(b, [F(0.012), F(0.022)], [0.27 * KR, 0.27 * KR], bn, CYAN, up=X, e=2, n=30, bev=0, mat=GLOWM, capk=0.01)   # glowing ring: only its rim shows
+        disc(b, F(0.024), Y * 0.008, 0.25 * KR, bn, L(0.20, 0.23, 0.27), up=X, n=30, mat=WHEELM)
+        lip = [F(0.012) + (X * cos(2 * pi * i / 30) + Z * sin(2 * pi * i / 30)) * 0.305 * KR for i in range(31)]
+        b.tube(lip, [(0.026, 0.028)] * 31, bn, GREY, up=Y, n=8, e=3, mat=WHEELM, caps=(False, False))   # rim lip: a hoop
         for i in range(NSYM):
             a = 2 * pi * i / NSYM
             d = X * cos(a) + Z * sin(a)
-            bx(b, F(0.036) + d * 0.19, d * 0.115, 0.04, 0.014, bn, GREY, up=Y, mat=WHEELM, n=8, e=4)
-            rivet(b, F(0.052) + d * 0.25, Y * sy, bn, r=0.016, mat=WHEELM)
+            bx(b, F(0.040) + d * 0.19 * KR, d * 0.125 * KR, 0.05, 0.018, bn, GREY_L, up=Y, mat=WHEELM, n=8, e=4)
+            rivet(b, F(0.060) + d * 0.25 * KR, Y * sy, bn, r=0.02, mat=WHEELM)
             a2 = a + pi / NSYM
-            rivet(b, F(0.07) + (X * cos(a2) + Z * sin(a2)) * 0.07, Y * sy, bn, r=0.014, col=GREY_D, mat=WHEELM)
-        cy(b, F(0.05), Y * 0.03, 0.105, bn, GREY_L, up=X, mat=WHEELM, n=20, capk=0.08)
+            rivet(b, F(0.085) + (X * cos(a2) + Z * sin(a2)) * 0.08, Y * sy, bn, r=0.016, col=GREY_D, mat=WHEELM)
+            rivet(b, F(0.025) + (X * cos(a2) + Z * sin(a2)) * 0.29 * KR, Y * sy, bn, r=0.018, mat=WHEELM)   # rim bolts between the spokes
+        cy(b, F(0.06), Y * 0.035, 0.125, bn, GREY_L, up=X, mat=WHEELM, n=20, capk=0.08)
+        cy(b, F(0.10), Y * 0.02, 0.06, bn, GREY, up=X, mat=WHEELM, n=12)
 
 def build_rear(b, s):
     """A rear wheel and its fender: an angular yellow arch with a hazard-striped front apron."""
@@ -252,16 +261,16 @@ def build_rear(b, s):
     sfx = '.L' if s > 0 else '.R'
     wh, fd = 'wheel' + sfx, 'fender' + sfx
     bone(wh, RH, RH + Y * 0.25, 'root', s)
-    bone(fd, V((RH.x, 0.52, 0.96)), V((RH.x, 0.82, 0.96)), 'hull', s)
+    bone(fd, V((RH.x, RH.y - 0.25, RW + 0.5)), V((RH.x, RH.y + 0.05, RW + 0.5)), 'hull', s)
     wheel(b, RH, WR, wh, faces=(1,))
-    cy(b, RH - Y * (WR + 0.02), Y * 0.03, 0.14, 'hull', GREY)           # inner hub carrier
+    cy(b, RH - Y * (WR + 0.02), Y * 0.03, 0.18, 'hull', GREY)           # inner hub carrier
     FW = WR + 0.05
-    F = lambda dx, dz, y=0.0: RH + V((dx, y, dz))
+    F = lambda dx, dz, y=0.0: RH + V((dx * KF, y, dz * KF))
     # the arch is a polygon: front apron, flat crown, long sloped tail
     prof = [F(0.56, 0.12), F(0.50, 0.40), F(0.30, 0.565), F(-0.30, 0.565), F(-0.56, 0.42), F(-0.68, 0.24)]
-    P(b, prof, [(0.045, FW)] * len(prof), fd, YEL, up=Y, e=7, n=20, bev=0.3, hard=20)
+    P(b, prof, [(0.055, FW)] * len(prof), fd, YEL, up=Y, e=7, n=20, bev=0.3, hard=20)
     for y in (FW - 0.02, -FW + 0.02):                                   # side skirts: the fender is a box, not a bent sheet
-        P(b, [RH + (p - RH) * 0.86 + Y * y for p in prof], [(0.085, 0.02)] * len(prof), fd, YEL if y > 0 else YEL_D, up=Y, e=6, n=12)
+        P(b, [RH + (p - RH) * 0.86 + Y * y for p in prof], [(0.11, 0.025)] * len(prof), fd, YEL if y > 0 else YEL_D, up=Y, e=6, n=12)
     # hazard stripes on the front slope: strips with shifted stripes make diagonals
     NS = 6
     nf = V((0.165, 0, 0.20)).normalized()
@@ -271,11 +280,11 @@ def build_rear(b, s):
         stripe = lambda t, th, co, j=j: BLK if floor(t * 3.0 + j * 0.34) % 2 else YEL_L
         b.tube([p0 + Y * y, p1 + Y * y], [(0.012, (FW - 0.03) / NS)] * 2, fd, stripe, up=Y, e=8, n=8, capk=0.1, k=13)
     # hazard panel on the outer face of the apron, as on the game picture
-    P(b, [F(0.555, 0.14, FW), F(0.50, 0.38, FW)], [(0.05, 0.012)] * 2, fd, hazard((1, 0, 1), 0.11), up=Y, e=6, n=24, bev=0, k=14)
-    bx(b, F(-0.36, 0.60), X * 0.09, 0.13, 0.012, fd, GREY, mat=METAL)                         # grey plate on the crown's rear
+    P(b, [F(0.555, 0.14, FW), F(0.50, 0.38, FW)], [(0.065, 0.014)] * 2, fd, hazard((1, 0, 1), 0.13), up=Y, e=6, n=24, bev=0, k=14)
+    bx(b, F(-0.36, 0.60) + Z * 0.012, X * 0.11, 0.20, 0.014, fd, GREY, mat=METAL)                         # grey plate on the crown's rear
     for dx in (-0.43, -0.29):
         for y in (-0.10, 0.10):
-            rivet(b, F(dx, 0.615, y), Z, fd, r=0.018)
+            rivet(b, F(dx, 0.615, y * 1.6) + Z * 0.014, Z, fd, r=0.02)
     for dx, dz in ((0.24, 0.57), (-0.22, 0.57), (0.52, 0.20), (-0.60, 0.33)):
         rivet(b, F(dx, dz, FW + 0.005), Y, fd, r=0.022)
     glow(b, F(-0.70, 0.23), (0, FW - 0.06, 0), 0.008, 0.03, fd, up=(1, 0, 0.5))                # tail light on the fender's tip
@@ -287,26 +296,26 @@ def build_fork(b):
     bone('fork', FH, PV, 'root')
     wheel(b, FH, WF, 'wheel.F')
     fk = 'fork'
-    yo = WF + 0.075
+    yo = WF + 0.085
     dr = (PV - FH).normalized()
     up = dr.cross(Y).normalized()
     for s in (1, -1):
         b.side = s
         A = lambda t, u=0.0, y=0.0: FH.lerp(PV, t) + up * u + Y * (yo + y)
-        P(b, [A(-0.04), A(0.30), A(0.70), A(1.0)], [(0.085, 0.035), (0.07, 0.03), (0.075, 0.03), (0.10, 0.035)], fk, BRONZE, up=Y, e=5,
+        P(b, [A(-0.04), A(0.30), A(0.70), A(1.0)], [(0.11, 0.045), (0.09, 0.04), (0.10, 0.04), (0.13, 0.045)], fk, BRONZE, up=Y, e=5,
           n=14)
-        bx(b, A(0.50, 0, 0.032), dr * 0.16, 0.03, 0.006, fk, BRONZE_D, up=Y, n=8, e=4)        # lightening slot
-        cy(b, A(0.0, 0, 0.03), Y * 0.035, 0.115, fk, BRONZE, n=18)                             # hub cap
-        cy(b, A(0.0, 0, 0.07), Y * 0.02, 0.06, fk, GREY_L)
-        cy(b, A(1.0, 0, 0.045), Y * 0.03, 0.125, fk, BRONZE, n=18)                             # pivot disc
-        bx(b, A(1.0, 0, 0.08), dr * 0.07, 0.016, 0.008, fk, GREY_D, up=Y, mat=METAL, n=8, e=4)
+        bx(b, A(0.50, 0, 0.042), dr * 0.18, 0.04, 0.006, fk, BRONZE_D, up=Y, n=8, e=4)        # lightening slot
+        cy(b, A(0.0, 0, 0.04), Y * 0.04, 0.15, fk, BRONZE, n=18)                             # hub cap
+        cy(b, A(0.0, 0, 0.09), Y * 0.02, 0.08, fk, GREY_L)
+        cy(b, A(1.0, 0, 0.055), Y * 0.035, 0.17, fk, BRONZE, n=18)                             # pivot disc
+        bx(b, A(1.0, 0, 0.095), dr * 0.09, 0.016, 0.008, fk, GREY_D, up=Y, mat=METAL, n=8, e=4)
         # shock strut: from a lug on the blade up under the cheek plate
-        lo, hi = A(0.34, -0.05, 0.03), V((0.80, yo + 0.01, 0.92))
-        cy(b, lo, Y * 0.04, 0.05, fk, GREY)
-        cy(b, lo.lerp(hi, 0.30), (hi - lo) * 0.30, 0.026, fk, STEEL_L)
-        cy(b, lo.lerp(hi, 0.78), (hi - lo) * 0.24, 0.05, fk, BRONZE)
+        lo, hi = A(0.34, 0.07, 0.04), V((0.84, yo + 0.03, 1.08))
+        cy(b, lo, Y * 0.04, 0.065, fk, GREY)
+        cy(b, lo.lerp(hi, 0.30), (hi - lo) * 0.30, 0.034, fk, STEEL_L)
+        cy(b, lo.lerp(hi, 0.78), (hi - lo) * 0.24, 0.065, fk, BRONZE)
     b.side = 1
-    cy(b, FH, Y * (yo + 0.02), 0.045, fk, GREY_D)                                              # axle
+    cy(b, FH, Y * (yo + 0.02), 0.055, fk, GREY_D)                                              # axle
 
 def build_gun(b):
     """Napalm emitter: receiver in the gun bay, a long barrel with a vented muzzle shroud, pilot flame."""
@@ -332,12 +341,12 @@ def build_gun(b):
         o = Y * cos(a) + Z * sin(a)
         for d in (1.07, 1.17):
             b.blob(A(d) + o * 0.077, X * 0.03, 0.03, 0.008, nz, BLK, up=o, n=6, k=4, mat=METAL)
-    # pilot line under the barrel with its small flame
-    b.tube([A(0.40, -0.085, 0.03), A(0.80, -0.095, 0.03), A(1.24, -0.10, 0.03), A(1.30, -0.09, 0.03), A(1.31, -0.06, 0.03)],
+    # pilot line beside the barrel (the front tyre runs right under it) with its small flame
+    b.tube([A(0.40, -0.03, 0.085), A(0.80, -0.03, 0.095), A(1.24, -0.03, 0.10), A(1.30, -0.03, 0.09), A(1.31, -0.03, 0.06)],
            [0.013] * 5, lambda t, co: [('gun', 1.0)] if t < 0.1 else [('nozzle', 1.0)], COPPER, k=14, n=8, mat=METAL)
-    b.tube([A(1.312, -0.055, 0.03), A(1.325, -0.03, 0.03), A(1.335, 0.0, 0.03)], [0.016, 0.013, 0.002], nz, FIRE, n=8, k=6, mat=FLAMEM)
+    b.tube([A(1.312, -0.03, 0.055), A(1.325, -0.03, 0.03), A(1.335, -0.03, 0.0)], [0.016, 0.013, 0.002], nz, FIRE, n=8, k=6, mat=FLAMEM)
 
-ANTS = ((-0.02, 0.30, 1.28, 0.46), (-0.12, -0.36, 1.28, 0.36), (0.10, -0.14, 1.31, 0.30))    # x, y, z of the foot, length
+ANTS = ((-0.02, 0.34, 1.28, 0.46), (-0.12, -0.40, 1.28, 0.36), (0.10, -0.16, 1.31, 0.30))    # x, y, z of the foot, length
 
 def build_antennas(b):
     b.side = 1
@@ -350,7 +359,12 @@ def build_antennas(b):
 def build(b):
     build_hull(b)
     build_deck(b)
+    for v in b.bm.verts:           # widen the hull and the deck
+        v.co.y *= WY
+    n0 = len(b.bm.verts)
     build_gun(b)
+    for v in list(b.bm.verts)[n0:]:    # a heavier emitter
+        v.co = G0 + (v.co - G0) * GS
     for s in (1, -1):
         build_tank(b, s)
     build_antennas(b)
@@ -423,14 +437,14 @@ def attack(f):
     x = RW * ang
     fk, scales = {}, {}
     fk['root'] = (Ry(0.0), (x, 0, 0))
-    pitch = d(4.5) * dip + d(0.5) * sk
+    pitch = d(3.0) * dip + d(0.4) * sk
     hull_pose(fk, scales, pitch, (0.05 * dip - 0.03 * on + 0.006 * sk2, 0, -0.015 * dip + 0.004 * sk))
     fk['wheel.F'] = (Ry(ang),)
     for s, sfx in SFX:
         fk['wheel' + sfx] = (Ry(ang),)
         fk['fender' + sfx] = (Ry(d(3.0) * late + d(1.0) * sk2 * s),)
         fk['tank' + sfx] = (Ry(d(3.5) * late + d(0.8) * sk) @ Rx(d(1.0) * sk2 * s),)
-    fk['gun'] = (Ry(-pitch + d(0.5) * sk2),)                       # the emitter stays level while the nose dips
+    fk['gun'] = (Ry(-1.9 * pitch + d(0.5) * sk2),)                 # the emitter lifts while the nose dips: its shroud clears the tyre
     fk['nozzle'] = (Ry(0.0), (-0.12 * draw + 0.20 * out - 0.015 * sk2, 0, 0))
     scales['nozzle'] = 1 + 0.22 * curve([(6, 0, 's'), (7.5, 1, 'i'), (10, 0, 'o')], f)
     for i in range(len(ANTS)):
@@ -566,10 +580,11 @@ unitkit.aim = aim
 UNIT = dict(
     slug='napalm_wheeler',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/napalm_wheeler_idle.png',
-    describe='a low yellow and blue armoured three-wheeled combat trike (one big front wheel on a bronze fork, two big rear wheels under hazard-striped fenders) with two grey steel fuel tanks lying on its rear deck, cyan headlights and one long flamethrower barrel pointing forward from its nose',
+    describe='a chunky yellow and blue armoured three-wheeled combat trike with very large fat knobbly tyres (one front wheel on a bronze fork, two rear wheels under hazard-striped yellow fenders) with two grey steel fuel tanks lying on its rear deck, cyan headlights and one long flamethrower barrel pointing forward from its nose',
     paint_style='worn yellow and blue armour plates with chipped edges and rivets, yellow and black hazard stripes, dark grey gunmetal frame and steel tanks with rusty straps, bronze fork, black rubber tyres with chunky tread, glowing cyan lights.',
     materials=MATS,
     build=build,
+    frame=((0.15, 0, 0.75), 3.5),
     limb_bones=('wheel', 'fender', 'fork'),
     legs=[],
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=TRAVEL),
