@@ -156,6 +156,8 @@ def build_arm(b, s):
     ubone(ua, SH, EL, 'torso', s)
     ubone(fa, EL, EL + GD * 0.5, ua, s)
     ubone(ba, EL + GD * 0.5, EL + GD * MUZ, fa, s)
+    # mark for the game: where the shell leaves (the front face of the muzzle ring) and its direction
+    ubone('fx_muzzle' + sfx, EL + GD * (MUZ + 0.004), EL + GD * (MUZ + 0.104), ba, s)
     ubone(dr, EL - GD * 0.30 + V((0, 0.3, 0)), EL + GD * 0.14 + V((0, 0.3, 0)), fa, s)
     # pauldron: hazard band next to the body, navy dome, grey trim
     PC = V((0.10, 0, 2.46))
@@ -385,6 +387,20 @@ def fx_trails():
             out.append(dict(seg=shell(sfx, across, 0.085), window=(t0 - 7, t0 + 8), reach=1.0, sparks=0.12 if across[2] else 0, fade=6.0))
             out.append(dict(seg=shell(sfx, across, 0.17), window=(t0 - 7, t0 + 8), reach=1.0, sparks=0, fade=1.6, color=(0.8, 1.0, 1.0)))
     return out
+
+def _unkeyed_marks(bake):
+    """The `fx_` bones are marks for the game (docs/media/effects-3d.md, 3.1) and carry no animation, but the kit
+    keys every bone of the skeleton: their curves are removed from each clip after it is baked."""
+    def wrapped(self, name, *args, **kw):
+        bake(self, name, *args, **kw)
+        for layer in bpy.data.actions[name].layers:
+            for st in layer.strips:
+                for bag in st.channelbags:
+                    for fc in [fc for fc in bag.fcurves if fc.data_path.startswith('pose.bones["fx_')]:
+                        bag.fcurves.remove(fc)
+    return wrapped
+
+Rig.bake = _unkeyed_marks(Rig.bake)
 
 UNIT = dict(
     slug='shock_golem',

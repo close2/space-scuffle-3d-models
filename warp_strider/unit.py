@@ -139,6 +139,8 @@ def build_shoulder(b, s):
     bone(arm, (-0.02, 0.84, 1.86), (0.0, 0.82, 1.60), sh, s)
     bone(gun, GUNC, GUNC + X * 0.5, arm, s)
     bone(bar, GUNC + X * 0.1, GUNC + X * 0.6, gun, s)
+    # mark for the game: where the bolt leaves (the open muzzle between the rails) and its direction
+    bone('fx_muzzle' + sfx, MUZZLE, MUZZLE + X * 0.1, bar, s)
     # pauldron: a dome, nose down like the hull, with a trim band above its lower edge
     ax = V((0.985, 0, -0.17))
     k = 16
@@ -333,6 +335,19 @@ def fx_trails():
             out.append(dict(seg=bolt(off * 0.085), window=(f0, f0 + 4.5), reach=1.0, fade=7.0, sparks=0.3 if i == 0 else 0))  # its trail
     return out
 
+def _unkeyed_marks(bake):
+    """The `fx_` bones are marks for the game (docs/media/effects-3d.md, 3.1) and carry no animation, but the kit
+    keys every bone of the skeleton: their curves are removed from each clip after it is baked."""
+    def wrapped(self, name, *args, **kw):
+        bake(self, name, *args, **kw)
+        for layer in bpy.data.actions[name].layers:
+            for st in layer.strips:
+                for bag in st.channelbags:
+                    for fc in [fc for fc in bag.fcurves if fc.data_path.startswith('pose.bones["fx_')]:
+                        bag.fcurves.remove(fc)
+    return wrapped
+
+Rig.bake = _unkeyed_marks(Rig.bake)
 
 UNIT = dict(
     slug='warp_strider',

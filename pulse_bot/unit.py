@@ -241,6 +241,8 @@ def build_rifle(b):
     r = 'rifle'
     m0 = len(b.bm.verts)
     bone(r, G0, MUZZLE, 'hand.R', -1)
+    # mark for the game: where the bolt leaves (the front face of the muzzle cap) and its direction
+    bone('fx_muzzle', G0 + AD * 0.812 * QR, G0 + AD * (0.812 * QR + 0.1), r, -1)
     bx(b, FIST + AF * 0.03, AF * 0.10, 0.03, 0.038, r, RUST, up=AD, mat=METAL)                     # grip
     P(b, [G0 - AD * 0.14, G0 + AD * 0.0, G0 + AD * 0.30], [(0.05, 0.065), (0.055, 0.085), (0.055, 0.08)], r, GUN, up=AF, mat=METAL)
     bx(b, G0 - AD * 0.17, AD * 0.035, 0.045, 0.075, r, GREY_D, up=AF, mat=METAL)                     # butt pad
@@ -446,6 +448,20 @@ def trails():
         for perp in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             out.append(dict(seg=bolt(i, perp), window=(f0 - 2.0, f0 + 4.5), reach=1.0, sparks=0, fade=3.0))
     return out
+
+def _unkeyed_marks(bake):
+    """The `fx_` bones are marks for the game (docs/media/effects-3d.md, 3.1) and carry no animation, but the kit
+    keys every bone of the skeleton: their curves are removed from each clip after it is baked."""
+    def wrapped(self, name, *args, **kw):
+        bake(self, name, *args, **kw)
+        for layer in bpy.data.actions[name].layers:
+            for st in layer.strips:
+                for bag in st.channelbags:
+                    for fc in [fc for fc in bag.fcurves if fc.data_path.startswith('pose.bones["fx_')]:
+                        bag.fcurves.remove(fc)
+    return wrapped
+
+Rig.bake = _unkeyed_marks(Rig.bake)
 
 UNIT = dict(
     slug='pulse_bot',
