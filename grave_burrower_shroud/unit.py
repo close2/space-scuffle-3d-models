@@ -1,6 +1,7 @@
 """Grave Wyrm Shroud (crimson coven morph stage): a gargoyle fiend lengthening into a wyrm, reared in an S and
 bound in burial bandages, chains, spiked collars, red belts and bones. Immobile: clips are Idle (loop) and
-Hatch (the bandages of the reared part split along both flanks and peel away from the horned skull-headed wyrm).
+Hatch (the bandages of the reared part split along both flanks and peel away from the Grave Burrower inside: a
+bone wyrm of dark plates, pale spines and a horned skull, kept shrunk inside the wraps until they burst).
 Run: ../kit/unit.sh grave_burrower_shroud nopaint stills quick"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
@@ -9,22 +10,27 @@ from math import exp, atan2, floor
 
 MATS = [
     dict(name='Cloth', rough=0.9, coat=0.0),
-    dict(name='Scale', rough=0.4, coat=0.5),
+    dict(name='WyrmPlate', color=L(0.25, 0.23, 0.24), rough=0.42, coat=0.3, metallic=0.4, emit=0.08),
     dict(name='Glow', color=L(0.85, 0.10, 0.06), emit=1.1, rough=0.4),
     dict(name='Leather', rough=0.6, coat=0.1),
     dict(name='Bone', rough=0.4, coat=0.3),
     dict(name='Metal', rough=0.38, coat=0.3, metallic=0.5),
+    # constant colours: the kit never paints these, so the wyrm and the wraps' lining need no atlas texels
+    dict(name='WyrmPlateDark', color=L(0.11, 0.10, 0.10), rough=0.45, coat=0.3, metallic=0.3, emit=0.08),
+    dict(name='WyrmBone', color=L(0.70, 0.61, 0.42), rough=0.55, coat=0.15, emit=0.08),
+    dict(name='WyrmIvory', color=L(0.82, 0.75, 0.56), rough=0.55, coat=0.15, emit=0.08),
+    dict(name='WyrmBoneDark', color=L(0.44, 0.35, 0.23), rough=0.55, coat=0.15, emit=0.08),
+    dict(name='DarkRed', color=L(0.26, 0.06, 0.06), rough=0.7, coat=0.1, emit=0.08),
+    dict(name='ClothInner', color=L(0.21, 0.17, 0.14), rough=0.95, coat=0.0, emit=0.08),
 ]
-CLOTH, SCALE, GLOWM, LEATHER, BONEM, METAL = range(6)
+CLOTH, WPLATE, GLOWM, LEATHER, BONEM, METAL, WPLATED, WBONE, WIVORY, WBONED, DARKRED, CLOTHIN = range(12)
 
 C_LIGHT, C_SHADE, C_DARK = L(0.68, 0.61, 0.47), L(0.48, 0.42, 0.32), L(0.17, 0.13, 0.11)
 C_MID = L(0.43, 0.37, 0.28)
-C_WARM, C_STAIN, C_INNER = L(0.60, 0.51, 0.37), L(0.70, 0.20, 0.13), L(0.40, 0.21, 0.16)
+C_WARM, C_STAIN = L(0.60, 0.51, 0.37), L(0.70, 0.20, 0.13)
 RED, RED_D = L(0.62, 0.17, 0.15), L(0.40, 0.09, 0.09)
 STEEL, STEEL_L, STEEL_D = L(0.31, 0.32, 0.36), L(0.62, 0.64, 0.70), L(0.19, 0.20, 0.23)
 IVORY, IVORY_D = L(0.97, 0.91, 0.72), L(0.74, 0.62, 0.42)
-SCALE_D, SCALE_V, PLATE = L(0.20, 0.13, 0.22), L(0.40, 0.13, 0.17), L(0.62, 0.56, 0.46)
-SKULL, SKULL_D, EMBER = L(0.72, 0.66, 0.52), L(0.47, 0.39, 0.28), L(0.62, 0.11, 0.07)   # unpainted inner parts, matched to the paint
 
 # ------------------------------------------------------------------ the body's centre line
 # (x, y, z, radius): tail tip front right, a loop on the ground (right, behind, left, front), then the reared
@@ -119,11 +125,6 @@ def W(q, side):
     s = 'F' if side > 0 else 'N'
     return [('tail', tl), ('coil', (1 - a) * (1 - tl)), ('shBody' + s, a * (1 - n)), ('shNeck' + s, a * n)]
 
-def WC(q):
-    """Skin weights of the wyrm inside."""
-    a, n, h = ss(8.6, 9.4, q), ss(12.0, 13.0, q), ss(15.0, 15.6, q)
-    return [('coil', 1 - a), ('body', a * (1 - n)), ('neck', a * n * (1 - h)), ('head', a * n * h)]
-
 def rigid(q, th):
     w = W(q, side_of(q, th))
     return lambda t, co: w
@@ -170,11 +171,13 @@ def cloth(q, th, co, edge=1.0):
     d = min((V(co) - p).length for p in TEAR_P)
     return mix(c, C_STAIN, 0.85 * ss(0.15, 0.04, d))
 
-def inner(q, th):
-    """Inside of the wraps (no paint view sees it): dim blood-stained turns."""
-    f, n = band_phase(q, th)
-    c = mix(C_INNER, mix(C_MID, C_STAIN, 0.35), 0.35 + 0.3 * (n % 2))
-    return mix(c, C_DARK, 0.75 * ss(0.55, 0.85, f))
+def inner(q, th, u):
+    """Inside of the wraps: dark stained cloth with patches of dried blood, and blood-soaked where it shows in an
+    open tear (constant materials, no paint). u: 0..1 across the half, seam to seam."""
+    g1, g2 = gaps(q)
+    if max(g1, g2) > 0.06 and abs(u - 0.5) > 0.4:
+        return DARKRED
+    return DARKRED if sin(q * 5.3 + 0.7) * sin(2 * th + 1.9 * q) > 0.6 else CLOTHIN
 
 def build_wraps(b):
     for q, dth, ln, sl in TEARS:
@@ -199,8 +202,10 @@ def build_wraps(b):
             return cloth(q, th(u, q), co, e)
         w = (lambda t, co, s=s: W(qv(t), s))
         patch(b, lambda u, v: SP(qv(v), th(u, qv(v))), 9, 76, col, w, CLOTH, size=(0.9, 4.4))
-        patch(b, lambda u, v: SP(qv(v), th(u, qv(v)), -0.022), 4, 30, lambda u, v, co: inner(qv(v), th(u, qv(v))), w, CLOTH,
-              size=(0.45, 2.2))
+        # the lining reaches to the middle of each seam, so an open tear shows stained cloth, not the hollow inside
+        thi = lambda u, q, s=s: th0(q) + (0 if s > 0 else pi) + u * pi
+        patch(b, lambda u, v: SP(qv(v), thi(u, qv(v)), -0.022), 10, 48, lambda u, v, co: C_DARK, w,
+              lambda u, v: inner(qv(v), thi(u, qv(v)), u), size=(0.45, 2.2))
     for (q, dth, ln, sl), c in zip(TEARS, TEAR_P):
         th = th_of(q, CAMV) + dth
         n, t = nrm(q, th), C(q)[1]
@@ -215,80 +220,135 @@ def build_wraps(b):
                rigid(q, th), lambda t, th_, co: mix(C_MID, C_DARK, 0.2 + 0.6 * t), up=n, n=6, k=5, capk=2.0, mat=CLOTH)
 
 # ------------------------------------------------------------------ the wyrm inside
+# A simplified Grave Burrower (proportions and colours from ../grave_burrower/unit.py): shingled dark plates over a
+# bone belly, pale spines along the back and both flanks, a horned skull with glowing eyes and a toothed jaw.
+# It takes no paint (constant-colour materials) and its charts stay out of the atlas (see build). It is modelled
+# at full size and then shrunk onto its bones (shrink), so the rest pose hides it; Hatch scales the bones back up.
+QW0, QW1, NWB = 8.3, 15.4, 10
+WB = ['w%d' % i for i in range(NWB)]
+S_HID, S_HEAD = 0.56, 0.42        # size of the body and of the skull in the rest pose, hidden in the wraps
+C_PLATE, C_PLATE_D, C_BONE, C_IVORY, C_BONE_D = L(0.25, 0.23, 0.24), L(0.11, 0.10, 0.10), L(0.76, 0.66, 0.44), L(0.88, 0.80, 0.58), L(0.46, 0.36, 0.22)
+C_BLOOD = L(0.26, 0.06, 0.06)
+
 def dorsal(q):
     return nrm(q, th0(q) + pi)
 
-def build_wyrm(b):
-    """Black-scaled serpent with bone plates down its back and glowing creases between its segments, a horned
-    skull with red eyes and a fanged jaw. Seen through the torn seams; bared by the Hatch clip."""
-    q0, q1 = 8.7, 15.55
+def wq(i):
+    """Where wyrm bone i sits on the centre line."""
+    return QW0 + (i + 0.5) * (QW1 - QW0) / NWB
 
-    def qv(v):
-        return q0 + (q1 - q0) * v
+def WQ(q):
+    """Skin weights of the wyrm's body: the two nearest wyrm bones, so scaling them shrinks it onto its centre line."""
+    x = max(0.0, min(NWB - 1.0, (q - QW0) / (QW1 - QW0) * NWB - 0.5))
+    i = min(int(x), NWB - 2)
+    return [(WB[i], 1 - (x - i)), (WB[i + 1], x - i)]
 
-    def g(q):   # +1 on the swell of a segment, -1 in the crease
-        return sin(arc(q) * 2 * pi / 0.31)
+def q_of(s):
+    """Inverse of arc()."""
+    i = max(1, min(len(TA) - 1, next((k for k, a in enumerate(TA) if a >= s), len(TA) - 1)))
+    return (i - 1 + (s - TA[i - 1]) / (TA[i] - TA[i - 1])) / SUB
 
-    def P(u, v):
-        q = qv(v)
-        p, _, _, _, r = C(q)
-        th = th0(q) + pi + 2 * pi * u
-        plate = ss(1.25, 0.95, abs(2 * pi * u - (2 * pi if u > 0.5 else 0)))
-        return p + nrm(q, th) * r * 0.84 * (1 + 0.05 * g(q) + 0.05 * plate * max(0.0, g(q)))
+# the skull's frame: origin at the head pivot, HA along the snout, HU up (dorsal), HL to the side
+HO = C(Q_HEAD)[0]
+HA = (C(17.6)[0] - HO).normalized()
+HU = (dorsal(16.3) - HA * dorsal(16.3).dot(HA)).normalized()
+HL = HU.cross(HA)
+SKULL = [(0, (0.22, 0.195)), (0.2, (0.33, 0.265)), (0.45, (0.31, 0.24)), (0.68, (0.23, 0.18)), (0.9, (0.195, 0.16)), (1, (0.135, 0.11))]
+JAW0 = radians(6)                 # the jaw's opening in the rest pose
+JD, JF = HA * cos(JAW0) - HU * sin(JAW0), HU * cos(JAW0) + HA * sin(JAW0)
 
-    def col(u, v, co):
-        q = qv(v)
-        plate = ss(1.25, 0.95, abs(2 * pi * u - (2 * pi if u > 0.5 else 0)))
-        c = mix(mix(SCALE_V, SCALE_D, 0.5 + 0.5 * g(q)), mix(IVORY_D, PLATE, 0.5 + 0.5 * g(q)), plate)
-        return mix(c, EMBER, ss(-0.6, -0.9, g(q)))
-    patch(b, P, 10, 64, col, lambda t, co: WC(qv(t)), lambda u, v: GLOWM if g(qv(v)) < -0.9 else SCALE,
-          ring=True, size=(1.5, 3.6))
-    for i in range(13):   # short spines down the back
-        q = 9.6 + i * 0.47
-        p, t, _, _, r = C(q)
-        d = dorsal(q)
-        w = WC(q)
-        cone(b, p + d * r * 0.8, p + d * (r * 0.8 + 0.10) - t * 0.07, 0.035, lambda t_, co, w=w: w, SKULL, SKULL_D, BONEM)
-    # skull, jaw and throat, in the head's own section frame: d = dorsal (the front of the hanging head)
-    def sect(q, off, a, bb, ph):
-        p, t, _, _, r = C(q)
-        d = dorsal(q)
+def sk(t, y=0.0, z=0.0):
+    """Point of the skull: t along its axis (0 back, 1 snout tip), y to the side, z above the axis."""
+    return HO + HA * (-0.08 + 1.18 * t) + HL * y + HU * (0.05 + z)
+JH = sk(0.2, 0, -0.27)            # jaw hinge
+
+def build_wyrm_body(b):
+    a0, a1 = arc(QW0), arc(QW1)
+    m = round((a1 - a0) / 0.24)
+
+    def pm(t, th):
+        sn = sin(th)
+        if sn > 0.2:
+            return WPLATE if t < 0.67 else WPLATED
+        if sn > -0.5:
+            return WPLATED
+        return WBONE if t < 0.67 else WBONED
+    for i in range(m):
+        sa, sb = a0 + (a1 - a0) * i / m, a0 + (a1 - a0) * (i + 1) / m
+        qa, qb = q_of(sa - 0.03), q_of(sb + 0.06)
+        qs = [qa + (qb - qa) * j / 3 for j in range(4)]
+        # every ring is one shingle: wider at its rear lip, tucked under the lip of the one in front
+        rad = [(C(q)[4] * 0.70 * (1.10 - 0.15 * j / 3), C(q)[4] * 0.64 * (1.10 - 0.15 * j / 3)) for j, q in enumerate(qs)]
+        b.tube([C(q)[0] for q in qs], rad, lambda t, co, qa=qa, qb=qb: WQ(qa + (qb - qa) * t),
+               lambda t, th, co: C_PLATE if sin(th) > 0.2 else C_PLATE_D if sin(th) > -0.5 else C_BONE,
+               n=14, e=2.2, up=dorsal((qa + qb) / 2), capk=0.25,
+               mod=lambda t, th: 1 + 0.16 * ss(0.24, 0.36, sin(th)) * (1 - 0.5 * t), mat=pm)
+        qm = q_of(sa + (sb - sa) * 0.3)
+        p, t, _, _, r = C(qm)
+        r, d, w, g = r * 0.70, dorsal(qm), WQ(qm), ss(QW0, QW1, qm)
         lat = t.cross(d)
-        return p + d * r * off + lat * r * a * cos(ph) + d * r * bb * sin(ph)
+        wf = lambda t_, co, w=w: w
+        tip = lambda t_, th: WBONE if t_ < 0.5 else WIVORY
+        dr = (d - t * 0.55).normalized()                         # the crest down the middle of the back
+        cone(b, p + d * r * 0.95 - dr * 0.03, p + d * r * 0.95 + dr * (0.17 + 0.08 * g), 0.05, wf, C_BONE, C_IVORY, tip)
+        for sg in (1, -1):                                       # a spine at each edge of the back plate
+            nf = (d * 0.42 + lat * sg * 0.91).normalized()
+            dr = (nf - t * 0.55).normalized()
+            cone(b, p + nf * r - dr * 0.03, p + nf * r + dr * 0.24, 0.05, wf, C_BONE, C_IVORY, tip,
+                 bulge=p + nf * (r + 0.03) + dr * 0.12)
+            if qm > 10.4:                                        # a rib clawing round the belly of the reared part
+                pts = [p + (d * cos(a_) + lat * sg * sin(a_)) * r * l - t * 0.03 * k
+                       for k, (a_, l) in enumerate(((1.66, 1.0), (2.1, 1.07), (2.5, 1.10), (2.85, 1.24)))]
+                b.tube(pts, [0.045, 0.045, 0.034, 0.005], wf, C_IVORY, n=5, capk=1.5, mat=WIVORY)
 
-    def prof(q, qa, qb, sharp=0.55):
-        return max(0.03, sin(pi * max(0.0, min(1.0, (q - qa) / (qb - qa))) ** 0.8)) ** sharp
-    sa, sb = 15.25, 17.92
-    patch(b, lambda u, v: sect(sa + (sb - sa) * v, 0.30, 0.74 * prof(sa + (sb - sa) * v, sa, sb), 0.50 * prof(sa + (sb - sa) * v, sa, sb), 2 * pi * u),
-          12, 14, lambda u, v, co: mix(mix(SKULL, SKULL_D, ss(0.1, -0.8, sin(2 * pi * u))), SCALE_D,
-                                       0.85 * exp(-(((v - 0.40) / 0.09) ** 2 + ((abs(cos(2 * pi * u)) - 0.85) / 0.3) ** 2))),
-          'head', BONEM, ring=True, size=(1.2, 0.8))
-    ja, jb = 16.0, 17.8
-    patch(b, lambda u, v: sect(ja + (jb - ja) * v, -0.50, 0.58 * prof(ja + (jb - ja) * v, ja - 0.5, jb), 0.20 * prof(ja + (jb - ja) * v, ja - 0.5, jb), 2 * pi * u),
-          10, 8, lambda u, v, co: mix(SKULL, SKULL_D, ss(0.3, -0.8, sin(2 * pi * u))), 'jaw', BONEM, ring=True, size=(0.8, 0.5))
-    patch(b, lambda u, v: sect(16.0 + 1.5 * v, -0.18, 0.5 * prof(16.0 + 1.5 * v, 15.5, 17.6), 0.15, 2 * pi * u),
-          8, 5, lambda u, v, co: EMBER, 'head', GLOWM, ring=True, size=(0.6, 0.4))
-    r = C(16.3)[4]
+def build_wyrm_head(b):
+    hv = lambda x, y, z: HA * x + HL * y + HU * z
+    b.tube([sk(t) for t, _ in SKULL], [r for _, r in SKULL], 'head', lambda t, th, co: mix(C_BONE, C_IVORY, ss(-0.1, 0.9, sin(th))),
+           up=HU, k=12, n=14, e=2.6, capk=0.5, mat=lambda t, th: DARKRED if sin(th) < -0.75 else WIVORY if sin(th) > 0.5 else WBONE if sin(th) > -0.2 else WBONED)
+    b.tube([JH - JD * 0.13, JH + JD * 0.28, JH + JD * 0.60, JH + JD * 0.80], [(0.20, 0.09), (0.21, 0.09), (0.16, 0.075), (0.11, 0.055)],
+           'jaw', C_BONE, up=JF, k=8, n=10, e=2.8, capk=0.6,
+           mat=lambda t, th: DARKRED if sin(th) > 0.8 else WBONED if sin(th) < -0.3 else WBONE)
+    b.blob(sk(0.24, 0, -0.17), HA * 0.26, 0.20, 0.15, 'head', C_BLOOD, up=HU, n=8, k=5, mat=DARKRED)   # the gullet
+    b.blob(sk(0.30, 0, 0.245), HA * 0.09, 0.055, 0.025, 'head', C_PLATE, up=HU, n=6, k=4, mat=WPLATE)  # iron diamond on the brow
     for sg in (1, -1):
-        p, t, _, _, _ = C(16.3)
-        d = dorsal(16.3)
-        lat = t.cross(d) * sg
-        b.blob(p + d * r * 0.45 + lat * r * 0.60, t * 0.07, 0.05, 0.05, 'head', L(1.0, 0.3, 0.15), up=lat, n=6, k=4, mat=GLOWM)
-        for q, ln in ((17.15, 0.15), (17.5, 0.11)):   # fangs
-            p, t, _, _, rr = C(q)
-            base = p + dorsal(q) * rr * 0.05 + t.cross(dorsal(q)) * sg * rr * 0.42
-            cone(b, base, base - dorsal(q) * ln + t * 0.02, 0.032, 'head', SKULL, SKULL_D, BONEM)
-        for q in (16.9, 17.3):   # lower teeth
-            p, t, _, _, rr = C(q)
-            base = p - dorsal(q) * rr * 0.38 + t.cross(dorsal(q)) * sg * rr * 0.36
-            cone(b, base, base + dorsal(q) * 0.08, 0.026, 'jaw', SKULL, SKULL_D, BONEM)
-        # horns swept back along the neck; their tips lift the bandages behind the head
-        pts = []
-        for q, o, a in ((15.75, 0.55, 0.50), (15.2, 0.74, 0.60), (14.75, 0.80, 0.56), (14.45, 0.84, 0.48)):
-            p, t, _, _, rr = C(q)
-            pts.append(p + dorsal(q) * rr * o + t.cross(dorsal(q)) * sg * rr * a)
-        b.tube(pts, [0.065, 0.055, 0.035, 0.008], 'head', lambda t_, th, co: mix(IVORY_D, SCALE_D, 0.25 + 0.5 * (sin(t_ * 22) > 0)),
-               n=6, k=7, capk=1.5, mat=BONEM)
+        ec = sk(0.46, sg * 0.235, 0.09)                                              # socket, glowing eye, brow
+        b.blob(ec, HA * 0.13, 0.09, 0.10, 'head', C_PLATE_D, up=HU, n=8, k=5, mat=WPLATED)
+        b.blob(ec + hv(0.012, sg * 0.058, 0), HA * 0.075, 0.052, 0.068, 'head', L(1.0, 0.3, 0.15), up=HU, n=8, k=5, mat=GLOWM)
+        b.blob(ec + hv(-0.013, -sg * 0.04, 0.125), hv(0.19, 0, -0.058), 0.055, 0.036, 'head', C_IVORY, up=HU, n=8, k=5, e=2.6, mat=WIVORY)
+        b.blob(sk(0.91, sg * 0.07, 0.125), HA * 0.075, 0.045, 0.05, 'head', C_PLATE_D, up=HU, n=6, k=4, mat=WPLATED)     # nostril
+        b.blob(sk(0.24, sg * 0.29, -0.045), hv(0.11, 0, -0.025), 0.065, 0.08, 'head', C_PLATE_D, up=HU, n=6, k=4, mat=WPLATED)   # cheek hollow
+        b.blob(sk(0.39, sg * 0.05, 0.235), hv(0.05, sg * 0.03, 0), 0.014, 0.014, 'head', L(1.0, 0.3, 0.15), up=HU, n=5, k=4, mat=GLOWM)   # red cracks
+        b.blob(sk(0.60, sg * 0.25, 0.02), hv(0.05, 0, -0.04), 0.013, 0.013, 'head', L(1.0, 0.3, 0.15), up=HL, n=5, k=4, mat=GLOWM)
+        hb = sk(0.15, sg * 0.17, 0.17)                                               # great horns, swept back and up
+        b.tube([hb + hv(0.03, 0, -0.06), hb + hv(-0.22, sg * 0.09, 0.13), hb + hv(-0.44, sg * 0.16, 0.22), hb + hv(-0.60, sg * 0.20, 0.30)],
+               [0.105, 0.085, 0.055, 0.006], 'head', lambda t, th, co: mix(C_PLATE, C_PLATE_D, t), n=7, k=8, capk=1.5,
+               mat=lambda t, th: WPLATE if t < 0.5 else WPLATED)
+        hb = sk(0.08, sg * 0.26, 0.03)
+        cone(b, hb, hb + hv(-0.38, sg * 0.17, 0.20), 0.06, 'head', C_PLATE, C_PLATE_D, WPLATED, bulge=hb + hv(-0.20, sg * 0.11, 0.07))
+        hb = sk(0.20, sg * 0.27, -0.20)                                              # spike behind the jaw hinge
+        cone(b, hb, hb + hv(-0.28, sg * 0.13, -0.03), 0.045, 'head', C_PLATE, C_PLATE_D, WPLATED)
+        for t, ln, r in ((0.96, 0.24, 0.05), (0.85, 0.17, 0.04), (0.73, 0.15, 0.038), (0.61, 0.14, 0.036), (0.49, 0.12, 0.033)):
+            ra = keyed(SKULL, t)                                                     # upper teeth, fangs in front
+            tb = sk(t, sg * ra[0] * 0.72, -ra[1] * 0.75)
+            cone(b, tb, tb - HU * ln + HA * 0.02, r, 'head', C_BONE, C_IVORY, WIVORY)
+        for t, ln, r, y in ((0.93, 0.17, 0.04, 0.07), (0.78, 0.13, 0.035, 0.11), (0.62, 0.12, 0.032, 0.14), (0.46, 0.11, 0.03, 0.16)):
+            tb = JH + JD * 0.8 * t + JF * 0.03 + HL * sg * y
+            cone(b, tb, tb + JF * ln + JD * 0.015, r, 'jaw', C_BONE, C_IVORY, WIVORY)
+
+def shrink(b, v0):
+    """Shrinks the wyrm (the vertices from v0 on) onto its bones, by exactly what scaling those bones undoes, and
+    reports how far it then stays inside the inner face of the wraps."""
+    worst, n = 1e9, 0
+    for v in list(b.bm.verts)[v0:]:
+        p = V((0, 0, 0))
+        for gi, wgt in v[b.dl].items():
+            name = b.groups[gi]
+            piv = HO if name == 'jaw' else BONES[name][0]
+            p += (piv + (v.co - piv) * (S_HID if name in WB else S_HEAD)) * wgt
+        v.co = p
+        d, i = min(((p - c).length, i) for i, c in enumerate(TP))
+        worst, n = min(worst, TR[i] * 0.955 - 0.022 - d), n + 1
+    print('%s wyrm verts %d, clearance inside the wraps %.3f' % ('UNIT' if worst > 0 else 'WARN', n, worst), flush=True)
 
 # ------------------------------------------------------------------ bindings and trophies
 def band(b, q, c0, c1, mat, w=0.06, thick=0.016, spikes=0, studs=0, tilt=0.0, ph=0.0, slen=0.17):
@@ -419,6 +479,12 @@ def build_bindings(b):
         th = th0(q) + pi + sg * 0.95
         b.blob(SP(q, th, 0.004), C(q)[1] * 0.075, 0.05, 0.012, rigid(q, th), L(1.0, 0.3, 0.15), up=nrm(q, th), n=6, k=4, mat=GLOWM)
 
+# Chart sizes of the former inner worm. The painted atlas was packed with them, so they stay in the chart list as
+# empty rectangles: the bandages, chains and trophies keep their places in tex/atlas.png.
+OLD_INNER = ([(1.5, 3.6)] + [(0.2199115, 0.1787656)] * 13 + [(1.2, 0.8), (0.8, 0.5), (0.6, 0.4)]
+             + [(0.2902453, 0.1427372), (0.2010619, 0.2031675), (0.2010619, 0.1636435), (0.1633628, 0.12212), (0.1633628, 0.12212), (0.408407, 0.8266616)]
+             + [(0.2902453, 0.1427372), (0.2010619, 0.2031675), (0.2010619, 0.1636435), (0.1633628, 0.12212), (0.1633628, 0.12212), (0.408407, 0.8304065)])
+
 def build(b):
     b.side = 1
     bone('root', (0, 0, 0), (0, 0, 0.3), None)
@@ -426,15 +492,24 @@ def build(b):
     bone('tail', C(2.6)[0], C(0.3)[0], 'coil')
     bone('body', C(Q_BODY)[0], C(12.0)[0], 'coil')
     bone('neck', C(Q_NECK)[0], C(14.5)[0], 'body')
-    bone('head', C(Q_HEAD)[0], C(17.5)[0], 'neck')
-    rj = C(16.0)[4]
-    bone('jaw', C(16.0)[0] - dorsal(16.0) * rj * 0.45, C(17.8)[0] - dorsal(17.8) * 0.1, 'head')
+    bone('head', HO, C(17.5)[0], 'neck')
+    bone('jaw', HO + (JH - HO) * S_HEAD, HO + (JH + JD * 0.8 - HO) * S_HEAD, 'head')   # where shrink puts the hinge
     for s in 'FN':
         bone('shBody' + s, C(Q_BODY)[0], C(12.0)[0], 'body')
         bone('shNeck' + s, C(Q_NECK)[0], C(14.5)[0], 'shBody' + s)
+    for i, n in enumerate(WB):   # siblings, not a chain: each is scaled about its own head
+        bone(n, C(wq(i))[0], C(wq(i) + 0.3)[0], 'coil' if wq(i) < Q_BODY else 'body' if wq(i) < Q_NECK else 'neck')
     build_wraps(b)
-    build_wyrm(b)
+    b.charts += [[w, h, []] for w, h in OLD_INNER]
     build_bindings(b)
+    nc = len(b.charts)
+    # a plug of grubby cloth closes the end of the muzzle, which the shrunken skull no longer fills
+    b.blob(C(17.9)[0], C(17.9)[1] * 0.06, 0.118, 0.118, lambda t, co: W(QMAX, 1), C_SHADE, n=8, k=4, mat=WBONED)
+    nv = len(b.bm.verts)
+    build_wyrm_body(b)
+    build_wyrm_head(b)
+    del b.charts[nc:]            # unpainted: these take no room in the atlas
+    shrink(b, nv)
 
 # ------------------------------------------------------------------ clips
 NI, NH, BURST = 48, 24, 9
@@ -451,6 +526,16 @@ def tip(az, ang):
 def out(az, r, z=0.0):
     return V((r * cos(az), r * sin(az), z))
 
+def wscale(g):
+    """Bone scales of the wyrm: g = 0 as in the rest pose, shrunk inside the wraps; 1 full size."""
+    s, h = 1 + (1 / S_HID - 1) * g, 1 + (1 / S_HEAD - 1) * g
+    return dict({n: (s, s, s) for n in WB}, head=(h, h, h))
+
+def jaw_rot(fk, ang):
+    """The jaw opened by `ang` from its rest pose, about the skull's side axis as the bones above have turned it."""
+    R = fk['head'][0] @ fk['neck'][0] @ fk['body'][0]
+    return (Matrix.Rotation(ang, 4, R.to_3x3() @ HL), V((0, 0, 0)))
+
 def idle(f):
     """The bound wyrm breathes: the wrap halves ease apart so the seams open on the glow, the reared neck
     sways and strains a little, the tail tip twitches."""
@@ -465,31 +550,36 @@ def idle(f):
     for s, n in ((1, 'F'), (-1, 'N')):
         fk['shBody' + n] = (Rz(0), DV * s * 0.035 * br)
         fk['shNeck' + n] = (Rn, DV * s * 0.02 * br)
-    return fk, planted, {}
+    fk['jaw'] = jaw_rot(fk, -JAW0)
+    return fk, planted, wscale(0)
 
 def hatch(f):
     """Swell and shudder (0-9); the seams rip and both wrap halves peel down off the reared wyrm like a rind,
-    hinged where they stay bound to the coil (9-19); the bared wyrm rears back, lifts its skull and opens its
-    jaws (10-24). Does not return to the rest pose."""
+    hinged where they stay bound to the coil (9-19); the wyrm swells to its full size as they go (8-12), rears
+    back with its jaws wide (10-15), shakes its head once (17-21) and settles with the skull carried forward and
+    the jaw open, close to the Grave Burrower's rest pose. Does not return to the rest pose."""
     d = radians
     sw = curve([(0, 0, 's'), (8, 1, 's')], f)
     shake = sin(f * 2.6) * sw * (1 if f < 10 else 0)
     peel = curve([(BURST, 0, 's'), (12, 0.3, 'i'), (17, 1, 'i'), (19, 0.94, 'o'), (21, 1, 'i'), (24, 1, 's')], f)
     curl = curve([(BURST + 1, 0, 's'), (19, 1, 's'), (24, 1, 's')], f)
-    rise = curve([(BURST + 1, 0, 's'), (15, 1, 'o'), (20, 0.75, 's'), (24, 0.82, 's')], f)
-    gape = curve([(11, 0, 's'), (15, 1, 'o'), (21, 0.5, 's'), (24, 0.6, 's')], f)
+    grow = curve([(BURST - 1, 0, 's'), (BURST + 3, 1, 'o')], f)
+    rise = curve([(BURST + 1, 0, 's'), (15, 1, 'o'), (19, 0.75, 's'), (24, 0.45, 's')], f)
+    lift = curve([(BURST + 1, 0, 's'), (15, 1, 'o'), (20, 0.5, 's'), (24, 0.3, 's')], f)
+    gape = curve([(11, 0, 's'), (15, 1, 'o'), (20, 0.9, 's'), (24, 0.5, 's')], f)
+    shk = lambda x: sin(2 * pi * (x - 16.5) / 5.0) * ss(16.5, 17.5, x) * ss(21.5, 20.5, x)
     fk = rest()
     Rpre = Ry(d(7) * sw * (1 - ss(9, 11, f)) + d(4) * shake)   # the neck strains against the wraps
     fk['body'] = (Ry(d(3) * shake - d(4) * rise) @ Rx(d(2.5) * sin(f * 2.6 + 1.5) * sw * (1 if f < 10 else 0)), V((0, 0, 0)))
-    fk['neck'] = (Ry(-d(20) * rise) @ Rpre, V((0, 0, 0)))
-    fk['head'] = (Ry(-d(50) * rise), V((0, 0, 0)))
-    fk['jaw'] = (Ry(d(32) * gape), V((0, 0, 0)))
+    fk['neck'] = (Rz(d(9) * shk(f)) @ Ry(-d(20) * rise) @ Rpre, V((0, 0, 0)))
+    fk['head'] = (Rz(d(13) * shk(f - 0.7)) @ Ry(-d(36) * lift), V((0, 0, 0)))
+    fk['jaw'] = jaw_rot(fk, -JAW0 + d(46) * gape)
     fk['tail'] = (Rz(d(14) * sin(f * 0.9) * sw), V((0, 0, 0)))
     hop = 0.12 * sin(pi * min(1.0, max(0.0, (f - BURST) / 6)))
     for s, n, az, A in ((1, 'F', AZ_F, PEEL_F), (-1, 'N', AZ_F + pi, PEEL_N)):
         fk['shBody' + n] = (tip(az, d(A) * peel + d(3) * sw), out(az, (0.085 + 0.02 * sin(f * 2.1)) * sw * (1 - peel) + 0.20 * peel, hop + 0.10 * peel))
         fk['shNeck' + n] = (tip(az, d(CURL) * curl) @ Rpre, DV * s * 0.03 * sw * (1 - curl))
-    return fk, planted, {}
+    return fk, planted, wscale(grow)
 PEEL_F, PEEL_N, CURL = 78, 82, 55
 
 # ------------------------------------------------------------------ burst effect

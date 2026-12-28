@@ -14,7 +14,7 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   `mortar_stag`, `sonic_bat`, `vector_interceptor`, `dread_nosferatu`,
   `crypt_stalker` (two passes), `railgun_crawler`, `shadow_visitor`,
   `twin_soul_avatar` (two passes), `repair_shuttle`.
-- In work: none; the next step is the buildings trial (section 2).
+- In work: none; the buildings (section 2) are being made.
 - Next candidates: none clearly bad. The contact sheets of 2026-12-28 show every unit close to its artwork; what
   remains is in the leftovers below. Checked and fine without a rework: `flying_saucer`, `abomination_behemoth`,
   `necro_mortar`, `blood_spitter`, `rhino_beetle`, the two shrouds named above.
@@ -22,8 +22,6 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   apart from their `Hatch`. Look at the artwork itself before writing a brief: the small side-by-side sheets
   misled twice (`pulse_bot`, `burial_shroud`).
 - Known leftovers:
-  - `grave_burrower_shroud`: its `Hatch` reveals a smooth red-striped worm, which no longer matches the reworked bone
-    wyrm.
   - `ghoul_thrall`: flat pale patches on thighs and shins in `Walk` (faces no paint view sees).
   - `colossus_mech`, `pulse_bot`: backs unpainted.
   - `prismatic_saucer`: the underside is unpainted. After any new `bake`, run the unit's `gemtex` step, which writes
@@ -35,7 +33,9 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
     material, not another modelling pass.
   - Most `Hatch` clips reveal plain inner parts.
 
-## 2. Buildings (trial done: `capacitor_dome`; the other 70 wait for a go-ahead)
+## 2. Buildings (in work since 2026-12-28; brief: `kit/BRIEF_BUILDING.md`)
+
+Done: `capacitor_dome`. In work: `foundry_core_dome`, `plasma_siphon_dome`, `assembly_bay_dome`, `mechanics_lab_dome`.
 
 Every structure of the game needs a 3D model. The list is `assets/catalog/structures.ron` in the game repository
 (52 entries on 2026-12-28, plus the fourth faction's 19 from `faction_derivations.ron`: 71 in all). The
