@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/plasma_siphon_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a round armoured gas extractor building: a riveted dome of navy blue, grey steel and yellow plates under eight grey steel ribs with black-and-yellow hazard plates, a yellow belt band around it, a wide grey vent chimney on a bolted flange on top, glowing magenta plasma tubes that rise from blue pumps with brass collars around its foot and bend into brass ports on the dome, a blue arched door and blue hooded round cyan lamps), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/plasma_siphon_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a round armoured gas extractor building: a riveted dome of navy blue, grey steel and yellow plates under eight grey steel ribs with black-and-yellow hazard plates, a yellow belt band around it, a wide grey vent chimney on a bolted flange on top, glowing magenta plasma tubes that rise from blue pumps with brass collars around its foot and bend into brass ports on the dome, a blue arched door and blue hooded round cyan lamps), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/plasma_siphon_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a round armoured gas extractor building: a riveted dome of navy blue, grey steel and yellow plates under eight grey steel ribs with black-and-yellow hazard plates, a yellow belt band around it, a wide grey vent chimney on a bolted flange on top, glowing magenta plasma tubes that rise from blue pumps with brass collars around its foot and bend into brass ports on the dome, a blue arched door and blue hooded round cyan lamps), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
