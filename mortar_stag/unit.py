@@ -15,7 +15,7 @@ BILE = (0.45, 1.0, 0.06)   # linear: the yellow-green of the bile
 MATS = MATERIALS + [
     dict(name='Bark', rough=0.8, coat=0.0),
     dict(name='Moss', rough=0.95, coat=0.0),
-    dict(name='Hollow', rough=0.8, coat=0.0, emit=0.6, paint=False),   # the glowing inside of the log
+    dict(name='Hollow', rough=0.8, coat=0.0, emit=0.15, paint=False),   # the dim inside of the log
 ]
 BARKM, MOSSM, HOLLOW = 6, 7, 8
 
@@ -31,10 +31,10 @@ def flat_under(t, th):
     return 1.0 if sin(th) > 0 else 1 - 0.35 * sin(th) ** 2
 
 # ------------------------------------------------------------------ body surfaces
-EX0, EX1, EE = 0.03, -1.18, 2.6
-EP = cr([V(k) for k in ((.29, .31), (.34, .39), (.36, .425), (.37, .44), (.365, .43), (.345, .40), (.30, .34), (.21, .24), (.07, .07))], 81)
-PX0, PX1, PE = -0.05, 0.60, 3.0
-PP = cr([V(k) for k in ((.45, .31, .83), (.54, .35, .83), (.53, .32, .81), (.46, .26, .78), (.33, .19, .75))], 41)
+EX0, EX1, EE = 0.03, -1.50, 2.6
+EP = cr([V(k) for k in ((.41, .47), (.48, .58), (.51, .63), (.52, .65), (.515, .63), (.49, .58), (.42, .48), (.30, .33), (.10, .10))], 81)
+PX0, PX1, PE = -0.05, 0.72, 3.0
+PP = cr([V(k) for k in ((.64, .44, .87), (.76, .48, .87), (.74, .44, .85), (.64, .35, .81), (.46, .25, .77))], 41)
 
 def lerp_tab(tab, t):
     u = max(0.0, min(1.0, t)) * (len(tab) - 1)
@@ -44,7 +44,7 @@ def lerp_tab(tab, t):
 def eprof(t):
     """Elytron cross-section at t (0 front .. 1 rear): half width, half height, centre y, centre z."""
     a, b = lerp_tab(EP, t)
-    return a, b, 0.19 * a / 0.37, 0.80 - 0.05 * t * t
+    return a, b, 0.27 * a / 0.52, 0.86 - 0.06 * t * t
 
 def surf(x, y):
     """Height of the back at (x, y): the wing covers behind x = 0, the pronotum in front of it."""
@@ -60,6 +60,14 @@ def surf(x, y):
 def sp(x, y, lift=0.0):
     p = V((x, y, surf(x, y)))
     return p + snorm(x, y) * lift if lift else p
+
+KX, KY = 1.25, 1.42   # decoration coordinates were laid out on a smaller back: dp/dn scale them onto this one
+
+def dp(x, y, lift=0.0):
+    return sp(x * KX, y * KY, lift)
+
+def dn(x, y):
+    return snorm(x * KX, y * KY)
 
 def snorm(x, y):
     h = 0.02
@@ -97,7 +105,7 @@ def drip(b, p, ln, bone_, r=0.011):
 
 def creeper(b, xy, r0, r1, bone_, color, lift=0.012, mat=BARKM, k=None):
     """A root or vine lying on the back along the (x, y) polyline."""
-    pts = [sp(x, y, lift) for x, y in xy]
+    pts = [dp(x, y, lift) for x, y in xy]
     rad = [r0 + (r1 - r0) * i / (len(pts) - 1) for i in range(len(pts))]
     b.tube(pts, rad, bone_, color, n=7, k=k or len(pts) * 4, mat=mat, capk=1.5)
 
@@ -108,7 +116,7 @@ def build_body(b):
     bone('body', (-0.5, 0, 0.78), (0.0, 0, 0.78), 'root')
     bone('pro', (0.0, 0, 0.80), (0.5, 0, 0.80), 'body')
     # underside: ribbed sternites
-    b.tube([(-1.08, 0, 0.66), (-0.8, 0, 0.64), (-0.3, 0, 0.64), (0.02, 0, 0.65)], [(0.12, 0.08), (0.33, 0.16), (0.37, 0.17), (0.33, 0.16)],
+    b.tube([(-1.40, 0, 0.60), (-1.0, 0, 0.56), (-0.4, 0, 0.56), (0.02, 0, 0.58)], [(0.16, 0.10), (0.50, 0.20), (0.56, 0.22), (0.50, 0.20)],
            'body', lambda t, th, co: mix(DK, BRN, 0.35 + 0.4 * sin(t * pi * 6) ** 2), k=26, n=16, e=2.6, mat=BELLYM,
            mod=lambda t, th: 1 + 0.05 * sin(t * pi * 6) ** 2)
     for s in (1, -1):
@@ -129,7 +137,7 @@ def build_body(b):
                mat=lambda t, th: BELLYM if sin(th) < -0.45 else CHITIN)
     b.side = 1
     # scutellum between the wing covers
-    lump(b, sp(-0.06, 0, 0.0), (0.09, 0, 0), 0.07, 0.03, 'body', rim(DK, ORG, 0.5), snorm(-0.06, 0), e=2.6)
+    lump(b, sp(-0.08, 0, 0.0), (0.13, 0, 0), 0.10, 0.04, 'body', rim(DK, ORG, 0.5), snorm(-0.08, 0), e=2.6)
     # pronotum
     ts = [i / 12 for i in range(13)]
     pts = [V((PX0 + (PX1 - PX0) * t, 0, lerp_tab(PP, t)[2])) for t in ts]
@@ -142,48 +150,48 @@ def build_body(b):
     for s in (1, -1):
         b.side = s
         # angular side flange with a pointed corner, and a raised shoulder plate with a bronze rim
-        b.tube([(-0.02, 0.45, 0.83), (0.22, 0.58, 0.86), (0.50, 0.40, 0.79)], [(0.10, 0.03), (0.17, 0.04), (0.05, 0.025)], 'pro',
+        b.tube([(-0.02, 0.64, 0.87), (0.27, 0.78, 0.90), (0.62, 0.56, 0.82)], [(0.13, 0.04), (0.20, 0.05), (0.07, 0.03)], 'pro',
                rim(mix(DK, TEALC, 0.5), ORG, 0.45), up=(0, -0.25, 1), k=11, n=14, e=2.2, bend=-0.15, capk=1.5)
-        b.spine((0.20, 0.68, 0.87), (0.14, 0.84, 0.93), 0.05, 'pro', c0=BRN, c1=ORG)
-        nr = snorm(0.26, 0.27)
-        b.tube([sp(0.04, 0.24, 0.0), sp(0.26, 0.29, 0.025), sp(0.48, 0.20, 0.0)], [(0.12, 0.025), (0.17, 0.035), (0.08, 0.02)], 'pro',
+        b.spine((0.24, 0.92, 0.91), (0.14, 1.16, 0.98), 0.08, 'pro', c0=BRN, c1=ORG)
+        nr = dn(0.26, 0.27)
+        b.tube([dp(0.04, 0.24, 0.0), dp(0.26, 0.29, 0.03), dp(0.48, 0.20, 0.0)], [(0.17, 0.03), (0.24, 0.045), (0.11, 0.025)], 'pro',
                lambda t, th, co: mix(chit(co), ORG, ss(0.6, 0.97, abs(cos(th))) * 0.8), up=nr, k=11, n=14, e=2.8, bend=-0.12, capk=1.4)
         # upright pointed fin at the rear corner of the pronotum
-        f0 = sp(0.02, 0.30, -0.02)
-        b.tube([f0, f0 + V((-0.05, 0.03, 0.14)), f0 + V((-0.14, 0.07, 0.27))], [(0.11, 0.035), (0.08, 0.03), (0.008, 0.008)], 'pro',
+        f0 = dp(0.02, 0.30, -0.02)
+        b.tube([f0, f0 + V((-0.07, 0.04, 0.19)), f0 + V((-0.19, 0.10, 0.36))], [(0.16, 0.045), (0.11, 0.04), (0.01, 0.01)], 'pro',
                lambda t, th, co: mix(mix(BRN, DK, 0.3), ORG, ss(0.5, 1.0, abs(cos(th))) * 0.7), up=(1, 0.15, 0.3), k=9, n=10, e=2.0, capk=2.0)
-        b.spot(sp(0.27, 0.27, 0.04), nr, 0.055, 'pro')
-        b.spot(sp(0.40, 0.14, 0.012), snorm(0.40, 0.14), 0.024, 'pro')
-        b.spot(sp(0.14, 0.40, 0.012), snorm(0.14, 0.40), 0.028, 'pro')
-        moss(b, sp(0.12, 0.12, 0.0), snorm(0.12, 0.12), 0.10, 'pro', long=(1, 0.3, 0))
+        b.spot(dp(0.27, 0.27, 0.055), nr, 0.085, 'pro')
+        b.spot(dp(0.40, 0.14, 0.015), dn(0.40, 0.14), 0.036, 'pro')
+        b.spot(dp(0.14, 0.40, 0.015), dn(0.14, 0.40), 0.042, 'pro')
+        moss(b, dp(0.12, 0.12, 0.0), dn(0.12, 0.12), 0.14, 'pro', long=(1, 0.3, 0))
         creeper(b, [(-0.02, 0.10), (0.12, 0.22), (0.26, 0.16), (0.42, 0.24)], 0.018, 0.006, 'pro', mix(MOSS_C, BRN, 0.3), mat=MOSSM)
     b.side = 1
 
-H0, H1 = V((0.52, 0, 0.74)), V((0.92, 0, 0.70))
+H0, H1 = V((0.62, 0, 0.76)), V((1.12, 0, 0.71))
 
 def build_head(b):
     b.side = 1
-    bone('head', (0.55, 0, 0.74), (0.92, 0, 0.71), 'pro')
+    bone('head', (0.66, 0, 0.76), (1.12, 0, 0.71), 'pro')
 
     def hcol(t, th, co):
         return mix(mix(DK, BRN, 0.4), mix(chit(co), DK, 0.25), ss(-0.4, 0.1, sin(th)))
-    b.tube([H0, H0.lerp(H1, 0.35), H0.lerp(H1, 0.7), H1], [(0.25, 0.15), (0.33, 0.175), (0.31, 0.15), (0.21, 0.09)], 'head', hcol,
+    b.tube([H0, H0.lerp(H1, 0.35), H0.lerp(H1, 0.7), H1], [(0.36, 0.17), (0.48, 0.20), (0.46, 0.17), (0.31, 0.10)], 'head', hcol,
            k=12, n=20, e=3.0, mat=lambda t, th: BELLYM if sin(th) < -0.5 else CHITIN)
     # head shield with a bronze rim, clypeus
-    b.tube([(0.56, 0, 0.905), (0.70, 0, 0.905), (0.88, 0, 0.82)], [(0.16, 0.025), (0.25, 0.035), (0.13, 0.02)], 'head',
+    b.tube([(0.68, 0, 0.955), (0.86, 0, 0.955), (1.08, 0, 0.85)], [(0.24, 0.03), (0.37, 0.04), (0.19, 0.025)], 'head',
            lambda t, th, co: mix(mix(TEALC, TEAL_L, 0.3), ORG, ss(0.55, 0.97, abs(cos(th))) * 0.85), k=9, n=16, e=3.0, bend=-0.10, capk=1.5)
-    b.blob((0.93, 0, 0.72), (0.05, 0, -0.01), 0.12, 0.05, 'head', mix(BRN, ORG, 0.3), e=3.0)
+    b.blob((1.13, 0, 0.72), (0.06, 0, -0.01), 0.18, 0.06, 'head', mix(BRN, ORG, 0.3), e=3.0)
     for s in (1, -1):
         b.side = s
         sfx = '.L' if s > 0 else '.R'
-        b.blob((0.72, 0.315, 0.76), (0.055, 0, 0), 0.04, 0.055, 'head', BLACK, mat=EYE, n=12)
-        b.blob((0.72, 0.30, 0.76), (0.07, 0, 0), 0.04, 0.07, 'head', mix(BRN, ORG, 0.3), n=12)
+        b.blob((0.86, 0.465, 0.77), (0.075, 0, 0), 0.05, 0.075, 'head', BLACK, mat=EYE, n=12)
+        b.blob((0.86, 0.44, 0.77), (0.095, 0, 0), 0.05, 0.095, 'head', mix(BRN, ORG, 0.3), n=12)
         # mandible: a long flat antler, bowed outward, with teeth on its inner edge and a forked tip
-        MB, MT = V((0.86, 0.20, 0.71)), V((2.06, 0.30, 0.70))
+        MB, MT = V((1.04, 0.29, 0.72)), V((2.46, 0.36, 0.70))
         mn = 'mand' + sfx
         bone(mn, MB, MT, 'head', s)
-        path = [MB - V((0.06, 0, 0)), V((1.24, 0.60, 0.78)), V((1.74, 0.68, 0.78)), MT]
-        rad = [(0.15, 0.11), (0.15, 0.085), (0.12, 0.06), (0.012, 0.012)]
+        path = [MB - V((0.08, 0, 0)), V((1.50, 0.80, 0.80)), V((2.08, 0.88, 0.80)), MT]
+        rad = [(0.22, 0.15), (0.21, 0.12), (0.14, 0.075), (0.012, 0.012)]
 
         def mcol(t, th, co):
             c = mix(MAND, MAND_L, ss(0.2, 1.0, sin(th)) * 0.7)
@@ -192,18 +200,19 @@ def build_head(b):
         b.tube(path, rad, mn, mcol, up=(0, -0.1, 1), k=20, n=14, e=1.8, capk=2.5,
                mat=CHITIN)
         fine, fr = cr(path, 101), cr([V(r) for r in rad], 101)
-        for t, ln, r in ((0.20, 0.08, 0.05), (0.36, 0.12, 0.055), (0.53, 0.28, 0.085), (0.68, 0.13, 0.055), (0.80, 0.20, 0.065), (0.89, 0.08, 0.035)):
+        for t, ln, r in ((0.20, 0.11, 0.06), (0.36, 0.16, 0.07), (0.53, 0.38, 0.10), (0.68, 0.17, 0.065), (0.80, 0.24, 0.075), (0.89, 0.10, 0.04)):
             i = int(t * 100)
             tg = (fine[i + 1] - fine[i - 1]).normalized()
             inn = -Z.cross(tg)
             p = fine[i] + inn * fr[i][0] * 0.6
             b.spine(p, p + inn * (ln + fr[i][0] * 0.4) + tg * ln * 0.45, r, mn, c0=MAND, c1=MAND_L, mat=CHITIN, mid=p + inn * (ln * 0.5 + fr[i][0] * 0.4) + tg * 0.02)
-        b.blob(MB, (0.06, 0, 0), 0.10, 0.09, 'head', mix(BRN, DK, 0.4))
-        moss(b, fine[40] + Z * 0.06, (0, 0, 1), 0.07, mn, tufts=2, long=fine[45] - fine[35])
-        drip(b, fine[55] - Z * 0.05, 0.12, mn)
-        drip(b, fine[30] - Z * 0.06, 0.07, mn, r=0.009)
+        b.blob(MB, (0.08, 0, 0), 0.16, 0.13, 'head', mix(BRN, DK, 0.4))
+        moss(b, fine[40] + Z * 0.10, (0, 0, 1), 0.12, mn, tufts=3, long=fine[45] - fine[35])
+        moss(b, fine[66] + Z * 0.075, (0, 0, 1), 0.08, mn, tufts=2, long=fine[70] - fine[62])
+        drip(b, fine[55] - Z * 0.08, 0.14, mn)
+        drip(b, fine[30] - Z * 0.11, 0.08, mn, r=0.009)
         # elbowed antenna with a comb club
-        P = [V((0.88, 0.25, 0.66)), V((1.04, 0.36, 0.58)), V((1.16, 0.44, 0.42))]
+        P = [V((1.06, 0.20, 0.62)), V((1.20, 0.25, 0.50)), V((1.34, 0.31, 0.36))]
         a1, a2 = 'ant1' + sfx, 'ant2' + sfx
         bone(a1, P[0], P[1], 'head', s); bone(a2, P[1], P[2], a1, s)
         b.tube([P[0], P[1]], [0.026, 0.022], a1, mix(BRN, ORG, 0.3), n=8, k=5, mat=HORN)
@@ -215,16 +224,16 @@ def build_head(b):
             p = P[1].lerp(P[2], f)
             b.spine(p, p + V((0.07, -0.03, -0.02)), 0.02, a2, c0=ORG, c1=TAN)
         # palps hanging under the mouth
-        q = V((0.90, 0.09, 0.66))
+        q = V((1.12, 0.10, 0.66))
         b.tube([q, q + V((0.08, 0.02, -0.10)), q + V((0.06, 0.03, -0.24))], [0.022, 0.02, 0.014], 'head',
                lambda t, th, co: mix(BRN, ORG, 0.3 + 0.6 * sin(t * pi * 4) ** 2), n=8, k=17,
                mod=lambda t, th: 0.75 + 0.4 * sin(t * pi * 4) ** 2, mat=HORN, S=0.2)
     b.side = 1
 
 # ------------------------------------------------------------------ the log mortar and what grows on the back
-LP, TILT, LR = V((-0.42, 0, 1.66)), radians(20), 0.30
+LP, TILT, LR = V((-0.56, 0, 1.86)), radians(20), 0.34
 LA, LU = V((cos(TILT), 0, sin(TILT))), V((-sin(TILT), 0, cos(TILT)))
-S0, S1 = -0.44, 1.06   # rear end and muzzle along the log's axis
+S0, S1 = -0.60, 0.92   # rear end and muzzle along the log's axis
 
 def lpt(s, u=0.0, v=0.0):
     """A point in the log's frame: s along the axis from the pivot, u toward its top, v to the left."""
@@ -233,6 +242,8 @@ def lpt(s, u=0.0, v=0.0):
 def build_log(b):
     b.side = 1
     bone('log', LP, lpt(1.0), 'body')
+    # mark for the game: the centre of the log's mouth, pointing out along the barrel
+    bone('fx_muzzle', lpt(S1 + 0.03), lpt(S1 + 0.13), 'log')
 
     def ridges(t, th):
         w = th * 9 + 2.2 * sin(t * 7)
@@ -253,8 +264,9 @@ def build_log(b):
            lambda t, th, co: mix(mix(BARK, WOOD, ss(0.0, 0.25, t)), BARK, 0.35 * sin(t * pi * 4) ** 2), up=LU, n=36, k=9, e=2.2,
            caps=(False, False), mat=BARKM)
     b.tube([lpt(S1 + 0.03), lpt(S1 - 0.3), lpt(S1 - 0.62)], [LR * 0.72, LR * 0.66, LR * 0.5], 'log',
-           lambda t, th, co: mix(mix(L(0.30, 0.15, 0.06), L(0.85, 0.40, 0.06), ss(0.15, 0.75, t)), L(1.0, 0.70, 0.18), ss(0.75, 1.0, t)),
-           up=LU, n=36, k=10, e=2.2, caps=(False, True), mat=HOLLOW, mod=lambda t, th: 1 + 0.03 * sin(t * pi * 6) ** 2)
+           lambda t, th, co: mix(mix(mix(L(0.34, 0.20, 0.10), L(0.16, 0.08, 0.04), sin(t * pi * 9) ** 2), L(0.60, 0.26, 0.05), ss(0.25, 0.8, t)),
+                                 L(0.95, 0.55, 0.12), ss(0.8, 1.0, t)),
+           up=LU, n=36, k=28, e=2.2, caps=(False, True), mat=HOLLOW, mod=lambda t, th: 1 + 0.05 * sin(t * pi * 9) ** 2)
     # twig near the muzzle, a mushroom on top, moss
     b.tube([lpt(0.62, LR * 0.95), lpt(0.72, LR + 0.08), lpt(0.86, LR + 0.13), lpt(0.92, LR + 0.22)], [0.04, 0.03, 0.02, 0.006], 'log',
            lambda t, th, co: mix(BARK, BARK_D, t), n=8, k=11, mat=BARKM, capk=1.5)
@@ -288,7 +300,7 @@ def build_cradle(b):
     for s0, w in ((-0.12, 0.05), (0.02, 0.06), (0.15, 0.045)):
         b.tube([lpt(s0 - w), lpt(s0), lpt(s0 + w)], [LR * 1.05, LR * 1.17, LR * 1.05], 'body', rootc, up=LU, n=28, k=7, e=2.2, mat=BARKM,
                mod=lambda t, th: 1 + 0.03 * sin(th * 6 + s0 * 30), caps=(False, False))
-    lump(b, (-0.42, 0, 1.27), (0.22, 0, 0.03), 0.24, 0.15, 'body', rootc, Z, mat=BARKM, n=16, k=9, bump=0.08)
+    lump(b, (LP.x, 0, LP.z - LR - 0.07), (0.26, 0, 0.03), 0.28, 0.17, 'body', rootc, Z, mat=BARKM, n=16, k=9, bump=0.08)
     b.spot(lpt(0.02, LR * 1.18, 0.0), LU, 0.03, 'body')
     for s in (1, -1):
         b.side = s
@@ -300,9 +312,9 @@ def build_cradle(b):
                lambda t, th, co: mix(WOOD, BARK, 0.25 + 0.5 * sin(t * pi * 3) ** 2), n=16, k=7, mat=BARKM, capk=0.2)
         # thick roots from the knot down to the wing cover, then thin ones spreading over it
         for (x1, y1), r in (((-0.22, 0.36), 0.075), ((-0.52, 0.40), 0.085), ((-0.74, 0.30), 0.07)):
-            foot = sp(x1, y1, 0.0)
-            top = kc + V(((x1 + 0.4) * 0.3, 0.06, -0.08))
-            b.tube([top, top.lerp(foot, 0.5) + V((0, 0.06, 0.02)), foot], [r * 1.2, r * 0.85, r * 0.55], 'body', rootc, n=9, k=9, mat=BARKM)
+            foot = dp(x1, y1, 0.0)
+            top = kc + V(((x1 * KX - LP.x) * 0.3, 0.06, -0.08))
+            b.tube([top, top.lerp(foot, 0.5) + V((0, 0.06, 0.02)), foot], [r * 1.5, r * 1.1, r * 0.75], 'body', rootc, n=9, k=9, mat=BARKM)
         for xy, r in (([(-0.22, 0.36), (-0.10, 0.44), (-0.06, 0.52), (0.0, 0.55)], 0.035),
                       ([(-0.22, 0.36), (-0.20, 0.47), (-0.28, 0.55)], 0.03),
                       ([(-0.52, 0.40), (-0.50, 0.50), (-0.42, 0.57)], 0.04),
@@ -310,23 +322,24 @@ def build_cradle(b):
                       ([(-0.74, 0.30), (-0.86, 0.36), (-0.94, 0.42), (-1.0, 0.40)], 0.034),
                       ([(-0.74, 0.30), (-0.84, 0.22), (-0.96, 0.18)], 0.028),
                       ([(-0.30, 0.14), (-0.16, 0.20), (-0.10, 0.30), (-0.02, 0.34)], 0.03)):
-            creeper(b, xy, r, 0.008, 'body', rootc)
+            creeper(b, xy, r * 1.4, 0.010, 'body', rootc)
         creeper(b, [(-0.34, 0.36), (-0.20, 0.52), (-0.02, 0.44), (0.0, 0.30)], 0.016, 0.008, 'body', mix(MOSS_C, BRN, 0.2), mat=MOSSM, lift=0.02)
         # moss cushions, glow spots and bile drips on the wing covers
         for x, y, r, tf in ((-0.36, 0.50, 0.10, 3), (-0.16, 0.26, 0.09, 3), (-0.66, 0.42, 0.08, 2), (-0.90, 0.28, 0.07, 2)):
-            moss(b, sp(x, y, 0.0), snorm(x, y), r, 'body', tufts=tf, long=(1, 0.2, 0))
+            moss(b, dp(x, y, 0.0), dn(x, y), r * 1.4, 'body', tufts=tf, long=(1, 0.2, 0))
         for x, y, r in ((-0.30, 0.44, 0.034), (-0.58, 0.52, 0.030), (-0.84, 0.40, 0.026), (-0.12, 0.40, 0.022), (-1.02, 0.22, 0.022)):
-            b.spot(sp(x, y, 0.012), snorm(x, y), r, 'body')
+            b.spot(dp(x, y, 0.018), dn(x, y), r * 1.5, 'body')
         for x, ln in ((-0.30, 0.14), (-0.62, 0.09)):
+            x *= KX
             a, bb, yc, zc = eprof((x - EX0) / (EX1 - EX0))
             drip(b, (x, yc + a * 0.97, zc - 0.06), ln, 'body')
     b.side = 1
 
 # ------------------------------------------------------------------ six walking legs
-LEGS = {'1': dict(hip=V((0.30, 0.30, 0.64)), ankle=V((0.82, 0.80, 0.05)), L1=0.48, L2=0.76, lift=0.15, par='pro'),
-        '2': dict(hip=V((-0.12, 0.36, 0.62)), ankle=V((-0.14, 0.92, 0.05)), L1=0.46, L2=0.74, lift=0.16, par='body'),
-        '3': dict(hip=V((-0.50, 0.34, 0.62)), ankle=V((-1.18, 0.80, 0.05)), L1=0.55, L2=0.82, lift=0.17, par='body')}
-TARSUS, TOE_DROP = 0.32, asin(0.04 / 0.32)
+LEGS = {'1': dict(hip=V((0.38, 0.50, 0.60)), ankle=V((0.95, 1.32, 0.07)), L1=0.58, L2=0.90, lift=0.20, par='pro'),
+        '2': dict(hip=V((-0.22, 0.56, 0.58)), ankle=V((-0.26, 1.52, 0.07)), L1=0.58, L2=0.90, lift=0.21, par='body'),
+        '3': dict(hip=V((-0.80, 0.52, 0.58)), ankle=V((-1.62, 1.28, 0.07)), L1=0.66, L2=0.98, lift=0.22, par='body')}
+TARSUS, TOE_DROP = 0.42, asin(0.05 / 0.42)
 POLE = V((0, 0.25, 1))
 
 def build_leg(b, s, kind):
@@ -340,9 +353,9 @@ def build_leg(b, s, kind):
     fe, ti, ta = ('l' + kind + n + sfx for n in ('femur', 'tibia', 'tarsus'))
     bone(fe, H, K, g['par'], s); bone(ti, K, A, fe, s); bone(ta, A, T, ti, s)
     nrm = (K - H).cross(A - K).normalized()
-    sc = {'1': 1.85, '2': 1.9, '3': 2.0}[kind]
-    b.tube([(H.x, 0.08, 0.68), H], [0.14, 0.11], g['par'], lambda t, th, co: mix(DK, BRN, t), up=(1, 0, 0), k=5)
-    b.blob(H, (K - H).normalized() * 0.08, 0.085, 0.085, fe, mix(BRN, ORG, 0.25), up=nrm)
+    sc = {'1': 2.9, '2': 3.0, '3': 3.1}[kind]
+    b.tube([(H.x, 0.12, 0.64), H], [0.20, 0.16], g['par'], lambda t, th, co: mix(DK, BRN, t), up=(1, 0, 0), k=5)
+    b.blob(H, (K - H).normalized() * 0.11, 0.14, 0.14, fe, mix(BRN, ORG, 0.25), up=nrm)
 
     def fcol(t, th, co):
         up_ = (co - H.lerp(K, t)).normalized().z
@@ -365,21 +378,21 @@ def build_leg(b, s, kind):
     b.seg(K, A, tk, 16, ti, tcol, up=out, n=10, e=2.4)
     for t, ln in ((0.25, 0.07), (0.42, 0.09), (0.58, 0.11), (0.74, 0.12)):
         p = K.lerp(A, t) + out * 0.045 * sc
-        b.spine(p, p + out * ln + td * 0.08, 0.036, ti, c0=BRN, c1=MAND_L)
+        b.spine(p, p + out * ln * 1.6 + td * 0.12, 0.06, ti, c0=BRN, c1=MAND_L)
     for d_ in (back * 0.5 + nrm, back * 0.5 - nrm):
         p = K.lerp(A, 0.95)
-        b.spine(p, p + d_.normalized() * 0.08 + td * 0.07, 0.022, ti, c0=BRN, c1=MAND_L)
+        b.spine(p, p + d_.normalized() * 0.13 + td * 0.10, 0.036, ti, c0=BRN, c1=MAND_L)
     if kind == '2':
         b.spot(H.lerp(K, 0.45) + V((0, 0.02, 0.07 * sc)), (0, 0.3, 1), 0.026, fe)
         drip(b, K - Z * 0.07, 0.10, ti, r=0.009)
     d = (T - A).normalized()
-    for f0, f1, r in ((0.0, 0.30, 0.056), (0.26, 0.54, 0.052), (0.50, 0.78, 0.047), (0.74, 1.0, 0.043)):
+    for f0, f1, r in ((0.0, 0.30, 0.092), (0.26, 0.54, 0.086), (0.50, 0.78, 0.078), (0.74, 1.0, 0.07)):
         b.tube([A.lerp(T, f0), A.lerp(T, f1)], [r * 0.6, r], ta, lambda t, th, co: mix(DK, BRN, 0.4 + 0.6 * t),
                up=Z, k=5, n=8, capk=0.5)
     sd = d.cross(Z)
-    for sg, ln in ((1, 0.20), (-1, 0.20), (0, 0.13)):
-        b.spine(T - d * 0.02, T + d * ln - Z * 0.02 + sd * sg * 0.10, 0.03, ta, c0=BRN, c1=TAN,
-                mid=T + d * ln * 0.45 + Z * 0.045 + sd * sg * 0.04)
+    for sg, ln in ((1, 0.28), (-1, 0.28), (0, 0.18)):
+        b.spine(T - d * 0.02, T + d * ln - Z * 0.03 + sd * sg * 0.14, 0.048, ta, c0=BRN, c1=TAN,
+                mid=T + d * ln * 0.45 + Z * 0.06 + sd * sg * 0.06)
 
 def build(b):
     build_body(b)
@@ -392,7 +405,7 @@ def build(b):
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 20, 24
-STRIDE, DUTY = 0.34, 0.58
+STRIDE, DUTY = 0.44, 0.58
 # alternating tripods: front and hind of one side step with the middle leg of the other
 PHASE = {('1', 1): 0.0, ('2', -1): 0.04, ('3', 1): 0.08, ('1', -1): 0.5, ('2', 1): 0.54, ('3', -1): 0.58}
 
@@ -540,8 +553,9 @@ UNIT = dict(
     slug='mortar_stag',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/mortar_stag_idle.png',
     describe='a giant stag beetle with huge toothed mandibles carrying a hollow mossy tree log as a mortar barrel on its back',
-    paint_style='glossy dark brown and iridescent teal-green chitin plates with orange-bronze streaks and rims, moss tufts, brown roots and vines gripping the wing covers, a hollow brown bark log with a pale cut-wood rim and a glowing orange inside, shelf mushrooms, glowing lime bile spots and drips, reddish-brown toothed mandibles.',
+    paint_style='glossy dark brown and iridescent teal-green chitin plates with orange-bronze streaks and rims, moss tufts, brown roots and vines gripping the wing covers, a hollow brown bark log with a pale cut-wood rim with growth rings and a dark hollow inside, shelf mushrooms, glowing lime bile spots and drips, reddish-brown toothed mandibles.',
     build=build,
+    frame=((0.12, 0, 1.0), 3.8),
     materials=MATS,
     limb_bones=('l1', 'l2', 'l3'),
     legs=legs,

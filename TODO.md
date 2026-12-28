@@ -10,8 +10,9 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
 - Reworked so far: `grave_burrower`, `sky_leviathan`, `dread_gargoyle`, `psi_grey` (two passes), `mothership_carrier`,
   `cloak_gunship`, `sky_bastion`, `star_dreadnought`, `astral_vagrant` (two passes), `cerebral_elder` (two passes),
   `thorn_viper`, `phase_prism_saucer`, `vampire_bat_fiend`, `ghoul_thrall`, `stag_behemoth`, `burial_shroud`,
-  `napalm_wheeler`, `colossus_mech`, `pulse_bot`, `jet_jumper`, `specter_android`, `spectral_lasher`, `blighted_bloater`, `prismatic_saucer`.
-- In work: `mortar_stag`, `sonic_bat`, `vector_interceptor`.
+  `napalm_wheeler`, `colossus_mech`, `pulse_bot`, `jet_jumper`, `specter_android`, `spectral_lasher`, `blighted_bloater`, `prismatic_saucer`,
+  `mortar_stag`.
+- In work: `sonic_bat`, `vector_interceptor`.
 - Next candidates: `blighted_bloater_shroud`; `dread_nosferatu_shroud`; Look at the
   artwork itself before writing a brief: the small side-by-side sheets misled twice (`pulse_bot`, `burial_shroud`).
 - Known leftovers:
