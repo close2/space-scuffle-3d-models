@@ -2,7 +2,7 @@
 calm faces side by side and a crown of violet flame, wearing separate floating silver plates with dark violet rims
 and violet diamond crystals, long two-pronged bracers and loose plate shards around shoulders and arms.
 Run: ../kit/unit.sh twin_soul_avatar nopaint stills clip=Walk fast"""
-import sys, os, json
+import sys, os, json, random
 from math import exp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import unitkit as K
@@ -72,28 +72,30 @@ K.set_views, K.write_jobs = set_views, write_jobs
 # ------------------------------------------------------------------ colours and materials
 SILVER = L(0.66, 0.68, 0.76); SILVER_D = L(0.42, 0.43, 0.54); SILVER_L = L(0.88, 0.90, 0.97)
 TRIM = L(0.44, 0.20, 0.64); TRIM_D = L(0.34, 0.15, 0.54)
-# energy: saturated violet, deeper and bluer at hands and feet, lilac veins, a pale core behind the chest crystal
-EN = L(0.50, 0.17, 0.88); EN_D = L(0.30, 0.11, 0.68); EN_P = L(0.72, 0.30, 0.92); EN_L = L(0.90, 0.72, 1.0)
-EN_V = L(0.84, 0.66, 1.0)
-FACE = L(0.72, 0.58, 0.94); FACE_D = L(0.34, 0.19, 0.64); FACE_L = L(0.90, 0.80, 1.0)
-FL_B = L(0.46, 0.13, 0.80); FL_M = L(0.66, 0.26, 0.92); FL_T = L(0.93, 0.72, 1.0)
+# energy: luminous violet, lilac-pink along the middle of each limb and around the chest core, deeper violet at the
+# joints, hands and feet; the lightning veins are separate emissive strands (Glow), the core is its own material
+EN = L(0.58, 0.32, 0.92); EN_D = L(0.31, 0.14, 0.70); EN_P = L(0.90, 0.70, 0.99); EN_L = L(1.0, 0.93, 1.0)
+EN_V = L(0.90, 0.72, 1.0)
+FACE = L(0.85, 0.75, 0.98); FACE_D = L(0.50, 0.35, 0.78); FACE_L = L(0.98, 0.93, 1.0)
+FL_B = L(0.56, 0.25, 0.88); FL_M = L(0.75, 0.44, 0.96); FL_T = L(0.97, 0.87, 1.0)
 GEM = L(0.50, 0.05, 0.92); GEM_L = L(0.85, 0.40, 1.0)
-PSI = (0.42, 0.11, 1.0); CORE = (0.85, 0.62, 1.0); VEIN = (0.72, 0.52, 1.0); EYE = (0.93, 0.86, 1.0)
-ARM, ENM, GEMM, GLOWM, FLAME, FACEM, EYEM = range(7)
+PSI = (0.42, 0.11, 1.0); CORE = (0.85, 0.62, 1.0); VEIN = (1.0, 0.70, 1.0); HEARTC = (1.0, 0.76, 1.0); EYE = (0.93, 0.86, 1.0)
+ARM, ENM, GEMM, GLOWM, FLAME, FACEM, EYEM, COREM = range(8)
 # The armour and its crystals are painted. Body, faces and flame keep their vertex colours (paint=False): they glow
 # moderately, so their form shading survives, and no view's paint smears across them.
 MATS = [
     dict(name='Armour', rough=0.34, coat=0.5, metallic=0.1, emit=0.10),
     dict(name='Energy', rough=0.55, coat=0.0, emit=0.45, paint=False),
     dict(name='Crystal', rough=0.10, coat=1.0, emit=0.8),
-    dict(name='Glow', color=VEIN, emit=0.9, rough=0.3),
+    dict(name='Glow', color=VEIN, emit=0.9, rough=0.4),
     dict(name='Flame', rough=0.6, coat=0.0, emit=0.6, paint=False),
     dict(name='Face', rough=0.6, coat=0.0, emit=0.22, paint=False),
     dict(name='Eye', color=EYE, emit=2.2, rough=0.3),
+    dict(name='Core', color=HEARTC, emit=0.85, rough=0.4),
 ]
 
 # painted look (Standard view transform, brighter world): name -> (base colour factor, emission strength)
-SELF_LIT = {'Energy': (0.60, 0.36), 'Flame': (0.55, 0.62), 'Face': (0.68, 0.30), 'Crystal': (0.60, 0.55)}
+SELF_LIT = {'Energy': (0.42, 0.40), 'Flame': (0.55, 0.62), 'Face': (0.80, 0.36), 'Crystal': (0.60, 0.55)}
 _use_atlas = K.use_atlas
 
 def use_atlas(ob):
@@ -121,16 +123,58 @@ def g(x, s):
     return exp(-(x / s) ** 2)
 
 def energy(t, th, co):
-    """The body: violet, paler toward the core, deeper toward hands and feet, with lighter lightning veins."""
+    """The body: violet with slow lighter and darker clouds, lilac-pink toward the chest core and almost white right
+    at it, deeper toward hands and feet."""
     r = (co - HEART).length
-    c = mix(EN, EN_D, ss(0.5, 1.5, r))
-    c = mix(c, EN_P, 0.5 * sin(co.x * 13 + co.z * 9) ** 2 * sin(co.y * 11 - co.z * 6) ** 2)
-    c = mix(c, EN_P, ss(0.80, 0.30, r) * 0.5)
-    c = mix(c, EN_L, ss(0.34, 0.08, r) * 0.6)
+    c = mix(EN, EN_D, ss(0.6, 1.7, r))
+    c = mix(c, EN_P, 0.40 * (0.5 + 0.5 * sin(co.x * 7 + co.z * 5 + 1.3 * sin(co.y * 6))))
+    c = mix(c, EN_D, 0.55 * ss(0.45, 1.0, 0.5 + 0.5 * sin(co.y * 8 - co.z * 6.5 + 1.7 * sin(co.x * 5 + co.z * 3))))
     v1 = abs(sin(co.z * 8.0 + 2.2 * sin(co.x * 9.0 + co.y * 6.0) + co.y * 3.0))
-    v2 = abs(sin(co.y * 10.0 + co.x * 7.0 + 2.0 * sin(co.z * 11.0)))
-    c = mix(c, EN_D, 0.35 * ss(0.3, 0.9, v1) * ss(0.3, 0.9, v2))            # darker pools between the veins
-    return mix(c, EN_V, max(ss(0.20, 0.03, v1), ss(0.16, 0.03, v2) * 0.8) * 0.9)
+    c = mix(c, EN_V, ss(0.16, 0.02, v1) * 0.35)                              # faint veins under the raised ones
+    c = mix(c, EN_P, ss(0.85, 0.28, r) * 0.75)
+    return mix(c, EN_L, ss(0.42, 0.08, r) * 0.9)
+
+def limb(t, th, co):
+    """A limb segment: lilac-pink along its middle, the body's deeper violet toward the joints at its ends."""
+    return mix(mix(energy(t, th, co), EN_D, 0.45 * (1 - sin(pi * t)) ** 1.5), EN_P, 0.70 * sin(pi * t) ** 1.5)
+
+def sp(c, e):
+    return copysign(abs(c) ** (2 / e), c)
+
+def limb_skin(p0, p1, keys, up, k=1.05):
+    """f(t, th) -> a point just above the surface of the b.seg limb with these arguments."""
+    p0, p1 = V(p0), V(p1)
+    tg = (p1 - p0).normalized()
+    nrm = (V(up) - tg * V(up).dot(tg)).normalized()
+    side = tg.cross(nrm)
+    def f(t, th):
+        r = keyed(keys, max(0.0, min(1.0, t)))
+        return p0.lerp(p1, t) + (side * r[0] * cos(th) + nrm * r[1] * sin(th)) * k
+    return f
+
+def veins(b, f, path, bone, seed, su=1.0, sv=1.0, r=0.0065):
+    """Branching lightning on a surface: a raised emissive strand through `path` (surface coordinates of f, of which
+    one unit is su and sv metres), with a forked side branch at every bend, alternating sides."""
+    rnd = random.Random(seed)
+    P = [V((u * su, v * sv)) for u, v in path]
+    P = [P[0]] + [p + V((rnd.uniform(-1, 1), rnd.uniform(-1, 1))) * 0.012 for p in P[1:]]
+    rot = lambda v, a: V((v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a)))
+
+    def strand(pts2, r0):
+        pts = [f(p.x / su, p.y / sv) for p in pts2]
+        n = len(pts)
+        b.tube(pts, [r0 * (1 - 0.75 * (i / (n - 1)) ** 1.5) for i in range(n)], bone, VEIN, n=5, mat=GLOWM, capk=1.0)
+    strand(P, r)
+    for i in range(1, len(P) - 1):
+        sgn = 1 if (i + seed) % 2 else -1
+        d1 = rot((P[i + 1] - P[i - 1]).normalized(), sgn * d(rnd.uniform(40, 70)))
+        l = (P[i + 1] - P[i]).length * rnd.uniform(0.6, 0.95)
+        q1 = P[i] + d1 * l * 0.5
+        q2 = q1 + rot(d1, -sgn * d(rnd.uniform(25, 55))) * l * 0.5
+        r1 = r * 0.62 * (1 - 0.4 * i / len(P))
+        strand([P[i], q1, q2], r1)
+        if rnd.random() < 0.6:
+            strand([q1, q1 + rot(d1, sgn * d(rnd.uniform(35, 60))) * l * 0.32], r1 * 0.7)
 
 def plate(b, pts, radii, bone, c=SILVER, r=TRIM_D, up=X, bend=-0.25, e0=0.76, ends=True, **kw):
     """An armour plate: a thick slab, lighter on its outer face, with the dark violet rim along its edges and ends."""
@@ -139,7 +183,7 @@ def plate(b, pts, radii, bone, c=SILVER, r=TRIM_D, up=X, bend=-0.25, e0=0.76, en
         if ends:
             f = max(f, ss(0.15, 0.08, t), ss(0.85, 0.92, t))
         base = mix(mix(c, SILVER_L, ss(0.2, 1.0, sin(th)) * 0.5), SILVER_D, ss(-0.2, -1.0, sin(th)) * 0.6)
-        return mix(base, r, f)
+        return mix(mix(base, r, f), EN_P, 0.45 * g((co - HEART).length, 0.30))     # the core lights the plates next to it
     b.tube(pts, radii, bone, col, up=up, bend=bend, **dict(dict(k=10, n=18, e=3.0, capk=0.5), **kw))
 
 def crystal(b, c, normal, along, w, h, bone, depth=None, setting=True):
@@ -161,10 +205,6 @@ def flake(b, c, along, face, w, h, bone, th=0.022):
            lambda t, th_, co: mix(mix(SILVER, SILVER_L, ss(0.0, 1.0, sin(th_)) * 0.6), TRIM_D, ss(0.70, 0.90, abs(cos(th_)))),
            up=face, e=1.3, n=8, caps=(False, False))
 
-def bolt(b, pts, bone, r=0.008):
-    """A thread of lilac lightning on the body."""
-    b.tube(pts, [r] + [r * 0.8] * (len(pts) - 2) + [r * 0.3], bone, VEIN, n=5, mat=GLOWM, capk=1.0)
-
 def blend(b0, b1, lo, hi):
     """Vertex weights sliding from bone b0 to b1 with height."""
     return lambda t, co: [(b0, 1 - ss(lo, hi, co.z)), (b1, ss(lo, hi, co.z))]
@@ -176,14 +216,15 @@ TORSO = [(1.48, (0.20, 0.17), 0.00), (1.62, (0.30, 0.235), 0.00), (1.78, (0.265,
 TP = cr([(cx, 0, z) for z, _, cx in TORSO], 33)
 TR = cr([(r[0] * 1.14, r[1] * 1.08) for _, r, _ in TORSO], 33)
 
-def surf(z, phi, k=1.07):
-    """A point just outside the torso at height z; phi is the angle from straight ahead toward the left."""
+def surf(z, phi, k=1.07, e=2.0):
+    """A point just outside the torso at height z; phi is the angle from straight ahead toward the left. e=2.3 follows
+    the torso's own cross-section exactly (for the veins)."""
     for i in range(len(TP) - 1):
         if z <= TP[i + 1].z:
             break
     f = max(0.0, min(1.0, (z - TP[i].z) / (TP[i + 1].z - TP[i].z)))
     p, r = TP[i].lerp(TP[i + 1], f), TR[i].lerp(TR[i + 1], f)
-    return V((p.x + r[1] * cos(phi) * k, r[0] * sin(phi) * k, z))
+    return V((p.x + r[1] * sp(cos(phi), e) * k, r[0] * sp(sin(phi), e) * k, z))
 
 def snorm(z, phi):
     return (surf(z, phi, 1.2) - surf(z, phi, 1.0)).normalized()
@@ -209,12 +250,19 @@ def build_torso(b):
         # back plate
         plate(b, [surf(2.44, 2.6, 1.13), surf(2.25, 2.5, 1.15), surf(2.02, 2.75, 1.13)],
               [(0.10, 0.03), (0.15, 0.038), (0.045, 0.018)], 'chest', up=snorm(2.2, 2.6), bend=-0.2)
-        bolts = ([(2.16, 0.36), (2.06, 0.70), (2.00, 0.56), (1.90, 0.86), (1.80, 0.70)],
-                 [(2.08, 0.14), (1.98, 0.26), (1.88, 0.10), (1.78, 0.30), (1.70, 0.16)],
+        # lightning veins: from the core down the chest and belly, up to the neck, down the flanks and the back
+        paths = ([(2.10, 0.20), (2.02, 0.38), (1.95, 0.28), (1.86, 0.50), (1.76, 0.40)],
+                 [(2.06, 0.06), (1.98, 0.16), (1.90, 0.04), (1.81, 0.18), (1.73, 0.08)],
+                 [(2.30, 0.07), (2.37, 0.17), (2.44, 0.08)],
+                 [(2.00, 1.25), (1.92, 1.48), (1.84, 1.30), (1.76, 1.52)],
                  [(2.02, 2.2), (1.92, 2.5), (1.82, 2.3), (1.72, 2.6)])
-        for bl in bolts:
-            bolt(b, [surf(z, phi, 1.03) for z, phi in bl], tw)
+        for i, pth in enumerate(paths):
+            veins(b, lambda z, phi: surf(z, phi, 1.035, 2.3), pth, tw, 10 * i + s, sv=0.30)
     b.side = 1
+    # the core: a pale glowing diamond of energy on the chest behind the crystal, reaching under the plates beside it
+    c0 = surf(2.19, 0, 1.0)
+    b.tube([c0 - Z * 0.30, c0 - Z * 0.03, c0 + Z * 0.24], [(0.004, 0.004), (0.19, 0.062), (0.004, 0.004)], 'chest', HEARTC,
+           up=X, e=1.25, n=12, k=9, caps=(False, False), mat=COREM)
     # spine ridge with a small crystal
     plate(b, [surf(2.46, pi, 1.16), surf(2.2, pi, 1.2), surf(1.9, pi, 1.14)], [(0.055, 0.028), (0.08, 0.04), (0.022, 0.014)],
           'chest', up=-X, bend=-0.1)
@@ -280,9 +328,26 @@ def face_colour(z, a):
     c = mix(c, FL_M, ss(0.12, 0.20, z) * 0.8)                                             # the crown turns to flame
     return mix(c, EN, ss(-0.175, -0.215, z) * 0.6)
 
-def hairw(t, co):
-    a, c = ss(3.07, 3.17, co.z), ss(3.23, 3.33, co.z)
-    return [('hair1', 1 - a), ('hair2', a * (1 - c)), ('hair3', a * c)]
+def chainw(ch, t0=0.0, t1=1.0):
+    """Vertex weights along a flame tongue: its three chain bones (ch + '1'..'3') take over one after the other."""
+    def w(t, co):
+        u = t0 + (t1 - t0) * t
+        a, c = ss(0.12, 0.40, u), ss(0.48, 0.80, u)
+        return [(ch + '1', 1 - a), (ch + '2', a * (1 - c)), (ch + '3', a * c)]
+    return w
+
+# The crown: eight wispy tongues of different lengths that lean and curl toward the avatar's right (as in the artwork).
+#   control points from the root to the tip, root radius, bone chain
+FLAMES = [
+    ([(-0.02, 0.00, 2.94), (-0.05, -0.01, 3.16), (-0.09, -0.10, 3.37), (-0.11, -0.27, 3.52), (-0.10, -0.42, 3.54), (-0.09, -0.50, 3.47)], 0.100, 'hair'),
+    ([(0.00, 0.14, 2.95), (-0.02, 0.17, 3.12), (-0.05, 0.13, 3.29), (-0.08, 0.02, 3.43), (-0.09, -0.10, 3.50)], 0.078, 'hairb'),
+    ([(-0.03, 0.25, 2.91), (-0.04, 0.31, 3.03), (-0.06, 0.31, 3.16), (-0.08, 0.24, 3.27), (-0.08, 0.16, 3.31)], 0.056, 'hair'),
+    ([(0.00, -0.14, 2.95), (-0.03, -0.20, 3.11), (-0.06, -0.33, 3.25), (-0.07, -0.49, 3.31), (-0.06, -0.60, 3.27)], 0.074, 'hairb'),
+    ([(-0.03, -0.25, 2.90), (-0.04, -0.34, 3.00), (-0.05, -0.46, 3.07), (-0.05, -0.56, 3.07)], 0.052, 'hair'),
+    ([(-0.14, 0.05, 2.92), (-0.22, 0.05, 3.09), (-0.30, -0.03, 3.26), (-0.33, -0.16, 3.39), (-0.32, -0.27, 3.42)], 0.068, 'hair'),
+    ([(0.07, 0.03, 2.95), (0.10, 0.01, 3.07), (0.09, -0.06, 3.19), (0.06, -0.15, 3.27)], 0.046, 'hairb'),
+    ([(-0.13, -0.12, 2.92), (-0.20, -0.19, 3.04), (-0.25, -0.31, 3.15), (-0.25, -0.43, 3.20)], 0.054, 'hairb'),
+]
 
 def build_face(b, s):
     """One face (built on the left, mirrored for the right): a head sculpted by face_relief, with glowing eyes."""
@@ -308,9 +373,13 @@ def build_head(b):
     b.side = 1
     bone('neck', (0, 0, 2.45), (0.0, 0, 2.62), 'chest')
     bone('head', (0.0, 0, 2.62), (0.0, 0, 2.96), 'neck')
-    bone('hair1', (-0.02, 0, 2.96), (-0.03, 0, 3.12), 'head')
-    bone('hair2', (-0.03, 0, 3.12), (-0.06, 0, 3.28), 'hair1')
-    bone('hair3', (-0.06, 0, 3.28), (-0.10, 0, 3.46), 'hair2')
+    # two flame chains leaning the way the tongues do; they sway out of step (see flicker)
+    bone('hair1', (-0.02, 0, 2.96), (-0.04, -0.03, 3.14), 'head')
+    bone('hair2', (-0.04, -0.03, 3.14), (-0.07, -0.12, 3.32), 'hair1')
+    bone('hair3', (-0.07, -0.12, 3.32), (-0.09, -0.28, 3.48), 'hair2')
+    bone('hairb1', (-0.04, -0.12, 2.94), (-0.06, -0.20, 3.08), 'head')
+    bone('hairb2', (-0.06, -0.20, 3.08), (-0.09, -0.32, 3.20), 'hairb1')
+    bone('hairb3', (-0.09, -0.32, 3.20), (-0.10, -0.46, 3.27), 'hairb2')
     b.tube([(0.0, 0, 2.42), (0.01, 0, 2.54), (0.0, 0, 2.68)], [(0.14, 0.115), (0.115, 0.095), (0.12, 0.10)], 'neck', energy,
            up=X, n=14, k=6, mat=ENM)
     # the shared skull behind and between the two faces
@@ -321,29 +390,60 @@ def build_head(b):
     b.side = 1
 
     def flame(t, th, co):
-        c = mix(FL_B, FL_M, ss(0.15, 0.6, t))
-        return mix(c, FL_T, ss(0.62, 0.98, t))        # bright only at the tip
+        return mix(mix(FL_B, FL_M, ss(0.0, 0.35, t)), FL_T, ss(0.30, 0.92, t))        # paler all the way to the tip
 
-    def tongue(base, tip, r, sway, wave=0.05, k=16):
-        base, tip, sway = V(base), V(tip), V(sway)
-        pts = []
-        for i in range(k):
-            t = i / (k - 1)
-            pts.append(base.lerp(tip, t) + sway * wave * sin(t * 2.6 * pi) * (0.3 + t))
-        rad = [r * (0.75 + 0.35 * sin(pi * min(1.0, t * 1.6)) ** 0.7) * (1 - t ** 1.5) + 0.003 for t in (i / (k - 1) for i in range(k))]
-        b.tube(pts, rad, hairw, flame, n=10, up=X, mat=FLAME, capk=1.5)
-    # separate tapering tongues rising from the crown, the tallest in the middle
-    tongue((-0.02, 0, 2.95), (-0.09, 0.03, 3.47), 0.085, (1, 0.3, 0), 0.05, 20)
-    tongue((0.07, 0, 2.95), (0.06, -0.03, 3.25), 0.05, (0.3, 1, 0), 0.04)
-    tongue((-0.13, 0, 2.92), (-0.26, -0.02, 3.29), 0.06, (0, 1, 0.3), 0.05)
-    for s in (1, -1):
-        b.side = s
-        tongue((0.01, 0.13, 2.96), (-0.02, 0.18, 3.38), 0.065, (0.6, 0.6, 0), 0.045)
-        tongue((-0.03, 0.24, 2.92), (-0.05, 0.33, 3.25), 0.055, (0.3, 0.6, 0.3), 0.05)
-        tongue((-0.12, 0.13, 2.92), (-0.24, 0.22, 3.32), 0.058, (0, 1, 0.4), 0.05)
-        tongue((0.05, 0.26, 2.89), (0.07, 0.35, 3.12), 0.036, (0.6, 0.4, 0), 0.035, 12)
-        bolt(b, [(0.04, 0.06, 3.00), (0.01, 0.11, 3.10), (-0.03, 0.07, 3.20), (-0.05, 0.13, 3.29), (-0.06, 0.10, 3.37)], hairw, 0.006)
-    b.side = 1
+    # the root of the fire: one leaning mass on the crown that the tongues rise from
+    b.blob((-0.05, -0.03, 3.02), (-0.01, -0.03, 0.15), 0.23, 0.17, 'hair1', lambda t, th, co: mix(FL_B, FL_M, ss(0.2, 0.9, t)),
+           up=X, n=14, k=8, mat=FLAME)
+    for n, (ctrl, r, ch) in enumerate(FLAMES):
+        k = 26
+        ts = [i / (k - 1) for i in range(k)]
+        wv = V((cos(2.4 * n), sin(2.4 * n), 0))       # each tongue wavers in its own direction
+        pts = [p + wv * 0.035 * sin(t * 2.3 * pi + n) * t for p, t in zip(cr([V(p) for p in ctrl], k), ts)]
+        rad = [r * (0.7 + 0.5 * sin(pi * min(1.0, t * 3.0)) ** 0.8) * (1 - t) ** 1.25 + 0.003 for t in ts]
+        b.tube(pts, [(q, q * 0.8) for q in rad], chainw(ch), flame, n=10, up=X, mat=FLAME, capk=1.5)
+        if n < 2:    # a thread of lightning winding up the two tallest tongues
+            ii = list(range(3, 20, 2))
+            vp = [pts[i] + (X * cos(1.3 * j + n) + Y * sin(1.3 * j + n)) * rad[i] * 0.95 for j, i in enumerate(ii)]
+            b.tube(vp, [0.006 * (1 - 0.7 * j / (len(ii) - 1)) for j in range(len(ii))], chainw(ch, ts[ii[0]], ts[ii[-1]]), VEIN,
+                   n=5, mat=GLOWM, capk=1.0)
+
+# ------------------------------------------------------------------ pauldrons
+# The ridge line of a shoulder plate from the neck outward: y, z, half width (front to back). The plate slopes down and
+# outward, is slightly arched from front to back, and ends in an upturned point. Front and back are alike.
+PAULD = [(0.36, 2.725, 0.115), (0.45, 2.695, 0.225), (0.57, 2.650, 0.265), (0.70, 2.600, 0.245), (0.80, 2.568, 0.165),
+         (0.865, 2.590, 0.085), (0.92, 2.675, 0.012)]
+PAULD2 = [(0.42, 2.635, 0.09), (0.51, 2.605, 0.18), (0.63, 2.560, 0.215), (0.75, 2.512, 0.195), (0.85, 2.474, 0.115), (0.915, 2.455, 0.012)]
+
+def shield(b, line, th, bend, bone, rim=0.022):
+    """An angular armour plate along `line` with a raised dark violet rim (real geometry) on its front, back and neck
+    edges. Returns at(u) -> (point, side, normal, half width, tangent) on its ridge at 0..1 along the line."""
+    pts = [V((0, y, z)) for y, z, _ in line]
+    wid = [a for _, _, a in line]
+    m = len(pts)
+    fr = []
+    for i, p in enumerate(pts):
+        tg = (pts[min(i + 1, m - 1)] - pts[max(i - 1, 0)]).normalized()
+        nrm = (Z - tg * Z.dot(tg)).normalized()
+        fr.append((p, tg.cross(nrm), nrm, wid[i], tg))
+
+    def col(t, th_, co):
+        c = mix(mix(SILVER, SILVER_L, ss(0.2, 1.0, sin(th_)) * 0.5), SILVER_D, ss(-0.2, -1.0, sin(th_)) * 0.6)
+        return mix(c, TRIM_D, ss(0.80, 0.92, abs(cos(th_)) ** 0.7))
+    b.tube(pts, [(a, min(th, a * 0.7)) for a in wid], bone, col, up=Z, bend=bend, n=20, e=4.5, capk=0.3)
+    edge = lambda i, c: fr[i][0] + fr[i][1] * (fr[i][3] * c) + fr[i][2] * (bend * fr[i][3] * c * c + th * 0.45)
+    taper = [rim] * (m - 2) + [rim * 0.75, rim * 0.4]
+    for sg in (1, -1):
+        b.tube([edge(i, sg * 0.97) for i in range(m)], taper, bone, TRIM_D, up=Z, n=8, e=2.6, capk=0.8)
+    b.tube([edge(0, c) - fr[0][4] * th * 0.3 for c in (-0.97, -0.5, 0.0, 0.5, 0.97)], [rim] * 5, bone, TRIM_D, up=Z, n=8, e=2.6, capk=0.8)
+
+    def at(u):
+        x = u * (m - 1)
+        i = min(m - 2, int(x))
+        f = x - i
+        (p0, s0, n0, a0, t0), (p1, s1, n1, a1, t1) = fr[i], fr[i + 1]
+        return p0.lerp(p1, f), s0.lerp(s1, f).normalized(), n0.lerp(n1, f).normalized(), a0 + (a1 - a0) * f, t0.lerp(t1, f).normalized()
+    return at
 
 # ------------------------------------------------------------------ arms: big, held away from the body
 SH, EL, WR, HE = V((0.0, 0.52, 2.37)), V((-0.03, 0.76, 1.90)), V((0.09, 0.88, 1.46)), V((0.13, 0.90, 1.29))
@@ -358,19 +458,27 @@ def build_arm(b, s):
     ud = (EL - SH).normalized()
     uo = (Y - ud * Y.dot(ud)).normalized()          # outward, square to the upper arm
     b.blob(SH, (0, 0.05, 0), 0.175, 0.175, ua, energy, mat=ENM, n=14)
-    b.seg(SH, EL, [(0, (0.16, 0.16)), (0.4, (0.168, 0.162)), (1, (0.125, 0.125))], 9, ua, energy, up=X, n=16, mat=ENM)
+    ukeys = [(0, (0.16, 0.16)), (0.4, (0.168, 0.162)), (1, (0.125, 0.125))]
+    b.seg(SH, EL, ukeys, 9, ua, limb, up=X, n=16, mat=ENM)
+    uf = limb_skin(SH, EL, ukeys, X)          # th: pi/2 is the front, pi the outer side
+    veins(b, uf, [(0.14, 1.9), (0.32, 1.5), (0.52, 1.8), (0.72, 1.4), (0.92, 1.65)], ua, 31 + s, su=0.53, sv=0.15)
+    veins(b, uf, [(0.15, 4.5), (0.40, 4.9), (0.62, 4.55), (0.88, 4.85)], ua, 34 + s, su=0.53, sv=0.15)
+    veins(b, uf, [(0.10, 3.4), (0.24, 3.0), (0.36, 3.3)], ua, 37 + s, su=0.53, sv=0.15)
     # upper-arm plate with its crystal
     plate(b, [SH.lerp(EL, 0.42) + uo * 0.17, SH.lerp(EL, 0.64) + uo * 0.195, SH.lerp(EL, 0.88) + uo * 0.175, SH.lerp(EL, 1.10) + uo * 0.13],
           [(0.12, 0.034), (0.17, 0.042), (0.155, 0.04), (0.03, 0.016)], ua, up=uo, bend=-0.3)
     crystal(b, SH.lerp(EL, 0.70) + uo * 0.245, uo, ud, 0.05, 0.09, ua)
-    bolt(b, [SH.lerp(EL, t) + X * 0.158 * (1 - 0.2 * t) + Y * o for t, o in ((0.2, 0.0), (0.42, -0.04), (0.62, 0.0), (0.86, -0.03))], ua)
     b.blob(EL, ud * 0.04, 0.135, 0.135, fa, energy, mat=ENM, n=12)
     fd = (WR - EL).normalized()
     fo = (Y - fd * Y.dot(fd)).normalized()
     ff = fo.cross(fd).normalized() * -1            # forward, square to the forearm
     if ff.x < 0:
         ff = -ff
-    b.seg(EL, WR, [(0, (0.125, 0.125)), (0.3, (0.13, 0.125)), (1, (0.098, 0.094))], 8, fa, energy, up=ff, n=14, mat=ENM)
+    fkeys = [(0, (0.125, 0.125)), (0.3, (0.13, 0.125)), (1, (0.098, 0.094))]
+    b.seg(EL, WR, fkeys, 8, fa, limb, up=ff, n=14, mat=ENM)
+    ffn = limb_skin(EL, WR, fkeys, ff)
+    veins(b, ffn, [(0.08, 1.4), (0.30, 1.75), (0.52, 1.35), (0.76, 1.65)], fa, 41 + s, su=0.455, sv=0.115, r=0.0058)
+    veins(b, ffn, [(0.12, 4.6), (0.40, 4.95), (0.70, 4.6)], fa, 44 + s, su=0.455, sv=0.115, r=0.0058)
     # bracer: a thick outer plate over the whole forearm and a band at the wrist
     plate(b, [EL.lerp(WR, 0.10) + fo * 0.135, EL.lerp(WR, 0.5) + fo * 0.15, EL.lerp(WR, 1.0) + fo * 0.125],
           [(0.10, 0.034), (0.15, 0.045), (0.12, 0.04)], fa, up=fo, bend=-0.35)
@@ -397,18 +505,12 @@ def build_arm(b, s):
         # mark for the game: the bolt leaves between the prongs of the right bracer, along the forearm
         MUZZLE.update(p=WR + fd * 0.58 + fo * 0.11, d=fd)
         bone('fx_muzzle', MUZZLE['p'], MUZZLE['p'] + fd * 0.1, ha, s)
-    # pauldron: two layered slabs over the shoulder, sloping outward, pointed front and back, a diamond on each slope
-    U = V((0, 0.40, 1)).normalized()
-    O = V((0, 1, -0.40)).normalized()
-    pc = V((0, 0.56, 2.585))
-    xs, droop = (-0.37, -0.25, 0.0, 0.25, 0.37), (0.20, 0.075, 0.0, 0.075, 0.20)
-    plate(b, [pc + X * x - U * dr for x, dr in zip(xs, droop)],
-          [(0.05, 0.03), (0.225, 0.07), (0.29, 0.085), (0.225, 0.07), (0.05, 0.03)], pa, up=U, bend=-0.42, n=22, e=4.0, k=13, e0=0.56)
-    pc2 = pc + O * 0.115 - U * 0.15
-    plate(b, [pc2 + X * x * 0.84 - U * dr * 0.8 for x, dr in zip(xs, droop)],
-          [(0.04, 0.025), (0.19, 0.05), (0.25, 0.058), (0.19, 0.05), (0.04, 0.025)], pa, up=U, bend=-0.45, n=20, e=4.0, k=13, e0=0.56)
-    for sg, w in ((1, 1.0), (-1, 0.85)):
-        crystal(b, pc + X * sg * 0.15 + U * 0.062, U + X * sg * 0.42, X * sg - U * 0.42, 0.07 * w, 0.07 * w, pa)
+    # pauldron: an angular shield floating over the shoulder with a smaller lame under it
+    top = shield(b, PAULD, 0.036, -0.30, pa)
+    shield(b, PAULD2, 0.028, -0.30, pa, rim=0.018)
+    for x, w in ((0.125, 0.075), (-0.13, 0.048)):      # the big diamond on the front slope, a small one on the rear slope
+        p, side, nrm, a, tg = top(0.44)
+        crystal(b, p + side * x + nrm * (-0.30 * x * x / a + 0.036 + 0.012), nrm + side * (0.60 * x / a), tg, w, w, pa)
 
 # ------------------------------------------------------------------ legs: thick thighs, the left one a little forward, toes down
 LEG = {1: dict(H=V((0.0, 0.24, 1.58)), K=V((0.19, 0.29, 1.07)), A=V((0.09, 0.30, 0.62)), T=V((0.20, 0.30, 0.36))),
@@ -424,13 +526,17 @@ def build_leg(b, s):
     td = (Kn - H).normalized()
     tf = (X - td * X.dot(td)).normalized()        # forward, square to the thigh
     b.blob(H + V((0, 0.02, 0.0)), td * 0.06, 0.215, 0.215, th_, energy, mat=ENM, n=14)
-    b.seg(H, Kn, [(0, (0.205, 0.21)), (0.35, (0.21, 0.215)), (1, (0.148, 0.152))], 10, th_, energy, up=tf, n=18, mat=ENM)
+    tkeys = [(0, (0.205, 0.21)), (0.35, (0.21, 0.215)), (1, (0.148, 0.152))]
+    b.seg(H, Kn, tkeys, 10, th_, limb, up=tf, n=18, mat=ENM)
+    tfn = limb_skin(H, Kn, tkeys, tf, 1.04)     # th: pi/2 is the front, 0 the inner side; the plate covers 1.0..3.1
+    veins(b, tfn, [(0.14, 0.75), (0.34, 0.35), (0.54, 0.75), (0.74, 0.40), (0.95, 0.70)], th_, 51 + s, su=0.54, sv=0.19, r=0.007)
+    veins(b, tfn, [(0.10, 3.6), (0.30, 4.0), (0.55, 3.6), (0.80, 4.05)], th_, 54 + s, su=0.54, sv=0.19, r=0.007)
+    veins(b, tfn, [(0.20, 5.2), (0.48, 5.65), (0.78, 5.25)], th_, 57 + s, su=0.54, sv=0.19, r=0.007)
     # thigh plate with its crystal, on the front outer face
     no = (tf + Y * 0.55).normalized()
     plate(b, [H.lerp(Kn, 0.02) + no * 0.235, H.lerp(Kn, 0.36) + no * 0.265, H.lerp(Kn, 0.72) + no * 0.225, H.lerp(Kn, 1.0) + no * 0.17],
           [(0.15, 0.036), (0.225, 0.046), (0.18, 0.04), (0.015, 0.012)], th_, up=no, bend=-0.3, n=16, k=12, e=2.5)
     crystal(b, H.lerp(Kn, 0.35) + no * 0.32, no, td, 0.058, 0.10, th_)
-    bolt(b, [H.lerp(Kn, t) + tf * 0.20 * (1 - 0.25 * t) - Y * o for t, o in ((0.2, 0.05), (0.42, 0.10), (0.6, 0.06), (0.85, 0.09))], th_)
     # knee: energy joint under a pointed cop
     b.blob(Kn, td * 0.05, 0.15, 0.15, sh, energy, mat=ENM, n=12)
     sd = (A - Kn).normalized()
@@ -486,14 +592,16 @@ def build(b):
 WALK_FRAMES, ATTACK_FRAMES = 48, 24
 TRAVEL = 2.4      # ground covered per hover cycle (2 seconds)
 
-def flicker(fk, sc, w, back=0.0, flare=0.0):
-    """The flame hair: a wave runs up the three bones (whole multiples of the cycle), `back` degrees streams it
-    backward, `flare` lengthens it."""
-    fk['hair1'] = (Ry(d(-back * 0.5 + 5 * sin(3 * w))) @ Rx(d(3 * sin(2 * w))),)
-    fk['hair2'] = (Ry(d(-back * 0.3 + 8 * sin(3 * w - 1.1))) @ Rx(d(6 * sin(2 * w - 0.8))),)
-    fk['hair3'] = (Ry(d(-back * 0.2 + 12 * sin(3 * w - 2.2))) @ Rx(d(9 * sin(2 * w - 1.6))),)
-    sc['hair2'] = 1 + 0.08 * sin(3 * w + 1.0) + 0.25 * flare
-    sc['hair3'] = 1 + 0.14 * sin(4 * w) + 0.4 * flare
+def flicker(fk, sc, w, back=0.0, flare=0.0, amp=1.0):
+    """The flames: a sway travels up each chain's three bones, mostly sideways, each bone lagging the one below it
+    (whole multiples of the cycle, so Walk loops); the two chains run out of step, so neighbouring tongues cross and
+    part. `back` degrees streams them backward, `flare` lengthens them, `amp` scales the sway."""
+    for ch, ph, m, n in (('hair', 0.0, 1.0, 2), ('hairb', 2.1, -0.85, 3)):
+        fk[ch + '1'] = (Ry(d(-back * 0.5 + amp * 4 * sin(3 * w + ph))) @ Rx(d(amp * m * 6 * sin(n * w + ph))),)
+        fk[ch + '2'] = (Ry(d(-back * 0.3 + amp * 7 * sin(3 * w + ph - 1.2))) @ Rx(d(amp * m * 11 * sin(n * w + ph - 1.0))),)
+        fk[ch + '3'] = (Ry(d(-back * 0.2 + amp * 11 * sin(3 * w + ph - 2.4))) @ Rx(d(amp * m * 17 * sin(n * w + ph - 2.0))),)
+        sc[ch + '2'] = 1 + amp * 0.08 * sin(3 * w + ph + 1.0) + 0.25 * flare
+        sc[ch + '3'] = 1 + amp * 0.16 * sin(4 * w + ph) + 0.4 * flare
 
 def shards(fk, w, lag=0.0, burst=0.0):
     """The loose shards bob and turn on their own; lag (0..1) hangs them back from a glide, burst pushes them
@@ -509,7 +617,7 @@ def shards(fk, w, lag=0.0, burst=0.0):
 
 def walk(f):
     """Hover: the figure stays upright and bobs slowly, legs and arms sway a little out of phase, the plates breathe
-    (pauldrons rise and settle), the flames flicker and the shards drift on their own."""
+    (pauldrons rise and settle), the flames sway and flicker and the shards drift on their own."""
     w = 2 * pi * (f % WALK_FRAMES) / WALK_FRAMES
     fk = {
         'hips': (Ry(d(2.5 + 1.5 * sin(w + 0.6))) @ Rx(d(1.5 * sin(w))), (0, 0, 0.06 * sin(w))),
@@ -564,7 +672,8 @@ def attack(f):
         fk['hand' + sfx] = (Ry(d(c([(WIND, -22, 's'), (FIRE, -4, 'i'), (15, -2, 's')]))),)
         sc['farm' + sfx] = 1 + kk * c([(WIND + 0.5, 0.0, 's'), (FIRE - 0.7, 0.22, 'i'), (FIRE + 1, 0.0, 'o')])   # smear on the thrust
     flare = c([(WIND, 1.0, 's'), (FIRE, 0.5, 's'), (FIRE + 2, 1.2, 'o'), (18, 0.2, 's')])
-    flicker(fk, sc, 2 * pi * f / ATTACK_FRAMES, back=c([(WIND, -14, 's'), (FIRE + 1, 40, 'i'), (16, 22, 's')]), flare=flare)
+    flicker(fk, sc, 2 * pi * f / ATTACK_FRAMES, back=c([(WIND, -14, 's'), (FIRE + 1, 40, 'i'), (16, 22, 's')]), flare=flare,
+            amp=c([(3, 1, 's'), (20, 1, 's')]))      # the sway fades in and out, so the clip ends in the rest pose
     shards(fk, 2 * pi * f / ATTACK_FRAMES, burst=c([(WIND, -0.55, 's'), (FIRE + 1.5, 1.0, 'i'), (17, 0.5, 's')]))
     return fk, planted, sc
 
@@ -641,8 +750,8 @@ UNIT = dict(
     slug='twin_soul_avatar',
     frame=FRAME,
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/twin_soul_avatar_idle.png',
-    describe='a broad hovering giant made of violet psionic energy with two calm faces side by side on one head and a crown of violet flame, wearing separate thick silver armour plates with dark violet rims and violet diamond crystals: two big layered pauldrons, chest plates around a central diamond, belt plate, thigh plates, knee and shin guards, pointed boots, large bracers that run on past each hand as two long blade-like prongs, and small loose plate shards floating around shoulders and arms',
-    paint_style='thick steel-silver armour plates with painted bevels, scratches and highlights, every plate edged with a dark violet rim, faceted violet diamond crystals in dark violet settings; the body between the plates is translucent violet energy with lighter lightning veins, the two faces pale violet with glowing eyes, the flames violet with brighter tips.',
+    describe='a broad hovering giant made of violet psionic energy with two calm faces side by side on one head and a crown of violet flame, wearing separate thick silver armour plates with dark violet rims and violet diamond crystals: two angular shield-shaped pauldrons with an upturned outer point, each over a smaller plate, chest plates around a central diamond, belt plate, thigh plates, knee and shin guards, pointed boots, large bracers that run on past each hand as two long blade-like prongs, and small loose plate shards floating around shoulders and arms',
+    paint_style='thick steel-silver armour plates with painted bevels, scratches and highlights, every plate edged with a dark violet rim, faceted violet diamond crystals in dark violet settings; the plates next to the chest diamond catch pink-violet light from the glowing core behind it; the body between the plates is luminous violet energy with thin near-white lightning veins, the two faces pale lilac with glowing eyes, the flames wispy violet tongues, paler toward the tips.',
     build=build,
     materials=MATS,
     limb_bones=('pauld', 'uarm', 'farm', 'hand', 'shard'),

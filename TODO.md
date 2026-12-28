@@ -13,8 +13,8 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   `napalm_wheeler`, `colossus_mech`, `pulse_bot`, `jet_jumper`, `specter_android`, `spectral_lasher`, `blighted_bloater`, `prismatic_saucer`,
   `mortar_stag`, `sonic_bat`, `vector_interceptor`, `dread_nosferatu`,
   `crypt_stalker` (two passes), `railgun_crawler`, `shadow_visitor`,
-  `twin_soul_avatar`, `repair_shuttle`.
-- In work: `twin_soul_avatar` (second pass), `prismatic_saucer` (centre crystal).
+  `twin_soul_avatar` (two passes), `repair_shuttle`.
+- In work: `prismatic_saucer` (centre crystal).
 - Next candidates: none ranked; build fresh contact sheets and re-rank.
   The two shrouds `dread_nosferatu_shroud` and `blighted_bloater_shroud` were checked on 2026-12-28 and are fine
   apart from their `Hatch`. Look at the artwork itself before writing a brief: the small side-by-side sheets
@@ -28,8 +28,9 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
     gem. The underside is unpainted.
   - `crypt_stalker` (two passes done): the pauldrons read as shallow boxy trays, and the hood is a cap behind a bare
     skull, not a cowl.
-  - `twin_soul_avatar`: second pass wanted. The energy body is flat saturated purple (no lightning veins, no
-    bright core behind the chest diamond), the flames are stiff spikes, and the near pauldron is an oversized dome.
+  - `twin_soul_avatar` (two passes done): the energy body now has veins and a chest core but reads as soft pale
+    putty, not as light; the faces are mannequin-like. Real translucency or a fresnel glow would need a kit
+    material, not another modelling pass.
   - Most `Hatch` clips reveal plain inner parts.
 
 ## 2. Buildings (not started)
