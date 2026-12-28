@@ -263,7 +263,11 @@ def eye_at(p, q, lift=0.0):
     h, v = p * cos(EYE_SL) - q * sin(EYE_SL), p * sin(EYE_SL) + q * cos(EYE_SL)
     return hs(EYE_U + v / HH, EYE_AZ + h / EYE_ARC, lift)
 
-HEADYAW = radians(36)                     # the head is turned to the unit's right, toward the game camera
+# The head and the halo were painted turned toward the game camera (36 and 42 degrees to the unit's right). The game
+# shows the unit from every side, so the delivered model looks straight ahead; only `bake` and `refviews` still turn
+# them, so that the paint pictures fit. A rigid turn leaves the atlas charts as they are.
+_PAINT_POSE = 'bake' in K.ARGS or 'refviews' in K.ARGS
+HEADYAW = radians(36) if _PAINT_POSE else 0.0
 
 def HW(co, side=1):
     """The head's axis leans back, so that the face is upright and the game camera, which looks down, sees it; then
@@ -317,7 +321,7 @@ def build_head(b):
 # HPITCH upward, halfway between straight ahead and the game camera (60 degrees to the right, 30 up), so it reads as
 # a ring around the head from both. Everything of it is built in the ring's own frame and placed by HQ.
 HPV = V((-0.02, 0, 2.44))                  # the head's centre: the ring turns about it
-HYAW, HPITCH, HDIST = radians(42), radians(18), 0.26
+HYAW, HPITCH, HDIST = (radians(42) if _PAINT_POSE else 0.0), radians(18), 0.26
 HQ = Matrix.Rotation(-HYAW, 3, 'Z') @ Matrix.Rotation(-HPITCH, 3, 'Y')
 HQ4 = HQ.to_4x4()
 HFACE = HQ @ V((1, 0, 0))                     # the ring's face normal

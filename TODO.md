@@ -14,14 +14,12 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   `mortar_stag`, `sonic_bat`, `vector_interceptor`, `dread_nosferatu`,
   `crypt_stalker` (two passes), `railgun_crawler`, `shadow_visitor`,
   `twin_soul_avatar`.
-- In work: `repair_shuttle`; `astral_vagrant` (head turn undone, export running).
+- In work: `repair_shuttle`, `twin_soul_avatar` (second pass).
 - Next candidates: none ranked; build fresh contact sheets and re-rank.
   The two shrouds `dread_nosferatu_shroud` and `blighted_bloater_shroud` were checked on 2026-12-28 and are fine
   apart from their `Hatch`. Look at the artwork itself before writing a brief: the small side-by-side sheets
   misled twice (`pulse_bot`, `burial_shroud`).
 - Known leftovers:
-  - `astral_vagrant`: the head is turned 36 degrees toward the game camera in the model itself; undo it and use a
-    backward tilt as `psi_grey` does.
   - `grave_burrower_shroud`: its `Hatch` reveals a smooth red-striped worm, which no longer matches the reworked bone
     wyrm.
   - `ghoul_thrall`: flat pale patches on thighs and shins in `Walk` (faces no paint view sees).
