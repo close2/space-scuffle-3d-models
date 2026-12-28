@@ -14,10 +14,10 @@ MATS = [
     dict(name='Leather', rough=0.65, coat=0.1),
     dict(name='Glow', color=L(1.0, 0.10, 0.05), emit=5.0, rough=0.3),
     dict(name='Dark', rough=0.8, coat=0.0),
-    dict(name='Pustule', rough=0.12, coat=1.0, emit=0.9),     # painted, and glowing
-    # the side paint view is mirrored onto both halves, so the parts only the left side has keep their vertex colours
-    dict(name='IronLeft', rough=0.42, coat=0.15, metallic=0.8, paint=False),
-    dict(name='BoneLeft', rough=0.35, coat=0.4, paint=False),
+    dict(name='Pustule', rough=0.12, coat=1.0, emit=0.7, paint=False),     # glowing: keeps its vertex colours
+    # parts only the left side has; both sides have their own paint view now, so they are painted like the rest
+    dict(name='IronLeft', rough=0.42, coat=0.15, metallic=0.8),
+    dict(name='BoneLeft', rough=0.35, coat=0.4),
 ]
 FLESHM, BONEM, IRON, LEATHER, GLOWM, DARKM, PUSM, IRONL, BONEL = range(9)
 
@@ -27,7 +27,7 @@ BONEC = L(0.86, 0.81, 0.64); BONE_D = L(0.60, 0.48, 0.30); TOOTH = L(0.93, 0.88,
 STEEL = L(0.40, 0.40, 0.43); STEEL_D = L(0.19, 0.19, 0.22); STEEL_L = L(0.62, 0.62, 0.64); RUST = L(0.36, 0.21, 0.15)
 REDL = L(0.50, 0.14, 0.14); REDL_D = L(0.30, 0.08, 0.08)
 LEATH = L(0.38, 0.26, 0.17); LEATH_D = L(0.22, 0.15, 0.10); THREAD = L(0.20, 0.18, 0.18)
-CLOTH = L(0.17, 0.16, 0.18); CLOTH_L = L(0.42, 0.36, 0.27)
+CLOTH = L(0.17, 0.17, 0.21); CLOTH_L = L(0.42, 0.36, 0.27); TAN = L(0.50, 0.43, 0.30)
 MOUTH = L(0.22, 0.04, 0.05)
 PUS = L(1.0, 0.30, 0.16); PUS_D = L(0.72, 0.10, 0.07); PUS_L = L(1.0, 0.66, 0.50)
 X = V((1, 0, 0)); Y = V((0, 1, 0))
@@ -228,11 +228,11 @@ def build_torso(b):
     b.blob(loop[0] + X * 0.04, v * 0.035, 0.04, 0.02, 'chest', REDL_D, up=X, n=8, k=5, e=4, mat=LEATHER)
 
 # ------------------------------------------------------------------ head
-HS = 1.5
+HS = 1.12
 HD = V((0.97, 0, -0.24)).normalized()
 HF = V((0.24, 0, 0.97)).normalized()
-HC = V((0.50, 0, 2.20))
-JAW_OPEN = radians(22)
+HC = V((0.36, 0, 2.21))
+JAW_OPEN = radians(32)
 
 def hp(along, up=0.0, side=0.0):
     return HC + (HD * along + HF * up + Y * side) * HS
@@ -247,12 +247,12 @@ def build_head(b):
     bone('head', hp(-0.22, -0.08), hp(0.28), 'chest')
     bone('jaw', JP, JP + JD * 0.30 * S, 'head')
     # no neck to speak of: a thick fold of flesh between the shoulders
-    b.tube([(-0.02, 0, 1.98), (0.18, 0, 2.02), hp(-0.10)], [(0.46, 0.30), (0.40, 0.32), (0.32, 0.30)], 'chest', flesh(0.6),
+    b.tube([(-0.02, 0, 1.98), (0.18, 0, 2.02), hp(-0.10)], [(0.46, 0.30), (0.38, 0.30), (0.26, 0.24)], 'chest', flesh(0.6),
            k=7, n=18, mat=FLESHM)
 
     def col(t, th, co):
-        c = mix(FLESH_D, FLESH_L, ss(-0.5, 0.3, sin(th)))
-        return mix(c, BONEC, 0.35 * ss(0.4, 1.0, sin(th)))
+        c = mix(FLESH_D, FLESH, ss(-0.5, 0.3, sin(th)))
+        return mix(c, FLESH_L, 0.5 * ss(0.4, 1.0, sin(th)))
     b.tube([hp(-0.215), hp(-0.13, 0.01), hp(-0.01, 0.015), hp(0.10, 0.0), hp(0.175, -0.03)],
            [(0.08 * S, 0.08 * S), (0.185 * S, 0.18 * S), (0.215 * S, 0.205 * S), (0.19 * S, 0.175 * S), (0.12 * S, 0.10 * S)],
            'head', col, up=HF, k=18, n=20, e=2.15, mat=FLESHM, capk=0.3)
@@ -261,9 +261,9 @@ def build_head(b):
            lambda t, th, co: mix(FLESH_L, FLESH_D, 0.2 + 0.5 * ss(0.3, -0.6, sin(th))), up=HF, k=9, n=14, e=2.3, mat=FLESHM)
     # helmet: an iron band over the crown, a brow hoop, cheek plates, all riveted
     arc = [hp(-0.20 + 0.40 * i / 10, 0.0) + HF * (0.215 * S * sin(pi * (0.08 + 0.80 * i / 10)) + 0.012) for i in range(11)]
-    b.tube(arc, [(0.062 * S, 0.02)] * 11, 'head', iron, n=8, e=4, mat=IRON, up=HF, capk=0.3)
+    b.tube(arc, [(0.05 * S, 0.018)] * 11, 'head', iron, n=8, e=4, mat=IRON, up=HF, capk=0.3)
     hoop = hp(-0.03, 0.075)
-    b.tube([hoop - HF * 0.04, hoop + HF * 0.04], [(0.205 * S + 0.012, 0.225 * S + 0.012)] * 2, 'head', iron, n=24, mat=IRON, up=HD,
+    b.tube([hoop - HF * 0.028, hoop + HF * 0.028], [(0.205 * S + 0.012, 0.225 * S + 0.012)] * 2, 'head', iron, n=24, mat=IRON, up=HD,
            capk=0.05, e=2.15)
     for s in (1, -1):
         b.side = s
@@ -273,6 +273,8 @@ def build_head(b):
                up=(0.1, 1, 0.1), capk=0.8)
         for al, up_ in ((0.03, 0.04), (0.07, -0.07), (0.10, -0.16)):
             b.blob(hp(al, up_, 0.225 - 0.2 * abs(up_ + 0.02)), Y * 0.012, 0.018, 0.018, 'head', STEEL_L, n=6, k=4, mat=IRON)
+        b.blob(hp(-0.04, 0.03, 0.225), Y * 0.022, 0.075 * S, 0.075 * S, 'head', iron, n=10, k=5, mat=IRON, e=3)          # ear disc
+        b.blob(hp(-0.04, 0.03, 0.245), Y * 0.012, 0.03 * S, 0.03 * S, 'head', STEEL_L, n=6, k=4, mat=IRON)
         b.blob(hp(0.19, -0.055, 0.135), HD * 0.08 * S, 0.04 * S, 0.04 * S, 'head', FLESH_L, n=8, k=6, mat=FLESHM)   # cheekbone
         b.blob(hp(0.30, -0.06, 0.024), HF * 0.035 * S, 0.02 * S, 0.016 * S, 'head', MOUTH, up=HF, n=8, k=5, mat=DARKM)  # nose hole
         # deep eye socket and a glowing red eye
@@ -306,8 +308,8 @@ def build_head(b):
     spike(b, JP + (JD * 0.30 - JF * 0.03) * S, JD - JF * 0.6, 0.09, 0.035, 'jaw')
 
 # ------------------------------------------------------------------ arms and weapons
-SH, WR = V((-0.06, 0.96, 1.97)), V((0.34, 1.32, 1.00))
-ARM_L, ARM_POLE = (0.58, 0.58), V((-1, 0.5, 0.1))
+SH, WR = V((-0.06, 1.00, 1.97)), V((0.32, 1.62, 0.98))
+ARM_L, ARM_POLE = (0.62, 0.70), V((-1, 0.6, 0.2))
 HT = WR + V((0.08, 0, -0.24))
 FIST = WR + V((0.05, 0, -0.15))
 UK = [(0, (0.30, 0.31)), (0.4, (0.31, 0.34)), (0.85, (0.24, 0.26)), (1, (0.22, 0.22))]
@@ -338,18 +340,26 @@ def build_arm(b, s):
     b.blob(EL, ud * 0.14, 0.235, 0.235, fa, flesh(0.5, PINK), up=nrm, n=12, mat=FLESHM)
     b.seg(EL, WR, FK, 12, fa, flesh(0.6), up=nrm, n=16, mat=FLESHM)
     seam(b, [lsurf(SH, EL, UK, nrm, 0.50 + 0.05 * sin(i * 0.9), radians(-40 + 24 * i)) for i in range(11)], ua)
-    # iron bracer: a boxy sleeve, a raised face plate on the outside, red bands, spikes
-    ts = [0.30 + 0.62 * i / 6 for i in range(7)]
-    b.tube([EL.lerp(WR, t) for t in ts], [keyed(FK, t) + V((0.035, 0.035)) for t in ts], fa, iron, up=nrm, n=14, e=3.2, mat=IRON, capk=0.1)
-    pc = EL.lerp(WR, 0.60) + out * 0.27
-    b.tube([pc - fd * 0.20, pc - fd * 0.06, pc + fd * 0.10, pc + fd * 0.19], [(0.10, 0.03), (0.16, 0.035), (0.15, 0.035), (0.07, 0.03)],
-           fa, lambda t, th, co: mix(mix(RUST, LEATH, 0.5), STEEL, ss(0.6, 0.95, abs(cos(th)))), up=out, n=10, e=3.5, mat=IRON, capk=0.5)
-    b.blob(pc + out * 0.03, fd * 0.05, 0.022, 0.012, fa, L(1, 0.1, 0.05), up=out, n=6, k=4, mat=GLOWM)
-    for t in (0.34, 0.88):
-        wraps(b, EL, WR, FK, t - 0.035, t + 0.035, fa, nrm, 1, REDL, REDL_D, out=0.05)
-    for t, ang in ((0.42, 60), (0.42, 120), (0.80, 60), (0.80, 120)):
-        p, n_ = lsurf(EL, WR, FK, nrm, t, radians(ang), 0.03)
-        spike(b, p, n_, 0.10, 0.035, fa)
+    # big iron bracer: a boxy sleeve, a shield-shaped face plate with a bat emblem on the outside, red bands, spikes
+    ts = [0.22 + 0.70 * i / 6 for i in range(7)]
+    b.tube([EL.lerp(WR, t) for t in ts], [keyed(FK, t) + V((0.05, 0.05)) for t in ts], fa, iron, up=nrm, n=14, e=3.4, mat=IRON, capk=0.1)
+    pc = EL.lerp(WR, 0.56) + out * 0.31
+    sd = fd.cross(out).normalized()
+    b.tube([pc - fd * 0.30, pc - fd * 0.14, pc + fd * 0.12, pc + fd * 0.30], [(0.17, 0.04), (0.27, 0.045), (0.25, 0.045), (0.09, 0.035)],
+           fa, lambda t, th, co: mix(mix(RUST, LEATH, 0.4), STEEL, ss(0.72, 0.93, abs(cos(th)))), up=out, n=12, e=3.5, mat=IRON, capk=0.5)
+    ec = pc + out * 0.05 - fd * 0.06
+    b.blob(ec, fd * 0.06, 0.05, 0.028, fa, STEEL_L, up=out, n=8, k=5, mat=IRON)                       # the bat: skull,
+    for e_ in (1, -1):
+        b.blob(ec - fd * 0.075 + sd * e_ * 0.03, fd * 0.03, 0.014, 0.02, fa, STEEL_L, up=out, n=5, k=4, mat=IRON)     # ears,
+        b.tube([ec, ec + sd * e_ * 0.09 - fd * 0.07, ec + sd * e_ * 0.19 - fd * 0.03, ec + sd * e_ * 0.21 + fd * 0.07],
+               [(0.03, 0.016), (0.05, 0.016), (0.045, 0.014), (0.008, 0.008)], fa, lambda t, th, co: mix(STEEL_L, STEEL, t), k=8, n=6,
+               e=3, mat=IRON, up=out, capk=1.0)                                                        # and wings
+    b.blob(pc + out * 0.045 + fd * 0.15, fd * 0.05, 0.02, 0.012, fa, L(1, 0.1, 0.05), up=out, n=6, k=4, mat=GLOWM)
+    for t in (0.26, 0.90):
+        wraps(b, EL, WR, FK, t - 0.04, t + 0.04, fa, nrm, 1, REDL, REDL_D, out=0.065)
+    for t, ang in ((0.36, 55), (0.36, 125), (0.78, 55), (0.78, 125), (0.56, 180), (0.56, 0)):
+        p, n_ = lsurf(EL, WR, FK, nrm, t, radians(ang), 0.045)
+        spike(b, p, n_, 0.13, 0.04, fa)
     wraps(b, EL, WR, FK, 0.93, 1.06, fa, nrm, 2)
     # gloved fist
     hand = lambda t, th, co: mix(LEATH, LEATH_D, 0.4 + 0.4 * ss(0.3, -0.6, sin(th)))
@@ -378,90 +388,119 @@ def build_right_shoulder(b):
     b.side = 1
 
 def build_pauldron(b):
-    """Left shoulder: a layered, spiked iron pauldron with horns, strapped over a ragged collar."""
+    """Left shoulder: a spiked iron pauldron of two lames hugging the shoulder, a standing neck guard, three bone horns
+    and a ragged cloth under it. Everything but the lower lame is on the bone 'pauldron' (child of the chest)."""
     b.side = 1
     C = SH + V((0.0, -0.06, 0.02))
-    N = V((0.0, 0.62, 0.78)).normalized()
-    t1 = X
-    t2 = N.cross(t1).normalized()        # points down the outside of the arm
-    plate = lambda t, th, co: mix(mix(STEEL_D, STEEL, 0.15 + 0.6 * abs(cos(th)) ** 3), RUST, 0.55 * ss(-0.2, 0.9, sin(co.x * 23 + co.z * 17) * sin(co.y * 19 + t * 7)))
-    b.blob(C + N * 0.20, t1 * 0.50, 0.48, 0.34, 'chest', plate, up=N, n=18, k=10, e=3.2, mat=IRONL)
-    b.blob(C + N * 0.33 - t2 * 0.02, t1 * 0.36, 0.32, 0.27, 'chest', lambda t, th, co: mix(mix(STEEL_D, STEEL, 0.7), RUST, 0.4 * ss(0.0, 0.9, sin(co.x * 29) * sin(co.y * 31 + co.z * 13))), up=N,
-           n=16, k=8, e=2.6, mat=IRONL)
-    b.tube([C + N * 0.22 + t1 * 0.50 * cos(a_) + t2 * -0.48 * sin(a_) for a_ in [radians(-40 + 260 * i / 16) for i in range(17)]],
-           [(0.035, 0.05)] * 17, 'chest', lambda t, th, co: mix(STEEL, STEEL_L, 0.4), n=6, e=3, mat=IRONL, up=N, capk=0.5)      # rolled rim
-    # lower lame down the upper arm
-    N2 = V((0.0, 0.95, 0.30)).normalized()
-    b.blob(C + N2 * 0.36 - Z * 0.16, t1 * 0.38, 0.30, 0.10, 'uarm.L', plate, up=N2, n=14, k=8, e=3.2, mat=IRONL)
-    for dx in (-0.22, 0.0, 0.22):
-        spike(b, C + N2 * 0.44 - Z * 0.18 + t1 * dx, N2 + V((0, 0, -0.1)), 0.13, 0.045, 'uarm.L', mat=IRONL)
-    # horns: two tall ones behind, one in front
-    horn(b, C + N * 0.50 + t1 * -0.26, (-0.15, 0.35, 1), (0, -1, 0.3), 0.42, 0.10, 'chest', mat=BONEL)
-    horn(b, C + N * 0.50 + t1 * 0.20, (0.25, 0.45, 1), (0, -1, 0.3), 0.36, 0.08, 'chest', mat=BONEL)
-    horn(b, C + N * 0.42 + t1 * 0.02 - t2 * 0.30, (0.0, 1, 0.45), (0, 0, 1), 0.34, 0.08, 'chest', mat=BONEL)
-    for dx, dy in ((0.34, -0.10), (-0.36, -0.06), (0.28, 0.20), (-0.30, 0.22)):
-        spike(b, C + N * 0.47 + t1 * dx - t2 * dy, N + t1 * dx * 1.5 - t2 * dy, 0.13, 0.045, 'chest', mat=IRONL)
-    for dx, dy in ((0.10, -0.18), (-0.10, -0.22), (0.0, -0.10)):       # glowing red cracks
-        b.blob(C + N * 0.60 + t1 * dx - t2 * (dy + 0.12), (t1 * 0.6 + t2 * 0.5) * 0.05, 0.014, 0.012, 'chest', L(1, 0.1, 0.05), up=N,
-               n=6, k=4, mat=GLOWM)
+    bone('pauldron', C, C + V((0, 0.2, 0.45)), 'chest')
+    P = 'pauldron'
+    arc = lambda a, r, dx=0.0: C + V((dx, sin(radians(a)) * r, cos(radians(a)) * r * 0.9))
+    plate = lambda t, th, co: mix(mix(STEEL_D, STEEL, 0.2 + 0.6 * abs(sin(th)) ** 3), RUST, 0.5 * ss(-0.2, 0.9, sin(co.x * 23 + co.z * 17) * sin(co.y * 19 + t * 7)))
+    trim = lambda t, th, co: mix(STEEL, STEEL_L, 0.5)
+    rag = lambda t, th, co: mix(mix(CLOTH, CLOTH_L, 0.2 * ss(0.3, 1.0, sin(th * 2 + t * 5))), LEATH_D, 0.3 * t)
+    # upper lame over the top of the shoulder, from the neck to the outside
+    A0 = [-42, -20, 5, 30, 58]
+    # (a thick lens section: the top is domed over the shoulder, the lower half is inside the flesh)
+    b.tube([arc(a, 0.33) for a in A0], [(0.14, 0.38), (0.19, 0.47), (0.20, 0.49), (0.19, 0.47), (0.13, 0.40)], P, plate, k=13,
+           n=18, e=2.3, mat=IRONL, up=X, capk=0.5)
+    for dx in (0.50, -0.50):                 # rolled edges front and back, and the outer edge
+        b.tube([arc(a, 0.36, dx * (0.80 if a in (-42, 58) else 0.97)) for a in A0], [0.045] * 5, P, trim, k=11, n=6, mat=IRONL, up=X)
+    b.tube([arc(61, r_, dx) for dx, r_ in ((-0.38, 0.36), (-0.2, 0.44), (0.0, 0.47), (0.2, 0.44), (0.38, 0.36))], [0.045] * 5, P, trim, k=9, n=6, mat=IRONL, up=Z)
+    for a, dx in ((-25, 0.30), (-25, -0.30), (20, 0.33), (20, -0.33), (48, 0.28), (48, -0.28)):
+        b.blob(arc(a, 0.455, dx), X * 0.03, 0.03, 0.02, P, STEEL_L, up=arc(a, 1) - C, n=6, k=4, mat=IRONL)   # rivets
+    # lower lame down the upper arm, with three iron spikes
+    b.tube([arc(a, 0.36) - Z * 0.02 for a in (50, 70, 92, 110)], [(0.10, 0.34), (0.15, 0.40), (0.15, 0.38), (0.09, 0.28)], 'uarm.L', plate,
+           k=9, n=14, e=2.3, mat=IRONL, up=X, capk=0.5)
+    for dx in (-0.24, 0.0, 0.24):
+        spike(b, arc(88, 0.49 - abs(dx) * 0.2, dx), (dx * 0.8, 1, 0.05), 0.15, 0.05, 'uarm.L', mat=IRONL)
+    # standing neck guard beside the head
+    b.tube([arc(-36, 0.36), arc(-36, 0.36) + V((0, -0.02, 0.20)), arc(-36, 0.36) + V((0, 0.04, 0.34))],
+           [(0.04, 0.30), (0.04, 0.27), (0.03, 0.14)], P, plate, k=7, n=12, e=3, mat=IRONL, up=X, capk=0.6)
+    # bone horns: a tall one behind, one outward, a short one in front
+    horn(b, arc(8, 0.46, -0.20), (-0.2, 0.30, 1), (0, -1, 0.3), 0.44, 0.10, P, mat=BONEL)
+    horn(b, arc(46, 0.48, 0.06), (0.05, 1, 0.55), (0, 0, 1), 0.42, 0.09, P, mat=BONEL)
+    horn(b, arc(22, 0.42, 0.30), (0.7, 0.4, 0.7), (0, 0, 1), 0.26, 0.065, P, mat=BONEL)
+    for a, dx in ((-10, 0.20), (30, -0.32), (40, 0.28)):
+        spike(b, arc(a, 0.44, dx), arc(a, 1, dx * 2) - C, 0.12, 0.04, P, mat=IRONL)
+    for a, dx in ((14, 0.10), (26, 0.02)):   # glowing red cracks
+        b.blob(arc(a, 0.527, dx), (X * 0.6 + Y * 0.5) * 0.05, 0.014, 0.012, P, L(1, 0.1, 0.05), up=arc(a, 1) - C, n=6, k=4, mat=GLOWM)
+    # the ragged cloth under it: tatters hanging from the front, back and outer edges
+    rng = random.Random(3)
+    for a, dx in ((-28, 0.42), (-2, 0.45), (30, 0.44), (-24, -0.42), (6, -0.45), (34, -0.43), (58, 0.30), (60, -0.28)):
+        p = arc(a + rng.uniform(-4, 4), 0.34, dx)
+        ln = rng.uniform(0.22, 0.50)
+        o = V((copysign(1, dx), 0, 0))
+        b.tube([p + Z * 0.05, p - Z * ln * 0.5 + o * 0.03, p - Z * ln * 0.85 + o * 0.03, p - Z * ln + o * 0.02],
+               [(0.15, 0.014), (0.14, 0.014), (0.09, 0.012), (0.015, 0.008)], P, rag, k=8, n=6, mat=DARKM, up=o, capk=1.0)
 
 CD = V((0.80, 0, -0.60)).normalized()          # the cleaver points forward and down from the right fist
 CU = V((0.60, 0, 0.80)).normalized()
 
 def build_cleaver(b):
+    """The weapon of the right hand: a heavy club-cleaver, a thick slab of rusty iron spiked on every face, on a wrapped
+    handle. A chain hangs from the right bracer."""
     b.side = -1
-    bone('cleaver', FIST - CD * 0.24, FIST + CD * 1.05, 'hand.R', -1)
-    # wrapped handle through the fist, iron pommel with a few loose chain links
-    b.tube([FIST - CD * 0.24, FIST + CD * 0.30], [0.052, 0.052], 'cleaver', lambda t, th, co: mix(LEATH_D, LEATH, sin(t * 40 + th) ** 2),
+    bone('cleaver', FIST - CD * 0.24, FIST + CD * 1.15, 'hand.R', -1)
+    b.tube([FIST - CD * 0.24, FIST + CD * 0.32], [0.055, 0.055], 'cleaver', lambda t, th, co: mix(LEATH_D, LEATH, sin(t * 40 + th) ** 2),
            n=8, mat=LEATHER, up=CU)
-    b.blob(FIST - CD * 0.26, CD * 0.05, 0.07, 0.07, 'cleaver', iron, n=8, k=5, mat=IRON, up=CU, e=3)
-    b.tube([FIST + CD * 0.27, FIST + CD * 0.34], [(0.06, 0.13), (0.06, 0.13)], 'cleaver', iron, n=10, mat=IRON, up=CU, e=4, capk=0.2)
-    # heavy rusted blade: broad, with a notched belly and a row of spikes along the spine
-    B0 = FIST + CD * 0.32
-    ks = [(0.0, 0.13, 0.00), (0.10, 0.23, -0.07), (0.45, 0.25, -0.08), (0.85, 0.26, -0.08), (0.96, 0.24, -0.06), (1.0, 0.17, -0.01)]
+    b.blob(FIST - CD * 0.26, CD * 0.05, 0.075, 0.075, 'cleaver', iron, n=8, k=5, mat=IRON, up=CU, e=3)
+    b.tube([FIST + CD * 0.27, FIST + CD * 0.35], [(0.12, 0.17), (0.12, 0.17)], 'cleaver', iron, n=10, mat=IRON, up=CU, e=4, capk=0.2)
+    B0, LN, TH = FIST + CD * 0.33, 0.84, 0.095
+    ks = [(0.0, 0.15, 0.0), (0.10, 0.21, -0.01), (0.50, 0.23, -0.02), (0.84, 0.25, -0.03), (0.93, 0.20, 0.02), (1.0, 0.07, 0.10)]
+
     def bladecol(t, th, co):
-        edge = ss(0.55, 0.95, -sin(th))
-        c = mix(mix(STEEL_D, RUST, 0.5 + 0.4 * sin(t * 17) * sin(th * 3)), STEEL_L, edge * 0.8)
-        return mix(c, RAW, 0.5 * ss(0.5, 0.9, t) * ss(0.2, -0.6, sin(th)) * (1 - edge))
-    b.tube([B0 + CD * 0.74 * t + CU * off for t, h, off in ks], [(0.032 if t < 0.9 else 0.02, h) for t, h, off in ks], 'cleaver',
-           bladecol, n=12, e=5, mat=IRON, up=CU, capk=0.15)
-    for t in (0.18, 0.42, 0.66, 0.88):
-        spike(b, B0 + CD * 0.74 * t + CU * 0.15, CU + CD * 0.1, 0.12, 0.04, 'cleaver')
-    for t, y in ((0.30, 0.036), (0.62, 0.036)):
-        b.blob(B0 + CD * 0.74 * t + Y * y, CD * 0.025, 0.028, 0.012, 'cleaver', STEEL_L, up=Y, n=6, k=4, mat=IRON)
-    links(b, FIST - CD * 0.30, FIST - CD * 0.30 - Z * 0.34, 'cleaver')
+        edge = ss(0.80, 0.98, abs(sin(th)))
+        c = mix(mix(STEEL_D, STEEL, 0.6), RUST, 0.35 + 0.3 * sin(t * 17 + co.z * 9) * sin(th * 3))
+        return mix(c, STEEL_L, edge * 0.7)
+    b.tube([B0 + CD * LN * t + CU * off for t, h, off in ks], [(TH if t < 0.9 else TH * 0.6, h) for t, h, off in ks], 'cleaver',
+           bladecol, n=14, e=5, mat=IRON, up=CU, capk=0.2)
+    for t in (0.14, 0.40, 0.66, 0.86):                     # spikes on the back, the edge and both faces
+        spike(b, B0 + CD * LN * t + CU * 0.20, CU + CD * 0.1, 0.15, 0.05, 'cleaver')
+    for t in (0.30, 0.62):
+        spike(b, B0 + CD * LN * t - CU * 0.22, -CU + CD * 0.15, 0.13, 0.05, 'cleaver')
+    for t, u in ((0.20, 0.06), (0.46, -0.06), (0.74, 0.05)):
+        for sg in (1, -1):
+            spike(b, B0 + CD * LN * t + CU * u + Y * sg * TH * 0.8, Y * sg + CD * 0.1, 0.13, 0.05, 'cleaver')
+    for sg in (1, -1):                                      # a glowing crack on each face
+        b.blob(B0 + CD * LN * 0.60 - CU * 0.06 + Y * sg * (TH + 0.004), (CD + CU * 0.6) * 0.06, 0.016, 0.01, 'cleaver', L(1, 0.1, 0.05),
+               up=Y, n=6, k=4, mat=GLOWM)
+    # the chain hanging from the bracer
+    c0 = WR + V((-0.08, 0.20, 0.02))
+    bone('chainr', c0, c0 - Z * 0.44, 'farm.R', -1)
+    links(b, c0, c0 - Z * 0.44, 'chainr', link=0.085, r=0.045)
     b.side = 1
 
 HK0 = FIST + V((0.0, 0, -0.20))        # where the chain leaves the left fist
-HK = [HK0, HK0 - Z * 0.14, HK0 - Z * 0.28, HK0 - Z * 0.66]
+HK = [HK0, HK0 - Z * 0.13, HK0 - Z * 0.26, HK0 - Z * 0.86]
 
 def build_hook(b):
-    """The chained hook in the left hand: a handle ring, two chain bones and an anchor-like double hook with barbs."""
+    """The chained hook in the left hand: a handle, two chain bones and one large barbed iron hook in the fore-aft plane."""
     b.side = 1
-    b.tube([FIST + V((0, 0, 0.20)), FIST - V((0, 0, 0.20))], [0.05, 0.05], 'hand.L', lambda t, th, co: mix(LEATH_D, LEATH, sin(t * 30 + th) ** 2),
+    b.tube([FIST + V((0, 0, 0.20)), FIST - V((0, 0, 0.20))], [0.055, 0.055], 'hand.L', lambda t, th, co: mix(LEATH_D, LEATH, sin(t * 30 + th) ** 2),
            n=8, mat=LEATHER)
-    b.blob(FIST - V((0, 0, 0.21)), (0, 0, 0.04), 0.062, 0.062, 'hand.L', iron, n=8, k=5, mat=IRONL)
+    b.blob(FIST - V((0, 0, 0.21)), (0, 0, 0.04), 0.07, 0.07, 'hand.L', iron, n=8, k=5, mat=IRONL)
     bone('chain1', HK[0], HK[1], 'hand.L'); bone('chain2', HK[1], HK[2], 'chain1'); bone('hook', HK[2], HK[3], 'chain2')
-    links(b, HK[0], HK[1], 'chain1', link=0.07, r=0.04, mat=IRONL)
-    links(b, HK[1], HK[2], 'chain2', link=0.07, r=0.04, mat=IRONL)
-    links(b, FIST + V((0, 0, 0.21)), FIST + V((-0.10, 0.03, 0.02)), 'hand.L', link=0.07, r=0.036, mat=IRONL)   # loose end of the chain
+    links(b, HK[0], HK[1], 'chain1', link=0.065, r=0.05, mat=IRONL)
+    links(b, HK[1], HK[2], 'chain2', link=0.065, r=0.05, mat=IRONL)
+    links(b, FIST + V((0, 0, 0.21)), FIST + V((-0.16, 0.05, -0.06)), 'hand.L', link=0.08, r=0.042, mat=IRONL)   # loose end of the chain
     top = HK[2]
-    hookc = lambda t, th, co: mix(mix(STEEL_D, RUST, 0.55), STEEL_L, 0.5 * ss(0.7, 1.0, t))
-    b.tube([top, top - Z * 0.10], [(0.05, 0.03), (0.06, 0.035)], 'hook', iron, n=8, e=3, mat=IRONL, up=X)
-    b.tube([top - Z * 0.08, top - Z * 0.28], [(0.045, 0.035), (0.055, 0.04)], 'hook', iron, n=8, e=3, mat=IRONL, up=X, capk=0.3)
-    base = top - Z * 0.27
-    for sg in (1, -1):
-        b.tube([base, base + V((sg * 0.12, 0, -0.07)), base + V((sg * 0.24, 0, -0.02)), base + V((sg * 0.28, 0, 0.10)), base + V((sg * 0.22, 0, 0.21))],
-               [(0.04, 0.055), (0.04, 0.06), (0.036, 0.055), (0.03, 0.04), (0.004, 0.004)], 'hook', hookc, k=13, n=8, e=2.6, mat=IRONL,
-               up=Y, capk=1.5)
-        spike(b, base + V((sg * 0.24, 0, -0.04)), (sg * 0.8, 0, -0.6), 0.10, 0.035, 'hook', mat=IRONL)
-        spike(b, base + V((sg * 0.11, 0, -0.09)), (sg * 0.2, 0, -1), 0.08, 0.03, 'hook', mat=IRONL)
-    spike(b, base - Z * 0.02, (0, 0, -1), 0.10, 0.035, 'hook', mat=IRONL)
+    hookc = lambda t, th, co: mix(mix(STEEL_D, RUST, 0.55), STEEL_L, 0.5 * ss(0.75, 1.0, t))
+    b.blob(top - Z * 0.03, Z * 0.05, 0.075, 0.05, 'hook', iron, n=8, k=5, e=3, mat=IRONL, up=Y)                 # eye
+    b.tube([top - Z * 0.06, top - Z * 0.34], [(0.06, 0.05), (0.075, 0.06)], 'hook', iron, n=8, e=3, mat=IRONL, up=X, capk=0.3)
+    base = top - Z * 0.32
+    J = [(0, 0), (0.10, -0.13), (0.27, -0.17), (0.42, -0.06), (0.47, 0.12), (0.40, 0.30)]
+    b.tube([base + V((x, 0, z)) for x, z in J], [(0.05, 0.075), (0.05, 0.085), (0.05, 0.085), (0.045, 0.075), (0.04, 0.055), (0.004, 0.004)],
+           'hook', hookc, k=17, n=8, e=2.6, mat=IRONL, up=Y, capk=1.5)
+    spike(b, base + V((0.43, 0, 0.20)), (-1, 0, -0.35), 0.15, 0.05, 'hook', mat=IRONL)                          # barb
+    for x, z, d in ((0.12, -0.17, (-0.2, 0, -1)), (0.30, -0.19, (0.35, 0, -1)), (0.47, -0.02, (1, 0, -0.35)), (0.50, 0.14, (1, 0, 0.2))):
+        spike(b, base + V((x, 0, z)), d, 0.13, 0.045, 'hook', mat=IRONL)
+    b.tube([base, base + V((-0.12, 0, -0.06)), base + V((-0.22, 0, 0.02))], [(0.05, 0.07), (0.045, 0.06), (0.004, 0.004)], 'hook', hookc,
+           k=7, n=8, e=2.6, mat=IRONL, up=Y, capk=1.5)                                                          # back spur
 
 # ------------------------------------------------------------------ legs, belt and loincloth
 UPZ = 0.34                         # everything above the legs is modelled this much lower and lifted in build()
-HP, AN, TOE = V((-0.02, 0.46, 0.80 + UPZ)), V((0.02, 0.58, 0.23)), V((0.38, 0.66, 0.06))
-LEG_L, LEG_POLE = (0.50, 0.46), V((1, 0.25, 0.0))
+HP, AN, TOE = V((-0.02, 0.50, 0.80 + UPZ)), V((0.02, 0.84, 0.23)), V((0.38, 1.00, 0.06))
+LEG_L, LEG_POLE = (0.56, 0.50), V((1, 0.35, 0.0))
 TK = [(0, (0.34, 0.37)), (0.5, (0.32, 0.34)), (1, (0.25, 0.26))]
 SK = [(0, (0.24, 0.25)), (0.4, (0.25, 0.27)), (1, (0.21, 0.21))]
 
@@ -482,46 +521,59 @@ def build_leg(b, s):
     horn(b, KN + kd * 0.25, kd + V((0, 0.2, 0.1)), Z, 0.20, 0.06, sh_)
     b.seg(KN, AN, SK, 8, sh_, lambda t, th, co: mix(LEATH, LEATH_D, 0.5 + 0.5 * sin(t * 26 + th)), up=nrm, n=14, mat=LEATHER)
     wraps(b, KN, AN, SK, 0.45, 0.60, sh_, nrm, 1, REDL, REDL_D, out=0.02)
-    boot = lambda t, th, co: mix(mix(LEATH_D, STEEL_D, 0.5), STEEL, 0.6 * ss(0.3, 1.0, sin(th)))
-    b.blob(AN + V((0.0, 0, -0.06)), (0.02, 0, -0.12), 0.25, 0.25, ft, boot, up=X, n=12, k=7, mat=IRON)
+    # iron greave on the front of the shin
+    sd_ = (AN - KN).normalized()
+    fw = (V((1, 0.3, 0)) - sd_ * V((1, 0.3, 0)).dot(sd_)).normalized()
+    b.tube([KN.lerp(AN, t) + fw * 0.20 for t in (0.22, 0.5, 0.8, 0.98)], [(0.15, 0.05), (0.17, 0.055), (0.17, 0.055), (0.19, 0.05)], sh_,
+           iron, k=7, n=10, e=3.4, mat=IRON, up=fw, capk=0.4)
+    for t in (0.36, 0.84):
+        b.blob(KN.lerp(AN, t) + fw * 0.26, sd_ * 0.02, 0.025, 0.02, sh_, STEEL_L, up=fw, n=6, k=4, mat=IRON)
+    boot = lambda t, th, co: mix(mix(STEEL_D, RUST, 0.35), STEEL, 0.7 * ss(0.2, 1.0, sin(th)))
+    b.blob(AN + V((0.0, 0, -0.06)), (0.02, 0, -0.12), 0.26, 0.26, ft, boot, up=X, n=12, k=7, mat=IRON)
     d = (TOE - AN); d.z = 0; d.normalize()
-    b.tube([AN + V((-0.14, 0, -0.14)), AN + d * 0.12 - Z * 0.12, AN + d * 0.30 - Z * 0.13, AN + d * 0.40 - Z * 0.14],
-           [(0.22, 0.085), (0.25, 0.10), (0.24, 0.095), (0.16, 0.07)], ft, boot, k=9, n=14, e=2.8, mat=IRON, capk=0.5)
-    b.blob(AN + d * 0.30 - Z * 0.07, d * 0.13, 0.20, 0.07, ft, iron, up=Z, n=10, k=7, e=3, mat=IRON)          # toe cap
-    spike(b, AN + d * 0.40 - Z * 0.07, d + Z * 0.35, 0.13, 0.05, ft)
+    b.tube([AN + V((-0.14, 0, -0.14)), AN + d * 0.12 - Z * 0.12, AN + d * 0.32 - Z * 0.13, AN + d * 0.44 - Z * 0.14],
+           [(0.23, 0.09), (0.26, 0.105), (0.25, 0.10), (0.17, 0.075)], ft, boot, k=9, n=14, e=2.8, mat=IRON, capk=0.5)
+    b.blob(AN + d * 0.32 - Z * 0.05, d * 0.15, 0.22, 0.09, ft, lambda t, th, co: mix(STEEL, STEEL_L, 0.4 * ss(0.2, 1, sin(th))), up=Z,
+           n=10, k=7, e=3, mat=IRON)                                                                   # toe cap
+    spike(b, AN + d * 0.42 - Z * 0.06, d + Z * 0.35, 0.22, 0.07, ft)
     for sg in (1, -1):
-        spike(b, AN + d * 0.30 - Z * 0.04 + d.cross(Z) * sg * 0.14, d * 0.6 + d.cross(Z) * sg + Z * 0.5, 0.09, 0.035, ft)
+        spike(b, AN + d * 0.30 - Z * 0.02 + d.cross(Z) * sg * 0.16, d * 0.6 + d.cross(Z) * sg + Z * 0.5, 0.12, 0.045, ft)
 
 def build_belt(b):
     b.side = 1
     red = lambda t, th, co: mix(REDL, REDL_D, 0.3 + 0.4 * ss(0.5, -0.5, sin(th)))
-    b.tube([(-0.02, 0, 0.74), (-0.02, 0, 0.86)], [(0.75, 0.585), (0.78, 0.60)], 'pelvis', red, n=30, e=2.2, mat=LEATHER, up=X, capk=0.03)
+    b.tube([(-0.02, 0, 0.71), (-0.02, 0, 0.87)], [(0.80, 0.62), (0.83, 0.635)], 'pelvis', red, n=30, e=2.2, mat=LEATHER, up=X, capk=0.03)
     bone('cloth_f', (0.50, 0, 0.72), (0.54, 0, 0.20), 'pelvis')
     bone('cloth_b', (-0.60, 0, 0.78), (-0.72, 0, 0.22), 'pelvis')
     rag = lambda t, th, co: mix(mix(CLOTH, CLOTH_L, 0.25 * ss(0.3, 1.0, sin(th * 2 + t * 5))), LEATH_D, 0.3 * t)
     # ragged strips hanging in front and behind (on their own bones), and short tatters all round the hips
-    for y, ln, w in ((0.0, 0.68, 0.17), (0.22, 0.52, 0.13), (-0.22, 0.58, 0.13), (0.40, 0.40, 0.10), (-0.40, 0.36, 0.10)):
-        x = 0.56 - 0.5 * y * y
+    tan = lambda t, th, co: mix(TAN, LEATH_D, 0.5 * t)
+    for y, ln, w in ((0.0, 0.78, 0.20), (0.26, 0.60, 0.15), (-0.26, 0.68, 0.15), (0.46, 0.46, 0.12), (-0.46, 0.42, 0.12)):
+        x = 0.60 - 0.5 * y * y
         b.tube([(x - 0.04, y, 0.78), (x + 0.02, y, 0.78 - ln * 0.4), (x + 0.03, y * 1.05, 0.78 - ln * 0.8), (x + 0.03, y * 1.05, 0.78 - ln)],
                [(w, 0.02), (w, 0.02), (w * 0.8, 0.016), (w * 0.25, 0.01)], 'cloth_f', rag, k=9, n=8, e=3, mat=DARKM, up=X, capk=1.0)
-    for y, ln, w in ((0.0, 0.62, 0.18), (0.26, 0.48, 0.14), (-0.26, 0.54, 0.14)):
-        x = -0.62 + 0.4 * y * y
+    for y, ln, w in ((0.0, 0.72, 0.20), (0.28, 0.56, 0.15), (-0.28, 0.62, 0.15)):
+        x = -0.66 + 0.4 * y * y
         b.tube([(x + 0.04, y, 0.80), (x - 0.04, y, 0.80 - ln * 0.4), (x - 0.07, y * 1.05, 0.80 - ln * 0.8), (x - 0.08, y * 1.05, 0.80 - ln)],
                [(w, 0.02), (w, 0.02), (w * 0.8, 0.016), (w * 0.25, 0.01)], 'cloth_b', rag, k=9, n=8, e=3, mat=DARKM, up=X, capk=1.0)
-    for i in range(14):
-        a = radians(40 + i * 280 / 13)
-        if abs(sin(a)) < 0.45:
-            continue
-        p, n_ = ring_pt(V((-0.02, 0, 0.76)), Z, X, (0.76, 0.59), a, 2.2, 0.01)
-        ln = 0.20 + 0.10 * sin(i * 2.3) ** 2
-        b.tube([p + Z * 0.04, p - Z * ln * 0.5 + n_ * 0.03, p - Z * ln + n_ * 0.02], [(0.11, 0.015), (0.10, 0.015), (0.02, 0.008)], 'pelvis',
-               rag, k=6, n=6, mat=DARKM, up=n_, capk=1.0)
+    for i in range(22):
+        a = radians(8 + i * 360 / 22)
+        if sin(a) > 0.80 or sin(a) < -0.86:
+            continue                       # the long strips hang there
+        p, n_ = ring_pt(V((-0.02, 0, 0.76)), Z, X, (0.81, 0.625), a, 2.2, 0.02)
+        ln = 0.30 + 0.20 * sin(i * 2.3) ** 2
+        fl = 0.10 * (1 - abs(sin(a)))      # flares out over the thighs
+        b.tube([p + Z * 0.04, p - Z * ln * 0.5 + n_ * (0.03 + fl), p - Z * ln + n_ * (0.02 + fl * 1.5)], [(0.13, 0.015), (0.12, 0.015), (0.02, 0.008)],
+               'pelvis', tan if i % 3 == 1 else rag, k=6, n=6, mat=DARKM, up=n_, capk=1.0)
+    for i in range(10):                    # iron studs on the belt
+        p, n_ = ring_pt(V((-0.02, 0, 0.79)), Z, X, (0.815, 0.63), radians(18 + i * 36), 2.2, 0.02)
+        b.blob(p, Z * 0.03, 0.03, 0.02, 'pelvis', STEEL_L, up=n_, n=6, k=4, mat=IRON)
     # iron crotch plate with spikes hanging under the belly, a buckle ring at the right hip
     b.tube([(0.58, 0, 0.72), (0.61, 0, 0.56), (0.61, 0, 0.44)], [(0.17, 0.035), (0.15, 0.035), (0.05, 0.03)], 'cloth_f', iron, k=7, n=10, e=3.4,
            mat=IRON, up=X, capk=0.6)
     for y in (-0.10, 0.10):
         spike(b, (0.63, y, 0.60), (1, y * 2, -0.2), 0.10, 0.035, 'cloth_f')
-    p, n_ = ring_pt(V((-0.02, 0, 0.80)), Z, X, (0.78, 0.60), radians(205), 2.2, 0.02)
+    p, n_ = ring_pt(V((-0.02, 0, 0.80)), Z, X, (0.83, 0.635), radians(205), 2.2, 0.02)
     b.blob(p, Z * 0.07, 0.07, 0.025, 'pelvis', STEEL, up=n_, n=8, k=5, e=4, mat=IRON)
 
 def build(b):
@@ -567,7 +619,7 @@ def walk(f):
     sway = sin(w - 0.38)                 # +1: over the left foot while the right one swings
     lag = lambda a: sin(w - 0.38 - a)
     fk = {
-        'pelvis': (Rz(d(5.0) * sin(w + 0.3)) @ Rx(-d(5.0) * sway), (0, 0.075 * sway, -0.03 - 0.028 * cos(2 * w - 0.5))),
+        'pelvis': (Rz(d(5.0) * sin(w + 0.3)) @ Rx(-d(5.0) * sway), (0, 0.10 * sway, -0.03 - 0.028 * cos(2 * w - 0.5))),
         'chest': (Rz(-d(3.0) * sin(w + 0.3)) @ Rx(-d(3.0) * lag(0.4)) @ Ry(d(1.5) * sin(2 * w - 0.9)),),
         'head': (Rx(d(5.0) * lag(0.6)) @ Rz(-d(3.0) * sin(w + 0.3)) @ Ry(d(2.5) * sin(2 * w - 1.6)),),
         'jaw': (Ry(d(4.0) + d(4.0) * sin(2 * w - 2.4)),),
@@ -584,6 +636,7 @@ def walk(f):
         fk['uarm' + sfx] = (Ry(d(7.0) * sin(w + o + 0.3)) @ Rx(s * d(3.0) + d(4.0) * lag(0.9)),)
         fk['farm' + sfx] = (Ry(d(5.0) * sin(w + o - 0.3) - d(3.0)),)
     fk['cleaver'] = (Ry(d(3.0) * sin(2 * w - 1.2)),)
+    fk['chainr'] = (Ry(d(7.0) * sin(w + pi + 0.3) + d(9.0) * sin(w + pi - 0.9)) @ Rx(d(6.0) * lag(1.3)),)
     fk['chain1'] = (Ry(-d(7.0) * sin(w + 0.3) + d(9.0) * sin(w - 0.9)) @ Rx(d(6.0) * lag(1.3)),)
     fk['chain2'] = (Ry(d(9.0) * sin(w - 1.5)) @ Rx(d(5.0) * lag(1.8)),)
     fk['hook'] = (Ry(d(10.0) * sin(w - 2.1)) @ Rx(d(5.0) * lag(2.2)),)
@@ -612,7 +665,7 @@ def attack(f):
     lean = c([(8, -9, 's'), (BURST, -13, 's'), (BURST + 2.5, 9, 'i'), (BURST + 6, 5, 's')])
     tremble = sin(f * 2.6) * ss(3, 9, f) * ss(BURST + 1, BURST, f)
     back = c([(7, 62, 's'), (BURST, 74, 's'), (BURST + 3, -12, 'i'), (BURST + 7, 4, 's')])       # arms swing back
-    out = c([(7, 32, 's'), (BURST, 42, 's'), (BURST + 3, 6, 'i'), (BURST + 7, 0, 's')])          # and away from the belly
+    out = c([(7, 20, 's'), (BURST, 28, 's'), (BURST + 3, 4, 'i'), (BURST + 7, 0, 's')])          # and away from the belly
     fk = {
         'pelvis': (Ry(d(0.3 * lean)), (c([(8, -0.05, 's'), (BURST, -0.07, 's'), (BURST + 2.5, 0.04, 'i'), (BURST + 6, 0.02, 's')]), 0,
                                       c([(6, -0.05, 's'), (BURST, -0.02, 's'), (BURST + 2.5, -0.07, 'i'), (BURST + 7, -0.02, 's')]))),
@@ -632,6 +685,7 @@ def attack(f):
     fk['chain1'] = (Ry(d(hang) + d(c([(5, 14, 's'), (9, -6, 's'), (BURST + 3, -22, 'i'), (BURST + 7, 8, 's')]))) @ Rx(-d(0.8 * out)),)
     fk['chain2'] = (Ry(d(c([(6, 16, 's'), (10, -8, 's'), (BURST + 4, -24, 'i'), (BURST + 8, 9, 's')]))),)
     fk['hook'] = (Ry(d(c([(7, 18, 's'), (11, -8, 's'), (BURST + 5, -22, 'i'), (BURST + 9, 8, 's')]))),)
+    fk['chainr'] = (Ry(d(hang) + d(c([(5, 14, 's'), (9, -6, 's'), (BURST + 3, -22, 'i'), (BURST + 7, 8, 's')]))) @ Rx(d(0.8 * out)),)
     # the belly pushes forward more than sideways before it goes, and hangs slack after
     scales = {'belly': 1 + c([(9, 0.05, 's'), (BURST, 0.14, 'i'), (BURST + 1.5, -0.14, 'i'), (BURST + 5, -0.08, 's')])}
     return fk, planted, scales
@@ -659,6 +713,36 @@ def bake_with_swell(self, name, nframes, pose, loop=False, travel=0.0):
         pb.scale = (1, 1, 1)
 
 Rig.bake = bake_with_swell
+
+# ------------------------------------------------------------------ paint views
+# The unit is asymmetric (pauldron and hook on the left, club and bone spikes on the right), so nothing is mirrored:
+# each side has its own view, with and without the limbs.
+_set_views, _write_jobs = unitkit.set_views, unitkit.write_jobs
+
+def set_views(ob, limb_bones):
+    _set_views(ob, limb_bones)
+    v = dict(VIEWS)
+    VIEWS.clear()
+    for n in ('side', 'side_body'):
+        r, u, cr_, cu, W, _, body = v[n]
+        VIEWS[n] = (r, u, cr_, cu, W, False, body)
+        VIEWS[n.replace('side', 'left')] = (-r, u, -cr_, cu, W, False, body)
+    VIEWS['top'], VIEWS['front'] = v['top'], v['front']
+
+def write_jobs(unit):
+    import json
+    left = {n: VIEWS.pop(n) for n in ('left', 'left_body')}
+    _write_jobs(unit)
+    VIEWS.update(left)
+    p = os.path.join(unitkit.OUT, 'flow', 'jobs_paint.json')
+    jobs = json.load(open(p))
+    for n in left:
+        src = jobs['paint_' + n.replace('left', 'side')]
+        jobs['paint_' + n] = {'ref': [os.path.join(unitkit.OUT, 'paint', 'ref_%s.png' % n), src['ref'][1]],
+                              'prompt': src['prompt'].replace('an exact side view', 'an exact side view of its left side (the subject faces left)')}
+    json.dump(jobs, open(p, 'w'), indent=1)
+
+unitkit.set_views, unitkit.write_jobs = set_views, write_jobs
 
 # ------------------------------------------------------------------ strike effect
 FXC = V((0.42, 0, 1.22 + UPZ))           # middle of the swollen belly at the burst (the body leans back)
@@ -709,11 +793,12 @@ unitkit.bloom = red_bloom
 UNIT = dict(
     slug='blighted_bloater',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/blighted_bloater_idle.png',
-    describe='one squat hugely fat stitched undead brute with pale grey-pink skin, a huge round belly covered in glowing red pustules, a small skull-like head in an iron helmet sunk between spiked shoulders, iron bracers, a spiked cleaver in one hand and a chained hook in the other',
+    describe='one squat hugely fat stitched undead brute with pale grey-pink skin, a huge round belly covered in glowing red pustules, a small stitched bald head in an iron half-helmet with red eyes sunk between the shoulders, bone spikes on its bare right shoulder, a spiked iron pauldron with bone horns over a ragged cloth on its left shoulder, big iron bracers with a bat emblem, a heavy spiked rusty iron club in its right hand and a chain with a large barbed iron hook in its left hand',
     paint_style='pale grey-pink dead flesh crossed with dark iron staple stitches and red veins, glowing red-orange pustules on belly and shoulder, ivory bone spikes, rusty dark iron armour with dark red leather straps, ragged dark loincloth.',
     materials=MATS,
     build=build,
-    limb_bones=('uarm', 'farm', 'hand', 'cleaver', 'chain', 'hook'),
+    limb_bones=('uarm', 'farm', 'hand', 'cleaver', 'chain', 'hook', 'pauldron'),
+    frame=((0.12, 0.0, 1.46), 3.0),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
