@@ -10,9 +10,9 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
 - Reworked so far: `grave_burrower`, `sky_leviathan`, `dread_gargoyle`, `psi_grey` (two passes), `mothership_carrier`,
   `cloak_gunship`, `sky_bastion`, `star_dreadnought`, `astral_vagrant` (two passes), `cerebral_elder` (two passes),
   `thorn_viper`, `phase_prism_saucer`, `vampire_bat_fiend`, `ghoul_thrall`, `stag_behemoth`, `burial_shroud`,
-  `napalm_wheeler`, `colossus_mech`, `pulse_bot`, `jet_jumper`, `specter_android`.
-- In work: `spectral_lasher`, `blighted_bloater`, `prismatic_saucer`.
-- Next candidates: `blighted_bloater_shroud`; `dread_nosferatu_shroud`; `mortar_stag`, `sonic_bat`, `vector_interceptor` (small in the frame). Look at the
+  `napalm_wheeler`, `colossus_mech`, `pulse_bot`, `jet_jumper`, `specter_android`, `spectral_lasher`.
+- In work: `blighted_bloater`, `prismatic_saucer`, `mortar_stag`.
+- Next candidates: `blighted_bloater_shroud`; `dread_nosferatu_shroud`; `sonic_bat`, `vector_interceptor` (small in the frame). Look at the
   artwork itself before writing a brief: the small side-by-side sheets misled twice (`pulse_bot`, `burial_shroud`).
 - Known leftovers:
   - `astral_vagrant`: the head is turned 36 degrees toward the game camera in the model itself; undo it and use a
