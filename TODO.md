@@ -12,9 +12,9 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   `thorn_viper`, `phase_prism_saucer`, `vampire_bat_fiend`, `ghoul_thrall`, `stag_behemoth`, `burial_shroud`,
   `napalm_wheeler`, `colossus_mech`, `pulse_bot`, `jet_jumper`, `specter_android`, `spectral_lasher`, `blighted_bloater`, `prismatic_saucer`,
   `mortar_stag`, `sonic_bat`, `vector_interceptor`, `dread_nosferatu`,
-  `crypt_stalker`, `railgun_crawler`, `shadow_visitor`,
+  `crypt_stalker` (two passes), `railgun_crawler`, `shadow_visitor`,
   `twin_soul_avatar`.
-- In work: `crypt_stalker` (second pass), `repair_shuttle`.
+- In work: `repair_shuttle`; `astral_vagrant` (head turn undone, export running).
 - Next candidates: none ranked; build fresh contact sheets and re-rank.
   The two shrouds `dread_nosferatu_shroud` and `blighted_bloater_shroud` were checked on 2026-12-28 and are fine
   apart from their `Hatch`. Look at the artwork itself before writing a brief: the small side-by-side sheets
@@ -28,8 +28,8 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   - `colossus_mech`, `pulse_bot`: backs unpainted.
   - `prismatic_saucer`: the centre crystal is a blunt cone that washes out white in `Attack`; make it a fat faceted
     gem. The underside is unpainted.
-  - `crypt_stalker`: second pass wanted. The hood still hides most of the skull from the game camera, the bone
-    claw on the pauldron reads as a splayed hand, and the top is unpainted (Flow failed the top view three times).
+  - `crypt_stalker` (two passes done): the pauldrons read as shallow boxy trays, and the hood is a cap behind a bare
+    skull, not a cowl.
   - `twin_soul_avatar`: second pass wanted. The energy body is flat saturated purple (no lightning veins, no
     bright core behind the chest diamond), the flames are stiff spikes, and the near pauldron is an oversized dome.
   - Most `Hatch` clips reveal plain inner parts.

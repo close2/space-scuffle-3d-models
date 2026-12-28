@@ -12,16 +12,20 @@ def set_views(ob, limb_bones):
     _set_views(ob, limb_bones)
     f = VIEWS['front']
     VIEWS['back'] = (V((0, -1, 0)), f[1], 0.0, f[3], f[4], False, False)
+    # the view from above is painted without arms and legs: Flow invented limbs in the full one
+    VIEWS['top_body'] = VIEWS.pop('top')[:6] + (True,)
 
 def write_jobs(unit):
-    extra = VIEWS.pop('back')
+    extra, top = VIEWS.pop('back'), VIEWS.pop('top_body')
     _write_jobs(unit)
-    VIEWS['back'] = extra
+    VIEWS['back'], VIEWS['top_body'] = extra, top
     p = os.path.join(K.OUT, 'flow', 'jobs_paint.json')
     jobs = json.load(open(p))
     front = jobs['paint_front']
     jobs['paint_back'] = {'ref': [os.path.join(K.OUT, 'paint', 'ref_back.png'), front['ref'][1]],
                           'prompt': front['prompt'].replace('an exact front view', 'an exact rear view: the camera is directly behind the subject, which faces away from the viewer. The face and eyes are NOT visible; we see the back of the red hood, the three bone spines on the hunched back, the torn red cape, the backs of the iron shoulder plates, the spine, the back of the belt and loincloth, the backs of the arms and legs and the heels')}
+    jobs['paint_top_body'] = {'ref': [os.path.join(K.OUT, 'paint', 'ref_top_body.png'), front['ref'][1]],
+                              'prompt': front['prompt'].replace('an exact front view', 'an exact top-down view from straight above of the head, shoulders and trunk alone, with the arms and legs deliberately left out. The head is on the right and looks to the right: we see the bare cream crown and forehead of the skull, the red hood covering only the back of the skull and ending in a point, the two broad flat iron shoulder plates from above, each with a raised rim, short spikes and a small flat bone ornament, the red cloth collar, the bone spines of the back and the red rags of the loincloth').replace('Flat even #808080', 'Do not add arms, hands, legs or feet: the body stays without them, exactly as rendered. Flat even #808080')}
     json.dump(jobs, open(p, 'w'), indent=1)
 
 K.set_views, K.write_jobs = set_views, write_jobs
@@ -97,10 +101,10 @@ C0, C1 = V((-0.08, 0, 1.36)), V((0.14, 0, 1.84))
 CU = (C1 - C0).normalized()            # chest axis, toward the neck
 CD = V((-CU.z, 0, CU.x))               # dorsal
 NK = V((0.24, 0, 1.90))                # neck joint
-HC = V((0.38, 0, 1.89))                # centre of the skull
+HC = V((0.41, 0, 1.89))                # centre of the skull
 HF = V((1.0, 0, -0.10)).normalized()  # the face looks forward
 HU = V((-HF.z, 0, HF.x))
-HS = 1.25                              # the head is built small and enlarged about the neck joint
+HS = 1.5                               # the head is built small and enlarged about the neck joint
 SH = V((0.08, 0.50, 1.76))
 
 def cp(t):
@@ -213,7 +217,7 @@ def build_head(b):
         for s in (1, -1):
             b.side = s
             ey = at(0.135, -0.012, 0.062)
-            b.blob(ey, V((0, 0.045, 0.004)), 0.036, 0.034, 'head', VOID, up=HF, k=8, n=12)
+            b.blob(ey, V((0, 0.05, 0.004)), 0.042, 0.038, 'head', VOID, up=HF, k=8, n=12)
             b.blob(ey + HF * 0.022, V((0, 0.027, 0.003)), 0.022, 0.022, 'head', EMBER, up=HF, k=6, n=10, mat=GLOWM)
             b.tube([at(0.13, -0.05, 0.10), at(0.02, -0.05, 0.135), at(-0.06, -0.03, 0.12)], [0.022, 0.018, 0.015], 'head', bcol, k=6, n=7)
             # upper teeth
@@ -230,20 +234,27 @@ def build_head(b):
                 p = JP + jd * (0.175 - y * y * 9 - (0.03 * (i - 1) if i > 1 else 0)) + V((0, y, 0))
                 b.spine(p - ju * 0.01, p + ju * ln, 0.013, 'jaw', c0=IVORY, c1=IVORY, mat=MBONE)
         b.side = 1
-        # hood: a close cap over the back half of the skull. Its rim slopes back toward the top, so that the brow,
-        # the eyes and the jaw show from the high game camera; a small peak at the back, darkness behind the skull.
+        # hood: it covers only the back of the skull and the neck and ends in a point behind. Its rim lies behind the
+        # brow and the cheekbones, so the crown, the forehead and the whole face are bare from every side and from above.
         def hcol(t, th, co):
             c = mix(RED, RED_L, ss(-0.1, 1.0, sin(th)) * 0.55)
-            return mix(mix(c, RED_D, ss(0.3, -1.0, sin(th)) * 0.5), RED_D, ss(0.92, 1.0, t) * 0.6)
-        b.tube([at(-0.31, 0.11), at(-0.21, 0.05), at(-0.10, 0.02), at(0.0, 0.025), at(0.085, 0.05)],
-               [(0.03, 0.035), (0.13, 0.14), (0.172, 0.195), (0.172, 0.20), (0.168, 0.20)], 'head', hcol, up=HU, k=13, n=24,
+            return mix(c, RED_D, ss(0.3, -1.0, sin(th)) * 0.5)
+        b.tube([at(-0.32, 0.10), at(-0.23, 0.05), at(-0.13, 0.025), at(-0.07, 0.02), at(-0.03, 0.022)],
+               [(0.025, 0.03), (0.10, 0.11), (0.15, 0.16), (0.158, 0.168), (0.156, 0.166)], 'head', hcol, up=HU, k=13, n=24,
                e=2.1, caps=(True, False), mat=CLOTH)
-        b.tube([at(0.075, 0.047), at(0.10, 0.056)], [(0.18, 0.212), (0.172, 0.204)], 'head', mix(RED, RED_L, 0.5), up=HU, n=24,
+        b.tube([at(-0.038, 0.022), at(-0.006, 0.024)], [(0.166, 0.176), (0.158, 0.168)], 'head', mix(RED, RED_L, 0.5), up=HU, n=24,
                e=2.1, caps=(False, False), mat=CLOTH)                                     # hem
-        b.blob(at(-0.05, 0.02), HF * 0.12, 0.16, 0.185, 'head', VOID, up=HU, n=16, k=10, e=2.1, mat=CLOTH)
-        # the fold of the hood under the chin, lying on the collar
-        b.tube([at(0.10, -0.215), at(0.02, -0.25), at(-0.10, -0.23)], [(0.08, 0.03), (0.14, 0.045), (0.16, 0.05)], 'neck', hcol,
+        b.blob(at(-0.08, -0.05), HF * 0.10, 0.125, 0.08, 'head', VOID, up=HU, n=14, k=8, e=2.1, mat=CLOTH)
+        # the fold of the hood under the chin, lying on the collar, with torn ends hanging onto the chest
+        b.tube([at(0.07, -0.20), at(-0.01, -0.235), at(-0.12, -0.22)], [(0.08, 0.03), (0.15, 0.045), (0.17, 0.05)], 'neck', hcol,
                up=HU, k=7, n=14, mat=CLOTH, e=2.3)
+        for y, ln, w in ((0.0, 0.15, 0.07), (0.09, 0.10, 0.06), (-0.09, 0.12, 0.06)):
+            p = at(0.045 - abs(y) * 0.4, -0.215, y)
+            rag(b, p, p - HU * ln - HF * 0.04, w, 'neck', HF, 0.01, fork=(y == 0.0))
+        # the sides of the hood drape from behind the cheekbones down onto the shoulders
+        for s in (1, -1):
+            b.side = s
+            rag(b, at(-0.03, -0.07, 0.15), at(-0.10, -0.27, 0.21), 0.10, 'neck', (0.2, 1, 0.3), 0.015, fork=False)
     b.side = 1
 
 # ------------------------------------------------------------------ arms
@@ -305,31 +316,33 @@ def build_arm(b, s):
     build_pauldron(b, pa)
 
 def build_pauldron(b, pa):
-    """Angular iron shoulder plate: a flat upper plate and a steeper outer one meeting in a ridge, a pointed tip
-    plate below, spikes at the corners, a bone claw lying over it and a square rune plate hanging at the front."""
+    """Broad angular iron shoulder plate: a flat top with a raised rim, a short skirt dropping over the arm, two short
+    spikes, a small flat bone ornament (a little bat-wing claw) on the top and a square rune plate at the front corner."""
     c = SH + V((0.0, 0.06, 0.13))
     nrm = V((0.0, 0.30, 0.954))
     out = V((0.0, 0.954, -0.30))
     edge = lambda t, th, co: mix(mix(IRON, IRON_D, 0.5 * ss(0.3, 0.0, abs(cos(th)))), IRON_L, ss(0.80, 0.97, abs(cos(th))))
-    A, B, C = c - out * 0.24, c + out * 0.06 + nrm * 0.05, c + out * 0.27 - nrm * 0.21
-    b.tube([A, B, C], [(0.19, 0.035), (0.27, 0.05), (0.21, 0.035)], pa, edge, up=nrm, n=16, e=5, capk=0.3, mat=IRONM)
-    b.tube([c + out * 0.23 - nrm * 0.19, c + out * 0.33 - nrm * 0.33], [(0.15, 0.03), (0.04, 0.02)], pa, edge, up=nrm, n=12,
-           e=4, capk=0.6, mat=IRONM)
-    b.tube([B + X * 0.275 - nrm * 0.03, B - X * 0.275 - nrm * 0.03], [(0.03, 0.035), (0.03, 0.035)], pa, IRON_L, up=nrm, n=6,
-           e=4, capk=0.3, mat=IRONM)                                               # the raised ridge
-    for p, d, ln in ((B + X * 0.23, X * 0.7 + nrm * 0.8 + out * 0.2, 0.22), (B - X * 0.23, -X * 0.7 + nrm * 0.8 + out * 0.2, 0.22),
-                     (B.lerp(C, 0.6), out * 1.0 + nrm * 0.75, 0.24), (A + X * 0.12 + out * 0.06, X * 0.3 + nrm * 1.0, 0.15)):
-        b.spine(p, p + d.normalized() * ln, 0.048, pa, c0=IRON, c1=IRON_L, mat=IRONM)
-    # bone claw: a knuckle near the neck and four fingers lying over the ridge onto the outer plate
-    nbc = X.cross((C - B).normalized())
-    k0 = A.lerp(B, 0.35) + nrm * 0.075
-    b.blob(k0, X * 0.06, 0.055, 0.045, pa, bcol, up=nrm)
-    for x in (0.17, 0.06, -0.06, -0.17):
-        mid = B + X * x * 0.75 + nrm * 0.075
-        tip = B.lerp(C, 0.7) + X * x + nbc * 0.045
-        b.tube([k0 + X * x * 0.2, mid, tip], [0.024, 0.021, 0.008], pa, bcol, k=8, n=6, capk=1.5)
-    # square rune plate hanging from the front edge
-    rp = A.lerp(B, 0.75) + X * 0.275 - Z * 0.11
+    A, B, C = c - out * 0.23, c + out * 0.17, c + out * 0.31 - nrm * 0.20
+    b.tube([A, B], [(0.25, 0.04), (0.30, 0.04)], pa, edge, up=nrm, n=16, e=7, capk=0.15, mat=IRONM)
+    b.tube([B - nrm * 0.005, C], [(0.29, 0.035), (0.16, 0.03)], pa, edge, up=nrm.lerp(out, 0.55), n=14, e=6, capk=0.3, mat=IRONM)
+    rimb = lambda p, q: b.tube([p, q], [(0.024, 0.016), (0.024, 0.016)], pa, IRON_L, up=nrm, n=6, e=4, capk=0.3, mat=IRONM)
+    for sg in (1, -1):
+        rimb(A + X * sg * 0.245 + nrm * 0.042, B + X * sg * 0.295 + nrm * 0.042)
+    rimb(A + X * 0.26 + nrm * 0.042, A - X * 0.26 + nrm * 0.042)
+    rimb(B + X * 0.31 + nrm * 0.042, B - X * 0.31 + nrm * 0.042)
+    for p, d, ln in ((B + X * 0.24, X * 0.5 + nrm * 0.8 + out * 0.5, 0.15), (B - X * 0.24, -X * 0.8 + nrm * 0.6 + out * 0.4, 0.17)):
+        b.spine(p, p + d.normalized() * ln, 0.042, pa, c0=IRON, c1=IRON_L, mat=IRONM)
+    # bone ornament, flat on the plate: a hub near the neck side, three short ribs fanning outward, a web between them
+    h0 = c - out * 0.13 + nrm * 0.05
+    web = lambda t, th, co: mix(BONE, BONE_D, 0.35 + 0.3 * sin(th * 3) ** 2)
+    b.tube([h0, h0 + out * 0.17], [(0.035, 0.008), (0.11, 0.006)], pa, web, up=nrm, k=5, n=10, e=2.6, capk=1.5, mat=MBONE)
+    b.blob(h0, X * 0.035, 0.03, 0.02, pa, mix(BONE, IVORY, 0.6), up=nrm)
+    for x in (0.135, 0.0, -0.135):
+        tip = h0 + out * (0.25 - abs(x) * 0.3) + X * x - nrm * 0.004
+        b.tube([h0, h0.lerp(tip, 0.55) + nrm * 0.006, tip], [(0.02, 0.013), (0.016, 0.012), (0.007, 0.005)], pa,
+               mix(BONE, IVORY, 0.7), up=nrm, k=6, n=6, capk=1.5)
+    # square rune plate hanging from the front corner
+    rp = A.lerp(B, 0.72) + X * 0.30 - Z * 0.10
     b.tube([rp - X * 0.02, rp + X * 0.02], [(0.08, 0.08), (0.08, 0.08)], pa, rim(IRON, IRON_L, 0.6), up=(0, 0, 1), n=12, e=6,
            capk=0.15, mat=IRONM)
     b.tube([rp + X * 0.018, rp + X * 0.03], [(0.048, 0.048), (0.048, 0.048)], pa, EMBER, up=(0, 0, 1), n=8, e=5, capk=0.1,
@@ -478,12 +491,12 @@ def claw_seg(sfx):
 UNIT = dict(
     slug='crypt_stalker',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/crypt_stalker_idle.png',
-    describe='a standing, hunched skeleton with a red cloth hood framing its skull, angular spiked iron shoulder plates with a bone claw on each, an open rib cage, a belt with a square buckle, a ragged red loincloth and very long clawed bone arms',
+    describe='a standing, hunched skeleton with a red cloth hood framing its skull, broad flat angular iron shoulder plates with a raised rim, short spikes and a small bone ornament on each, an open rib cage, a belt with a square buckle, a ragged red loincloth and very long clawed bone arms',
     paint_style='aged cream bone with brown shading and dark gaps between the ribs, ragged crimson cloth, dark grey iron plates with chipped lighter edges, brown leather belt, cream rune strips with red signs, glowing red eyes.',
     materials=MATS,
     frame=((0.30, 0.0, 1.30), 2.5),   # room for the raised claws and the arc of the swipe
     build=build,
-    limb_bones=('uarm', 'farm', 'hand', 'pauld', 'thigh', 'shin', 'foot'),
+    limb_bones=('uarm', 'farm', 'hand', 'thigh', 'shin', 'foot'),   # the shoulder plates stay in the body views
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
