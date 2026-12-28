@@ -35,7 +35,7 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
     material, not another modelling pass.
   - Most `Hatch` clips reveal plain inner parts.
 
-## 2. Buildings (trial in work: `capacitor_dome`)
+## 2. Buildings (trial done: `capacitor_dome`; the other 70 wait for a go-ahead)
 
 Every structure of the game needs a 3D model. The list is `assets/catalog/structures.ron` in the game repository
 (52 entries on 2026-12-28, plus the fourth faction's 19 from `faction_derivations.ron`: 71 in all). The
@@ -45,6 +45,15 @@ Artwork: `~/scratch/media-pipeline/raw/keyframes_g3/<slug>_idle.png`, `_construc
 52 catalog structures. Trial settings, to be confirmed by the main agent: delivery `buildings/<slug>/<slug>.glb`, the
 plinth fits the footprint exactly (one cell is one metre), centred on the origin; clips `Idle` (loop) and `Construct`
 (ends in the idle pose); no damaged state yet.
+
+How a building is made (`kit/buildingkit.py`; from the repository root, `B=buildings/<slug>`, and `unit.py` starts with
+`from buildingkit import *`): `kit/unit.sh $B nopaint stills quick`; `clip=Idle fast`, `clip=Construct fast`;
+`refviews`; `kit/flow.sh $B paint` (views side, top, front, back; the side is mirrored); `bake stills`; `clip=Idle`,
+`clip=Construct`; `glb`; `python3 kit/overview.py $B`.
+
+Open points from the trial: parts wait below the ground or inside other parts during `Construct`, so the game must
+draw opaque ground under a building; surfaces seen only during `Construct` are unpainted; lights switch on by
+geometry (a glowing shell growing out of a dark core), because the kit's glow materials are constant.
 
 ### Automaton Directorate (17)
 

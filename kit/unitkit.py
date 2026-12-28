@@ -467,7 +467,7 @@ class Rig:
                     print('WARN bone drift (leg out of reach?)', name, n, f, round(B.translation.length, 4), flush=True)
                 if n in stretched:
                     k = scales.get(n, 1.0)
-                    pb.scale = (1 / sqrt(k), k, 1 / sqrt(k))
+                    pb.scale = k if isinstance(k, tuple) else (1 / sqrt(k), k, 1 / sqrt(k))   # tuple: explicit (x, y, z)
                     pb.keyframe_insert('scale', frame=f + 1)
         for pb in arm.pose.bones:
             pb.scale = (1, 1, 1)
