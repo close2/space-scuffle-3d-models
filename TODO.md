@@ -13,12 +13,11 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   `napalm_wheeler`, `colossus_mech`, `pulse_bot`, `jet_jumper`, `specter_android`, `spectral_lasher`, `blighted_bloater`, `prismatic_saucer`,
   `mortar_stag`, `sonic_bat`, `vector_interceptor`, `dread_nosferatu`,
   `crypt_stalker`.
-- In work: `shadow_visitor`, `railgun_crawler`, `dread_nosferatu_shroud`.
-- Next candidates (ranked from the contact sheets of 2026-12-28): `dread_nosferatu_shroud` and
-  `blighted_bloater_shroud` (must match their reworked units),
-  `repair_shuttle` (small in the frame),
-  `twin_soul_avatar`. Look at the artwork itself before writing a brief: the small side-by-side sheets misled
-  twice (`pulse_bot`, `burial_shroud`).
+- In work: `shadow_visitor`, `railgun_crawler`, `twin_soul_avatar`.
+- Next candidates: `repair_shuttle` (small in the frame, otherwise decent); a second pass on `crypt_stalker`.
+  The two shrouds `dread_nosferatu_shroud` and `blighted_bloater_shroud` were checked on 2026-12-28 and are fine
+  apart from their `Hatch`. Look at the artwork itself before writing a brief: the small side-by-side sheets
+  misled twice (`pulse_bot`, `burial_shroud`).
 - Known leftovers:
   - `astral_vagrant`: the head is turned 36 degrees toward the game camera in the model itself; undo it and use a
     backward tilt as `psi_grey` does.
