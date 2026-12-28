@@ -2,6 +2,7 @@
 halo of armour crescents and crystal shards, carrying a glaive with a glowing violet crystal blade in its right hand.
 Run: ../kit/unit.sh astral_vagrant stills clip=Walk clip=Attack"""
 import sys, os, json
+from math import exp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import unitkit as K
 from unitkit import *
@@ -44,21 +45,53 @@ def violet_bloom(path):
 
 K.bloom = violet_bloom
 
+# ------------------------------------------------------------------ bake: the head is a mid grey, not white
+SKIN_TONE = 0.40   # mean sRGB value of the head's texels after the bake; the paint-overs come back far paler than the keyframe
+_bake_atlas = K.bake_atlas
+
+def bake_atlas(ob, R=2048):
+    """The kit's bake, then the texels of the head and neck are scaled down to SKIN_TONE with a little more contrast:
+    the painted renders add unlit paint to a strong sun, which turned the pale painted head into a white ball."""
+    _bake_atlas(ob, R)
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+    path = os.path.join(K.OUT, 'tex', 'atlas.png')
+    me = ob.data
+    uv = me.uv_layers['Atlas'].data
+    mask = Image.new('L', (R, R), 0)
+    draw = ImageDraw.Draw(mask)
+    groups = {ob.vertex_groups[n].index for n in ('head', 'neck')}
+    for poly in me.polygons:
+        if poly.material_index == SKINM and all(any(g.group in groups for g in me.vertices[v].groups) for v in poly.vertices):
+            draw.polygon([(uv[i].uv.x * R, (1 - uv[i].uv.y) * R) for i in poly.loop_indices], fill=255)
+    core = np.asarray(mask) > 0
+    m = np.asarray(mask.filter(ImageFilter.MaxFilter(7))).astype(np.float32)[..., None] / 255
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
+    mean = float(a[core].mean())
+    g = min(1.0, SKIN_TONE / mean)
+    dark = np.clip(SKIN_TONE + (a * g - SKIN_TONE) * 1.2, 0, 1)
+    Image.fromarray(((a * (1 - m) + dark * m) * 255).astype(np.uint8)).save(path)
+    print('PAINT head tone: mean %.2f scaled by %.2f' % (mean, g), flush=True)
+
+K.bake_atlas = bake_atlas
+
 # ------------------------------------------------------------------ colours and materials
 SILVER = L(0.80, 0.82, 0.87); SILVER_D = L(0.56, 0.58, 0.64); SILVER_L = L(0.92, 0.93, 0.96)
 VIO = L(0.58, 0.40, 0.80); VIO_D = L(0.38, 0.26, 0.55)
-SUIT = L(0.27, 0.20, 0.36); SKIN = L(0.70, 0.74, 0.73); SKIN_D = L(0.50, 0.54, 0.55); SKIN_L = L(0.82, 0.85, 0.84)
+SUIT = L(0.27, 0.20, 0.36); SKIN = L(0.50, 0.54, 0.54); SKIN_D = L(0.30, 0.33, 0.36); SKIN_L = L(0.61, 0.65, 0.64)
 GEM = L(0.74, 0.40, 1.0); GEM_L = L(0.90, 0.72, 1.0)
 BLADE = (0.36, 0.14, 1.0); CORE = (0.80, 0.55, 1.0)   # linear: violet with a pale core, as the keyframe's blade
-ARM, SKINM, SUITM, GEMM, BLADEM, EYEM, COREM = range(7)
+ARM, SKINM, SUITM, GEMM, BLADEM, EYEM, COREM, GLINTM, DARKM = range(9)
 MATS = [
     dict(name='Armour', rough=0.32, coat=0.5, metallic=0.25),
     dict(name='Skin', rough=0.50, coat=0.15),
     dict(name='Suit', rough=0.65, coat=0.05),
     dict(name='Crystal', rough=0.12, coat=1.0, emit=0.9),
     dict(name='Blade', color=BLADE, emit=1.5, rough=0.3),
-    dict(name='Eye', color=(0.004, 0.004, 0.006), rough=0.04, coat=1.0),
+    dict(name='Eye', color=(0.006, 0.005, 0.012), rough=0.04, coat=1.0),
     dict(name='BladeCore', color=CORE, emit=1.2, rough=0.3),
+    dict(name='Glint', color=(0.62, 0.62, 0.74), emit=0.55, rough=0.2),      # the painted highlight on each eye
+    dict(name='Dark', color=(0.035, 0.03, 0.045), rough=0.7),                # mouth line and nostrils
 ]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 
@@ -134,125 +167,212 @@ def build_torso(b):
            [(0.142, 0.108), (0.118, 0.095), (0.132, 0.104), (0.172, 0.126)], 'spine', acol, up=X, k=16, n=20, e=2.4,
            mod=lambda t, th: 1 + 0.05 * ss(0.4, 0.7, abs(sin(th))) * (1 - sin(t * pi * 3) ** 8),
            mat=lambda t, th: ARM if abs(sin(th)) > 0.5 else SUITM)
-    # chest
+    # chest: a boxy core; on it two pectoral slabs that meet in a V, a second chevron under them, and a kite-shaped
+    # centre plate carrying the big crystal. All straight-edged (no resampling), as the keyframe's angular plates.
     b.tube([(0, 0, 1.46), (0, 0, 1.55), (0, 0, 1.67), (0, 0, 1.77), (0, 0, 1.86)],
-           [(0.165, 0.125), (0.215, 0.158), (0.235, 0.172), (0.22, 0.156), (0.13, 0.115)], 'chest',
+           [(0.165, 0.118), (0.205, 0.136), (0.222, 0.144), (0.21, 0.134), (0.13, 0.105)], 'chest',
            lambda t, th, co: mix(mix(SILVER_D, SILVER, ss(0.1, 0.4, t)), SUIT, ss(0.85, 1.0, abs(cos(th))) * ss(0.75, 0.4, t)),
-           up=X, k=14, n=22, e=2.7)
-    plate(b, [(0.14, 0, 1.50), (0.195, 0, 1.61), (0.205, 0, 1.73), (0.14, 0, 1.85)],
-          [(0.085, 0.03), (0.18, 0.035), (0.20, 0.035), (0.12, 0.03)], 'chest', k=12, n=18, bend=-0.3)
-    crystal(b, (0.25, 0, 1.70), (1, 0, 0.1), Z, 0.05, 0.08, 'chest')
-    # V-shaped sternum plate below the crystal, pointing down at the belt
-    plate(b, [(0.225, 0, 1.62), (0.205, 0, 1.53), (0.16, 0, 1.40)], [(0.10, 0.02), (0.07, 0.025), (0.015, 0.02)],
-          'chest', c=SILVER_L, k=7, n=10)
+           up=X, k=14, n=22, e=3.4)
+    for s in (1, -1):
+        b.side = s
+        plate(b, [(0.100, 0.215, 1.815), (0.150, 0.105, 1.715), (0.166, -0.01, 1.60)],
+              [(0.058, 0.024), (0.084, 0.03), (0.066, 0.028)], 'chest', up=(1, 0.32, 0.12), bend=-0.08, k=None, n=14, e=5.0,
+              capk=0.25, e0=0.80)
+        plate(b, [(0.118, 0.185, 1.625), (0.150, 0.09, 1.555), (0.158, -0.005, 1.475)],
+              [(0.032, 0.02), (0.044, 0.024), (0.034, 0.022)], 'chest', c=SILVER_D, up=(1, 0.3, 0.0), bend=-0.08, k=None, n=12,
+              e=5.0, capk=0.25, e0=0.78)
+    b.side = 1
+    plate(b, [(0.165, 0, 1.865), (0.195, 0, 1.815), (0.208, 0, 1.735), (0.198, 0, 1.63), (0.184, 0, 1.545)],
+          [(0.018, 0.014), (0.078, 0.024), (0.098, 0.03), (0.046, 0.026), (0.004, 0.012)], 'chest', c=SILVER_L, k=None, n=14,
+          e=4.5, bend=-0.10, capk=0.3, e0=0.80)
+    crystal(b, (0.243, 0, 1.728), (1, 0, 0.1), Z, 0.056, 0.088, 'chest', depth=0.036)
+    # V-shaped sternum plate below it, pointing down at the belt
+    plate(b, [(0.185, 0, 1.52), (0.178, 0, 1.46), (0.150, 0, 1.385)], [(0.06, 0.02), (0.04, 0.022), (0.004, 0.012)],
+          'chest', c=SILVER_L, k=None, n=10, e=4.0, capk=0.3)
     plate(b, [(-0.13, 0, 1.50), (-0.185, 0, 1.61), (-0.19, 0, 1.73), (-0.13, 0, 1.85)],
           [(0.09, 0.03), (0.17, 0.035), (0.19, 0.035), (0.12, 0.03)], 'chest', up=-X, k=12, n=18, bend=-0.3)
     plate(b, [(-0.215, 0, 1.50), (-0.23, 0, 1.66), (-0.19, 0, 1.83)], [(0.035, 0.02), (0.05, 0.025), (0.03, 0.02)],
           'chest', c=SILVER_L, up=-X, k=8, n=10)
     crystal(b, (-0.255, 0, 1.68), (-1, 0, 0.1), Z, 0.028, 0.05, 'chest')
-    # gorget: a collar open at the top, higher behind
-    b.tube([(0.0, 0, 1.82), (-0.005, 0, 1.875), (-0.02, 0, 1.925)], [(0.12, 0.115), (0.128, 0.123), (0.136, 0.132)], 'chest',
-           lambda t, th, co: mix(mix(SILVER, VIO, ss(0.7, 0.92, t)), SUIT, ss(0.985, 1.0, t)),
-           up=(1, 0, 0.25), k=7, n=18, e=2.3, capk=-0.25)
-    b.tube([(0.0, 0, 1.82), (0.02, 0, 1.96)], [(0.055, 0.06), (0.046, 0.05)], 'neck',
-           lambda t, th, co: mix(SKIN_D, SKIN, 0.4 + 0.3 * sin(t * pi * 4) ** 2), up=X, k=9, n=10, mat=SKINM)
+    # gorget: a low collar ring; the neck stands clear above it
+    b.tube([(0.0, 0, 1.82), (-0.004, 0, 1.852), (-0.01, 0, 1.878)], [(0.100, 0.096), (0.104, 0.10), (0.108, 0.104)], 'chest',
+           lambda t, th, co: mix(mix(SILVER, VIO, ss(0.6, 0.9, t)), SUIT, ss(0.985, 1.0, t)),
+           up=(1, 0, 0.2), k=7, n=18, e=2.3, capk=-0.25)
     warp(b)
 
-_H = [(1.70, 0.085, (0.06, 0.065)), (1.76, 0.07, (0.10, 0.11)), (1.83, 0.05, (0.14, 0.15)),
-      (1.90, 0.03, (0.175, 0.185)), (1.98, 0.0, (0.21, 0.225)), (2.06, -0.02, (0.228, 0.248)),
-      (2.14, -0.02, (0.22, 0.238)), (2.21, -0.02, (0.185, 0.202)), (2.26, -0.02, (0.137, 0.15)),
-      (2.295, -0.02, (0.085, 0.095)), (2.312, -0.02, (0.03, 0.035))]
-HS = 0.94   # head scale against the profile above; HZ squashes it: the keyframe's head is wide and round
-HZ = 0.88
+# The head is one surface r(u, th) around a straight axis from the chin (u = 0) to the crown (u = 1): half width W,
+# reach to the front F and to the back B per height, with the eye sockets, brow ridges and cheek hollows pressed in.
+_HT = [(0.00, 0.034, 0.050, 0.036), (0.07, 0.064, 0.080, 0.060), (0.16, 0.096, 0.102, 0.085), (0.28, 0.132, 0.122, 0.116),
+       (0.42, 0.168, 0.142, 0.148), (0.55, 0.190, 0.157, 0.172), (0.68, 0.198, 0.164, 0.184), (0.80, 0.184, 0.154, 0.178),
+       (0.90, 0.148, 0.122, 0.146), (0.97, 0.088, 0.070, 0.088), (1.00, 0.032, 0.027, 0.032)]
+HH, HZ0, HX = 0.52, 2.18, 0.035          # height along the axis, height of the chin, forward shift of the axis
+HR0 = 0.20                                # nominal tube radius the surface is expressed against
+EYE_U, EYE_AZ, EYE_SL, EYE_L, EYE_W = 0.43, radians(34), radians(27), 0.070, 0.052   # centre, slant, half length and width
+HPIV, HTILT = V((0.0, 0, 2.22)), radians(15)
+EYE_ARC = 0.16                            # model units per radian of azimuth at the eyes
 
-def hp(x, y, z):
-    """A point of the head profile's own frame (chin at z = 1.70) in model space."""
-    return V((x * HS + 0.01, y * HS, 2.13 + (z - 1.70) * HZ))
+def _hermite(tab, u):
+    """Smooth interpolation of the rows (u, values...) of a table."""
+    n = len(tab)
+    i = max(j for j in range(n - 1) if tab[j][0] <= u or j == 0)
+    def tan(j):
+        a, c = max(j - 1, 0), min(j + 1, n - 1)
+        return [(tab[c][q] - tab[a][q]) / (tab[c][0] - tab[a][0]) for q in range(1, len(tab[0]))]
+    h = tab[i + 1][0] - tab[i][0]
+    t = min(max((u - tab[i][0]) / h, 0.0), 1.0)
+    m0, m1 = tan(i), tan(i + 1)
+    return [(2 * t ** 3 - 3 * t * t + 1) * tab[i][q + 1] + (t ** 3 - 2 * t * t + t) * h * m0[q]
+            + (-2 * t ** 3 + 3 * t * t) * tab[i + 1][q + 1] + (t ** 3 - t * t) * h * m1[q] for q in range(len(m0))]
 
-HPIV, HTILT = V((0.0, 0, 2.17)), radians(11)
+def eye_pq(u, th):
+    """(along, across) the nearer eye's long axis, in model units on the head's surface; th as in Builder.tube."""
+    az = atan2(abs(cos(th)), sin(th))            # 0 at the front, pi at the back
+    h, v = (az - EYE_AZ) * EYE_ARC, (u - EYE_U) * HH
+    return h * cos(EYE_SL) + v * sin(EYE_SL), -h * sin(EYE_SL) + v * cos(EYE_SL)
 
-def HW(co):
-    """The head is tilted back a little, so that the game camera, which looks down, still sees the face."""
+def head_relief(u, th):
+    """(socket, brow, cheek) weights 0..1 of a point of the head."""
+    p, q = eye_pq(u, th)
+    socket = ss(1.25, 0.65, sqrt((p / (EYE_L * 1.2)) ** 2 + (q / (EYE_W * 1.3)) ** 2))
+    brow = exp(-((q - 0.098) / 0.022) ** 2) * ss(0.15, 0.08, abs(p - 0.01))
+    az = atan2(abs(cos(th)), sin(th))
+    cheek = exp(-(((az - radians(58)) * 0.10 / 0.055) ** 2 + ((u - 0.20) * HH / 0.05) ** 2))
+    return socket, brow, cheek
+
+def head_r(u, th):
+    """Distance of the head's surface from its axis."""
+    W, F, B = _hermite(_HT, u)
+    s, c = sin(th), cos(th)
+    rd, e = (F, 2.6) if s >= 0 else (B, 2.0)      # the face is flatter than the back of the skull
+    socket, brow, cheek = head_relief(u, th)
+    return (1 - 0.09 * socket + 0.045 * brow - 0.10 * cheek) * (abs(s / rd) ** e + abs(c / W) ** e) ** (-1 / e)
+
+def hs(u, az, lift=0.0):
+    """Point of the head's surface (before the tilt) at height u and azimuth az from the front toward the left."""
+    th = pi / 2 - az
+    r = head_r(u, th) + lift
+    return V((HX + sin(th) * r, cos(th) * r, HZ0 + u * HH))
+
+def hn(u, az):
+    """Outward normal of the head's surface there."""
+    n = (hs(u, az + 0.02) - hs(u, az - 0.02)).cross(hs(u + 0.01, az) - hs(u - 0.01, az))
+    return n.normalized() * (1 if n.dot(hs(u, az) - V((HX, 0, HZ0 + u * HH))) > 0 else -1)
+
+def eye_at(p, q, lift=0.0):
+    """Surface point at (along, across) the left eye's long axis."""
+    h, v = p * cos(EYE_SL) - q * sin(EYE_SL), p * sin(EYE_SL) + q * cos(EYE_SL)
+    return hs(EYE_U + v / HH, EYE_AZ + h / EYE_ARC, lift)
+
+HEADYAW = radians(36)                     # the head is turned to the unit's right, toward the game camera
+
+def HW(co, side=1):
+    """The head's axis leans back, so that the face is upright and the game camera, which looks down, sees it; then
+    the head turns HEADYAW to the right, so that both eyes face that camera. `side` is the builder's mirror sign."""
     dx, dz = co.x - HPIV.x, co.z - HPIV.z
-    return V((HPIV.x + dx * cos(HTILT) - dz * sin(HTILT), co.y, HPIV.z + dx * sin(HTILT) + dz * cos(HTILT)))
+    x, y = dx * cos(HTILT) - dz * sin(HTILT), co.y * side
+    return V((HPIV.x + x * cos(HEADYAW) + y * sin(HEADYAW), (y * cos(HEADYAW) - x * sin(HEADYAW)) * side,
+              HPIV.z + dx * sin(HTILT) + dz * cos(HTILT)))
 
 def build_head(b):
     b.side = 1
-    warp(b, HW)
+    # neck: slim, with a darker throat
+    b.tube([(-0.012, 0, 2.02), (0.0, 0, 2.14), (0.02, 0, 2.27)], [(0.05, 0.054), (0.046, 0.05), (0.048, 0.052)], 'neck',
+           lambda t, th, co: mix(SKIN_D, SKIN, 0.25 + 0.45 * ss(-0.2, 0.8, sin(th)) * (0.6 + 0.4 * sin(t * pi * 5) ** 2)),
+           up=X, k=9, n=12, mat=SKINM)
+    warp(b, lambda co: HW(co, b.side))
 
     def hcol(t, th, co):
-        c = mix(SKIN_D, SKIN, ss(0.0, 0.3, t))
-        c = mix(c, SKIN_L, ss(0.55, 0.9, t) * ss(-0.2, 0.6, sin(th)))
-        d = (V((co.x, abs(co.y), co.z)) - hp(0.18, 0.10, 1.92)).length   # shadowed sockets around the eyes
-        return mix(c, SKIN_D, ss(0.12, 0.05, d) * 0.8)
-    b.tube([hp(cx, 0, z) for z, cx, _ in _H], [(r[0] * HS, r[1] * HS) for _, _, r in _H], 'head', hcol, up=X, k=26, n=24,
-           mat=SKINM, capk=0.1)
-    b.blob(hp(0.185, 0, 1.845), (0.011, 0, 0.04), 0.015, 0.02, 'head', SKIN, up=X, mat=SKINM, n=8, k=6)
-    b.blob(hp(0.172, 0, 1.762), (0, 0.027, 0), 0.0055, 0.011, 'head', SKIN_D, up=X, mat=SKINM, n=6, k=6)
+        socket, brow, cheek = head_relief(t, th)
+        c = mix(SKIN, SKIN_L, ss(0.5, 0.85, t) * ss(-0.4, 0.6, sin(th)) + 0.6 * brow)
+        c = mix(c, SKIN_D, max(0.9 * socket, 0.6 * cheek, 0.45 * ss(0.22, 0.0, t), 0.35 * ss(-0.5, -1.0, sin(th))))
+        return c
+    M = 48
+    b.tube([(HX, 0, HZ0 + HH * i / (M - 1)) for i in range(M)], [HR0] * M, 'head', hcol, up=X, n=44, mat=SKINM, capk=0.05,
+           mod=lambda t, th: head_r(t, th) / HR0)
+    # nose: a short low ridge with two nostrils; mouth: a thin line, corners turned down; a small chin boss
+    b.tube([hs(0.345, 0, -0.004), hs(0.285, 0, 0.004), hs(0.235, 0, -0.002)], [(0.011, 0.012), (0.015, 0.016), (0.012, 0.01)],
+           'head', mix(SKIN, SKIN_L, 0.5), up=X, k=7, n=8, mat=SKINM)
+    b.tube([hs(0.118 - 0.07 * az * az, az, -0.001) for az in (-0.34, -0.17, 0.0, 0.17, 0.34)], [(0.004, 0.005)] * 5, 'head',
+           (0.035, 0.03, 0.045), up=X, n=6, mat=DARKM, capk=1.5)
+    b.blob(hs(0.045, 0, -0.012), (0, 0.016, 0), 0.014, 0.014, 'head', SKIN, up=X, mat=SKINM, n=8, k=6)
     for s in (1, -1):
         b.side = s
-        nrm = V((0.83, 0.54, -0.14)).normalized()
-        c = hp(0.170, 0.10, 1.92)
-        half = V((-0.042, 0.062, 0.036)) * HS
-        b.blob(c, half * 1.08, 0.064 * HS, 0.024 * HS, 'head', (0.004, 0.004, 0.006), up=nrm, n=14, k=10, mat=EYEM)
-        b.blob(c - nrm * 0.006, half * 1.22, 0.075 * HS, 0.02 * HS, 'head', SKIN_D, up=nrm, n=14, k=10, mat=SKINM)
-        b.blob(hp(0.19, 0.012, 1.815), (0.0, 0.0, 0.007), 0.0045, 0.0055, 'head', SUIT, up=X, mat=SKINM, n=6, k=5)
-        # a glint on the glossy eye and a brow ridge over it
-        b.blob(c + nrm * 0.021 * HS + half * 0.35 + V((0, 0, 0.012)), half * 0.16, 0.012, 0.006, 'head', L(0.80, 0.78, 0.92), up=nrm, n=8, k=6, mat=SKINM)
-        b.tube([hp(0.205, 0.035, 1.975), hp(0.185, 0.12, 2.005), hp(0.12, 0.19, 1.99)], [(0.012, 0.016), (0.016, 0.02), (0.008, 0.012)], 'head',
-               SKIN, up=nrm, k=8, n=8, mat=SKINM, capk=1.0)
+        nrm = hn(EYE_U, EYE_AZ)
+        # the eye: a glossy black almond lens following the socket, outer corner raised
+        ps = [EYE_L * (2 * i / 10 - 1) for i in range(11)]
+        prof = [max(1 - (p / EYE_L) ** 2, 0.0) ** 0.62 for p in ps]
+        b.tube([eye_at(p, 0.004 * w, 0.002) for p, w in zip(ps, prof)], [(0.003 + EYE_W * w, 0.003 + 0.024 * w) for w in prof],
+               'head', (0.006, 0.005, 0.012), up=nrm, n=14, mat=EYEM, capk=0.8)
+        # two highlights on it and the dark nostril
+        for p, q, ln, wd in ((0.022, 0.017, 0.016, 0.009), (-0.03, -0.012, 0.007, 0.005)):
+            c = eye_at(p, q, 0.002 + 0.022 * 0.86)
+            b.blob(c, (eye_at(p + 0.01, q) - eye_at(p - 0.01, q)).normalized() * ln, wd, 0.004, 'head', (0.62, 0.62, 0.74),
+                   up=hn(EYE_U, EYE_AZ + 0.1 * p / 0.08), n=8, k=6, mat=GLINTM)
+        b.blob(hs(0.245, 0.085, 0.0), (0, 0, 0.006), 0.0045, 0.005, 'head', (0.035, 0.03, 0.045), up=X, mat=DARKM, n=6, k=5)
     b.side = 1
     warp(b)
 
 # ------------------------------------------------------------------ halo: four floating crescents and three shards
-HC = V((-0.34, 0, 2.36))   # centre of the halo's rings, in a plane behind the head
+# The halo is a flat ring behind the head, as in the keyframe, but turned: its face looks HYAW to the unit's right and
+# HPITCH upward, halfway between straight ahead and the game camera (60 degrees to the right, 30 up), so it reads as
+# a ring around the head from both. Everything of it is built in the ring's own frame and placed by HQ.
+HPV = V((-0.02, 0, 2.44))                  # the head's centre: the ring turns about it
+HYAW, HPITCH, HDIST = radians(42), radians(18), 0.26
+HQ = Matrix.Rotation(-HYAW, 3, 'Z') @ Matrix.Rotation(-HPITCH, 3, 'Y')
+HQ4 = HQ.to_4x4()
+HFACE = HQ @ V((1, 0, 0))                     # the ring's face normal
+HC = HPV - HFACE * HDIST                      # centre of the rings
 
-def hpt(a, r, dx=0.0):
-    """Point of a halo ring of radius r at angle a (degrees from straight up, toward +Y)."""
+def hpt(a, r, dx=0.0, s=1):
+    """Point of a halo ring of radius r at angle a (degrees from straight up, toward the ring's left for s = 1)."""
     y = sin(radians(a)) * r
-    return HC + V((dx + 0.26 * y * y, y, cos(radians(a)) * r))   # a shallow dish: the outer parts come forward around the head
+    return HC + HQ @ V((dx + 0.16 * y * y, s * y, cos(radians(a)) * r))   # a shallow dish: the outer parts come forward
 
-HALO = (('haloU', 16, 112, 0.43), ('haloD', 58, 126, 0.62))   # name, first and last angle, ring radius (left crescents)
-SHARDS = (('shardT', 0, 0.66, 0.075, 0.15), ('shardS', 44, 0.78, 0.05, 0.105))   # name, angle, radius, half width, half height
+def hturn(rot):
+    """A rotation given in the ring's frame, as a rotation in world axes."""
+    return HQ4 @ rot @ HQ4.inverted()
+
+HALO = (('haloU', 10, 110, 0.46), ('haloD', 50, 110, 0.66))   # name, first and last angle, ring radius (left crescents)
+SHARDS = (('shardT', 0, 0.66, 0.075, 0.15), ('shardS', 42, 0.80, 0.055, 0.115))   # name, angle, radius, half width, half height
 
 def build_halo(b):
     b.side = 1
     bone('halo', HC, HC + V((0, 0, 0.3)), 'chest')
     for s in (1, -1):
-        b.side = s
         sfx = '.L' if s > 0 else '.R'
         for name, a0, a1, R in HALO:
             am = (a0 + a1) / 2
-            bone(name + sfx, hpt(am, R * 0.6), hpt(am, R * 1.2), 'halo', s)
+            bone(name + sfx, hpt(am, R * 0.6, 0, s), hpt(am, R * 1.2, 0, s), 'halo')
             angs = [a0 + (a1 - a0) * i / 8 for i in range(9)]
-            wid = [0.004, 0.042, 0.06, 0.068, 0.072, 0.07, 0.062, 0.045, 0.004]
+            wid = [0.004, 0.030, 0.046, 0.056, 0.060, 0.058, 0.050, 0.034, 0.004]   # slim, pointed at both ends
 
             def col(t, th, co, R=R):
-                inner = ss(R - 0.005, R - 0.04, V((0, co.y, co.z - HC.z)).length)   # violet toward the ring's centre
+                l = HQ.inverted() @ (co - HC)
+                inner = ss(R - 0.005, R - 0.045, V((0, l.y, l.z)).length)   # violet toward the ring's centre
                 c = mix(SILVER, SILVER_L, ss(0.0, 1.0, sin(th)))
                 c = mix(c, VIO, 0.85 * inner)
                 return mix(c, VIO_D, max(ss(0.08, 0.02, t), ss(0.92, 0.98, t)))
             # a horn-shaped plate of nearly constant width, notched twice along its outer edge
-            b.tube([hpt(a, R) for a in angs], [(w, 0.012 + w * 0.24) for w in wid], name + sfx, col,
-                   up=X, k=28, n=14, e=4.0, capk=1.0,
+            b.tube([hpt(a, R, 0, s) for a in angs], [(w, 0.012 + w * 0.20) for w in wid], name + sfx, col,
+                   up=HFACE, k=28, n=14, e=4.0, capk=1.0,
                    mod=lambda t, th: 1 - 0.22 * max(ss(0.05, 0.0, abs(t - 0.36)), ss(0.05, 0.0, abs(t - 0.66))))
             # glowing inlays along the inner edge and a crystal in the middle of each face
             for f0, f1 in ((0.12, 0.34), (0.40, 0.62), (0.70, 0.90)):
                 aa = [a0 + (a1 - a0) * f for f in (f0, (f0 + f1) / 2, f1)]
-                b.tube([hpt(a, R - 0.03, 0.026) for a in aa], [(0.006, 0.006), (0.026, 0.02), (0.006, 0.006)],
-                       name + sfx, mix(GEM, GEM_L, 0.3), up=X, k=7, n=8, e=1.6, mat=GEMM)
-            tang = hpt(am + 1, R) - hpt(am - 1, R)
-            crystal(b, hpt(am, R + 0.02, 0.036), X, tang, 0.03, 0.07, name + sfx)
-            crystal(b, hpt(am, R + 0.0, -0.036), -X, tang, 0.03, 0.08, name + sfx)
+                b.tube([hpt(a, R - 0.026, 0.024, s) for a in aa], [(0.005, 0.005), (0.021, 0.016), (0.005, 0.005)],
+                       name + sfx, mix(GEM, GEM_L, 0.3), up=HFACE, k=7, n=8, e=1.6, mat=GEMM)
+            tang = hpt(am + 1, R, 0, s) - hpt(am - 1, R, 0, s)
+            crystal(b, hpt(am, R + 0.016, 0.032, s), HFACE, tang, 0.028, 0.075, name + sfx)
+            crystal(b, hpt(am, R + 0.0, -0.032, s), -HFACE, tang, 0.026, 0.075, name + sfx)
         name, a, r, w, h = SHARDS[1]
-        bone(name + sfx, hpt(a, r), hpt(a, r + 0.15), 'halo', s)
-        crystal(b, hpt(a, r), X, (0, 0.4, 1), w, h, name + sfx, depth=w * 0.8, setting=False)
-        crystal(b, hpt(a, r), -X, (0, 0.4, 1), w, h, name + sfx, depth=w * 0.8, setting=False)
-    b.side = 1
+        bone(name + sfx, hpt(a, r, 0, s), hpt(a, r + 0.15, 0, s), 'halo')
+        up = hpt(a, r + 0.1, 0, s) - hpt(a, r - 0.1, 0, s) + HQ @ V((0, 0, 0.12))
+        crystal(b, hpt(a, r, 0, s), HFACE, up, w, h, name + sfx, depth=w * 0.8, setting=False)
+        crystal(b, hpt(a, r, 0, s), -HFACE, up, w, h, name + sfx, depth=w * 0.8, setting=False)
     name, a, r, w, h = SHARDS[0]
     bone(name, hpt(a, r), hpt(a, r + 0.15), 'halo')
-    crystal(b, hpt(a, r), X, Z, w, h, name, depth=w * 0.8, setting=False)
-    crystal(b, hpt(a, r), -X, Z, w, h, name, depth=w * 0.8, setting=False)
+    crystal(b, hpt(a, r), HFACE, HQ @ Z, w, h, name, depth=w * 0.8, setting=False)
+    crystal(b, hpt(a, r), -HFACE, HQ @ Z, w, h, name, depth=w * 0.8, setting=False)
 
 # ------------------------------------------------------------------ arms
 SH, EL, WR = V((0, 0.335, 1.97)), V((-0.05, 0.50, 1.63)), V((0.06, 0.585, 1.32))
@@ -268,13 +388,16 @@ def build_arm(b, s):
     bone(ua, SH, EL, sh, s); bone(fa, EL, WR, ua, s); bone(ha, WR, HN, fa, s); bone(fi, HN, FT, ha, s)
     # pauldron: an angular main plate rising to an outer point, a lame under it, a round boss in front and a crystal
     warp(b, PW)
-    plate(b, [(0, 0.17, 1.90), (0, 0.30, 1.97), (0, 0.44, 1.95), (0, 0.555, 1.86)],
-          [(0.10, 0.03), (0.165, 0.036), (0.16, 0.036), (0.045, 0.022)], sh, up=(0, 0.6, 0.8), bend=-0.40, k=14, n=20, e=3.4)
-    plate(b, [(0, 0.36, 1.87), (0, 0.48, 1.80), (0, 0.515, 1.67)], [(0.14, 0.028), (0.145, 0.028), (0.06, 0.022)], sh,
-          up=(0, 1, 0.25), bend=-0.36, k=9, n=16, c=SILVER_D, e=3.2)
-    plate(b, [(0, 0.42, 1.75), (0, 0.475, 1.67), (0, 0.475, 1.59)], [(0.115, 0.024), (0.11, 0.026), (0.045, 0.02)], sh,
-          up=(0, 1, 0.1), bend=-0.36, k=8, n=14, e=3.0)
-    crystal(b, (0, 0.375, 1.988), (0, 0.3, 0.95), (0, 0.95, -0.3), 0.05, 0.08, sh)
+    plate(b, [(0, 0.16, 1.91), (0, 0.30, 1.985), (0, 0.44, 1.965), (0, 0.55, 1.905), (0, 0.635, 1.845)],
+          [(0.095, 0.034), (0.152, 0.044), (0.138, 0.042), (0.06, 0.028), (0.004, 0.008)], sh, up=(0, 0.6, 0.8), bend=-0.42,
+          k=None, n=20, e=4.2, capk=0.3)
+    plate(b, [(0, 0.36, 1.87), (0, 0.48, 1.80), (0, 0.535, 1.70), (0, 0.55, 1.62)],
+          [(0.14, 0.028), (0.135, 0.028), (0.06, 0.02), (0.004, 0.008)], sh,
+          up=(0, 1, 0.25), bend=-0.32, k=None, n=16, c=SILVER_D, e=4.0, capk=0.3)
+    plate(b, [(0, 0.42, 1.75), (0, 0.475, 1.67), (0, 0.485, 1.60), (0, 0.485, 1.54)],
+          [(0.115, 0.024), (0.105, 0.026), (0.045, 0.02), (0.004, 0.008)], sh,
+          up=(0, 1, 0.1), bend=-0.32, k=None, n=14, e=4.0, capk=0.3)
+    crystal(b, (0, 0.385, 2.004), (0, 0.3, 0.95), (0, 0.95, -0.3), 0.058, 0.092, sh, depth=0.04)
     for sx in (1, -1):
         b.blob((0.145 * sx, 0.39, 1.81), (0.012 * sx, 0, 0), 0.032, 0.032, sh, VIO, n=8, k=6)
         b.blob((0.158 * sx, 0.39, 1.81), (0.008 * sx, 0, 0), 0.017, 0.017, sh, SILVER_L, n=8, k=6)
@@ -420,16 +543,17 @@ def legs():
 
 def halo_pose(fk, w, flare=0.0):
     """The halo floats: it bobs, the crescents breathe out and in, the shards drift. flare pushes everything outward."""
-    fk['halo'] = (Rx(d(1.5) * sin(w)), (0, 0, 0.022 * sin(2 * w + 0.6)))
+    fk['halo'] = (hturn(Rx(d(1.5) * sin(w))), (0, 0, 0.022 * sin(2 * w + 0.6)))
     for s, sfx in ((1, '.L'), (-1, '.R')):
         for i, (name, a0, a1, _) in enumerate(HALO):
             am = d((a0 + a1) / 2)
-            out = V((0, s * sin(am), cos(am)))
-            fk[name + sfx] = (Rx(s * d(3.0) * sin(w + i * 1.6) + s * d(10) * flare * (1 if i else -1)),
+            out = HQ @ V((0, s * sin(am), cos(am)))
+            fk[name + sfx] = (hturn(Rx(s * d(3.0) * sin(w + i * 1.6) + s * d(10) * flare * (1 if i else -1))),
                               out * (0.016 * sin(2 * w + i * 2.1 + s) + 0.16 * flare))
         am = d(SHARDS[1][1])
-        fk['shardS' + sfx] = (Rx(s * d(8) * sin(w + 1.0)), V((0, s * sin(am), cos(am))) * (0.02 * sin(2 * w + 2.5 + s) + 0.22 * flare))
-    fk['shardT'] = (Rx(d(6) * sin(w)), (0, 0, 0.025 * sin(2 * w + 1.4) + 0.22 * flare))
+        fk['shardS' + sfx] = (hturn(Rx(s * d(8) * sin(w + 1.0))),
+                              HQ @ V((0, s * sin(am), cos(am))) * (0.02 * sin(2 * w + 2.5 + s) + 0.22 * flare))
+    fk['shardT'] = (hturn(Rx(d(6) * sin(w))), HQ @ V((0, 0, 1)) * (0.025 * sin(2 * w + 1.4) + 0.22 * flare))
 
 def walk(f):
     phi = (f % NFRAMES) / NFRAMES
