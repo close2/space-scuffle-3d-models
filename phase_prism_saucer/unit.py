@@ -12,20 +12,20 @@ from unitkit import *
 import unitkit
 from math import hypot, degrees
 
-SILVER = L(0.80, 0.83, 0.88); SILVER_L = L(0.95, 0.96, 1.0); SILVER_D = L(0.56, 0.61, 0.70)
-PURPLE = L(0.42, 0.19, 0.68); PURPLE_D = L(0.27, 0.12, 0.45); PURPLE_L = L(0.58, 0.36, 0.84)
+SILVER = L(0.74, 0.78, 0.85); SILVER_L = L(0.93, 0.95, 0.99); SILVER_D = L(0.50, 0.56, 0.67)
+PURPLE = L(0.46, 0.25, 0.70); PURPLE_D = L(0.28, 0.14, 0.46); PURPLE_L = L(0.63, 0.44, 0.85)
 GUNM = L(0.30, 0.31, 0.37); DARK = L(0.12, 0.12, 0.16)
-VIOLET = L(0.66, 0.30, 0.96); VCORE = L(0.92, 0.74, 1.0)
-CRY = [L(0.16, 0.03, 0.40), L(0.27, 0.06, 0.58), L(0.40, 0.12, 0.74), L(0.55, 0.26, 0.86)]
+VIOLET = L(0.66, 0.30, 0.96); VCORE = L(0.88, 0.66, 1.0)
+# the big crystal's facet tones, dark to highlight (the artwork's violet with pink-lilac lit faces)
+CRY = [L(0.26, 0.08, 0.56), L(0.40, 0.13, 0.74), L(0.57, 0.22, 0.87), L(0.74, 0.38, 0.94), L(0.87, 0.62, 0.98)]
 GEMV = L(0.48, 0.19, 0.82); GEMC = L(0.78, 0.60, 0.97)   # set gems: dimmer than the jets, to sit beside the paint
-HULL, JOINT, GLOW, CORE, CRY0 = range(5)
+HULL, JOINT, GLOW, CORE, CRYSTAL, GEM, GEMCORE = range(7)
 MATS = [dict(name='Hull', rough=0.32, coat=0.5, metallic=0.1),
         dict(name='Joint', rough=0.5, coat=0.15, metallic=0.5),
-        dict(name='Glow', color=VIOLET, emit=1.0, rough=0.25),
-        dict(name='GlowCore', color=VCORE, emit=1.2, rough=0.25)] + \
-       [dict(name='Crystal%d' % i, color=c, emit=0.06 + 0.05 * i, rough=0.5, coat=0.08) for i, c in enumerate(CRY)] + \
-       [dict(name='Gem', color=GEMV, emit=0.35, rough=0.25), dict(name='GemCore', color=GEMC, emit=0.45, rough=0.25)]
-GEM, GEMCORE = 8, 9
+        dict(name='Glow', color=VIOLET, emit=0.8, rough=0.25),
+        dict(name='GlowCore', color=VCORE, emit=0.9, rough=0.25),
+        dict(name='Crystal', emit=0.10, rough=0.45, coat=0.10),      # vertex colours per facet; takes paint
+        dict(name='Gem', color=GEMV, emit=0.35, rough=0.25), dict(name='GemCore', color=GEMC, emit=0.45, rough=0.25)]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 ZC = 1.75           # height of the hull's deck line: the lowest parts hover about 1.2 above the ground
 
@@ -48,16 +48,37 @@ def gem(b, c, nrm, axis, ln, wd, bone_, frame_bone=None, R=None):
     pyr(1.0, h * 0.8, GEMV, GEM, bone_)
     pyr(0.5, h * 1.0, GEMC, GEMCORE, bone_)
 
-def facets(b, polys, bone_, matf):
-    """Flat facets, each with its own vertices so the smooth shading of the kit cannot round them off.
-    polys: lists of points; matf(i, centre) -> material index (constant-colour materials: never painted)."""
-    b.charts.append([0.3, 0.3, []])
+def facets(b, polys, bone_, colf, centre, mat=CRYSTAL):
+    """Flat facets: every polygon gets its own vertices (the kit shades smooth, so shared ones would round the
+    cut off), its own atlas chart and colours from colf(i, centroid, outward normal, point)."""
+    centre = V(centre)
     for i, poly in enumerate(polys):
-        c = sum((V(p) for p in poly), V((0, 0, 0))) / len(poly)
-        m = matf(i, c)
-        vs = [b.vert(V(p), MATS[m]['color'], bone_, 0.5) for p in poly]
-        uv = [(0.05 + 0.2 * (j % 2), 0.05 + 0.2 * (j // 2 % 2)) for j in range(len(poly))]
-        b.face(vs, uv, m, uv)
+        pts = [V(p) for p in poly]
+        c = sum(pts, V((0, 0, 0))) / len(pts)
+        nrm = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
+        if nrm.dot(c - centre) < 0:
+            nrm = -nrm
+        u = (pts[1] - pts[0]).normalized()
+        w = nrm.cross(u)
+        uv = [((p - pts[0]).dot(u), (p - pts[0]).dot(w)) for p in pts]
+        u0, v0 = min(x for x, _ in uv), min(y for _, y in uv)
+        uv = [(x - u0 + 0.01, y - v0 + 0.01) for x, y in uv]
+        b.charts.append([max(x for x, _ in uv) + 0.01, max(y for _, y in uv) + 0.01, []])
+        vs = [b.vert(p, colf(i, c, nrm, p), bone_, 0.5) for p in pts]
+        b.face(vs, uv, mat, uv)
+        OUTWARD.append((vs, V((nrm.x, nrm.y * b.side, nrm.z))))
+
+OUTWARD = []   # (vertices of a facet, its outward normal): the kit's normal recalculation cannot orient lone faces
+_pack = Builder.pack_atlas
+def pack_atlas(self):
+    """Turns every facet outward before the atlas is packed (a facet facing inward would take no paint)."""
+    for vs, nrm in OUTWARD:
+        f = self.bm.faces.get(vs)
+        f.normal_update()
+        if f.normal.dot(nrm) < 0:
+            f.normal_flip()
+    _pack(self)
+Builder.pack_atlas = pack_atlas
 
 def plate(b, base, tip, n, widths, thick, bone_, color, lift=0.0, k=9, e=2.6, nseg=20, **kw):
     """A pointed flat plate from base to tip, flat side facing n; widths = half widths at start, middle, end."""
@@ -78,17 +99,21 @@ def silver_plate(t, th, co):
 # ------------------------------------------------------------------ hull
 def hz(x):
     """Height of the hull's centre line."""
-    return ZC - 0.06 - 0.10 * ss(0.6, 1.6, x)
+    return ZC - 0.13 - 0.07 * ss(0.6, 1.6, x)
 
 def hull_col(t, th, co):
+    """Silver deck, a purple trim line at the waist, a shaded silver flank band, a second trim line, dark belly."""
     zr = co.z - hz(co.x)
     line = min(abs(co.x - k) for k in (-0.75, -0.2, 0.4, 0.95)) < 0.014
     top = mix(SILVER, SILVER_L, 0.5 + 0.5 * sin(co.x * 5.0 + 1.0))
-    top = mix(top, SILVER_D, 0.6 * line)
+    flank = mix(SILVER, SILVER_D, ss(-0.02, -0.20, zr))
+    flank = mix(flank, SILVER_D, 0.6 * line)
     low = mix(GUNM, DARK, 0.35 + 0.3 * (sin(co.x * 11.0) > 0.2))
-    c = mix(low, top, ss(0.0, 0.03, zr))
-    c = mix(c, PURPLE, ss(0.055, 0.035, abs(zr - 0.0)))
-    return mix(c, mix(GUNM, DARK, 0.5), ss(-0.98, -1.08, co.x))
+    c = mix(flank, top, ss(0.06, 0.10, zr))
+    c = mix(c, PURPLE, ss(0.065, 0.04, abs(zr - 0.03)))
+    c = mix(c, PURPLE_D, ss(0.03, 0.015, abs(zr + 0.19)))
+    c = mix(low, c, ss(-0.23, -0.20, zr))
+    return mix(c, mix(GUNM, DARK, 0.5), ss(-1.02, -1.12, co.x))
 
 def shield_col(t, th, co):
     ay = abs(co.y)
@@ -99,52 +124,63 @@ def shield_col(t, th, co):
     return mix(c, mix(PURPLE_D, GUNM, 0.5), ss(-0.1, -0.5, sin(th)))
 
 C0 = V((-0.05, 0, ZC + 0.20))     # centre of the big crystal's girdle
-CTOP = C0 + Z * 0.54              # centre of its table facet
+CH = 0.60                         # height of its table above the girdle
+CTOP = C0 + Z * CH                # centre of its table facet
 
 def ell(ax, ay, z, n, ph=0.0):
     return [C0 + V((ax * cos(2 * pi * (j + ph) / n), ay * sin(2 * pi * (j + ph) / n), z)) for j in range(n)]
 
 def build_crystal(b):
-    """A cut gem: a long table facet on top, two staggered bands of triangles down to the girdle in the cradle."""
+    """A brilliant-cut gem, long along the hull: a pointed eight-sided table, eight star triangles and eight big
+    kite facets round it, sixteen girdle triangles, and a girdle band sunk into the purple cradle."""
     bone('crystal', C0 - Z * 0.15, C0 + Z * 0.30, 'hull')
-    n = 10
-    table = ell(0.46, 0.20, 0.54, n)
-    mid = ell(0.74, 0.39, 0.36, n, 0.5)
-    gird = ell(0.90, 0.51, 0.0, n)
+    n = 8
+    table = ell(0.56, 0.20, CH, n)
+    mid = ell(0.80, 0.385, CH * 0.60, n, 0.5)
+    gird = ell(0.95, 0.54, 0.10, 2 * n)
+    foot = ell(0.90, 0.50, -0.06, 2 * n)
     polys = [table]
     for j in range(n):
         j1 = (j + 1) % n
-        polys += [[table[j], mid[j], table[j1]], [mid[j], mid[j1], table[j1]]]
-        polys += [[mid[j], gird[j1], mid[j1]], [gird[j], gird[j1], mid[j]]]
-    sun = V((0.35, -0.5, 0.8)).normalized()
+        polys.append([table[j], mid[j], table[j1]])
+        polys.append([table[j], mid[j - 1], gird[2 * j], mid[j]])
+        polys.append([mid[j], gird[2 * j], gird[2 * j + 1]])
+        polys.append([mid[j], gird[2 * j + 1], gird[(2 * j + 2) % (2 * n)]])
+    for k in range(2 * n):
+        k1 = (k + 1) % (2 * n)
+        polys.append([gird[k], gird[k1], foot[k1], foot[k]])
+    sun = V((0.75, -0.35, 0.55)).normalized()
 
-    def matf(i, c):
+    def colf(i, c, nrm, p):
+        h = (sin(i * 12.9898) * 43758.5453) % 1.0
+        tone = 0.3 + 2.6 * max(0.0, nrm.dot(sun)) ** 1.5 + 1.6 * (h - 0.5)
         if i == 0:
-            return CRY0 + 3
-        nrm = V(((c.x - C0.x) / 0.90, c.y / 0.51, (c.z - C0.z) / 0.40)).normalized()
-        return CRY0 + max(0, min(3, int(1.5 + 2.2 * nrm.dot(sun) + 0.9 * sin(i * 2.4))))
-    facets(b, polys, 'crystal', matf)
-    # cradle: a purple rim round the girdle
-    m = 44
-    ring = [C0 + V((0.95 * cos(2 * pi * j / m), 0.56 * sin(2 * pi * j / m), 0.0)) for j in range(m + 1)]
-    b.tube(ring, [(0.075, 0.07)] * (m + 1), 'hull',
-           lambda t, th, co: mix(PURPLE, PURPLE_L if sin(th) > 0 else PURPLE_D, ss(0.2, 0.9, abs(sin(th)))),
-           up=Z, n=10, caps=(False, False))
+            tone = 2.5
+        tone += 0.9 * ((p - c).dot(V((0.5, -0.6, 0.6))))        # a gradient inside the facet, as painted
+        tone = max(0.0, min(3.999, tone))
+        return mix(CRY[int(tone)], CRY[int(tone) + 1], tone % 1.0)
+    facets(b, polys, 'crystal', colf, C0)
+    # cradle: a heavy purple frame round the girdle, dark inside
+    m = 48
+    ring = [C0 + V((1.00 * cos(2 * pi * j / m), 0.60 * sin(2 * pi * j / m), -0.02)) for j in range(m + 1)]
+    b.tube(ring, [(0.11, 0.10)] * (m + 1), 'hull',
+           lambda t, th, co: mix(mix(PURPLE, PURPLE_L, ss(0.2, 1.0, sin(th))), PURPLE_D, ss(-0.1, -0.8, sin(th))),
+           up=Z, n=10, e=3.0, caps=(False, False))
 
 def build_hull(b):
     b.side = 1
     bone('root', (0, 0, 0), (0, 0, 0.3), None)
     bone('hull', (0, 0, ZC), (0.4, 0, ZC), 'root')
     xs = [-1.18, -0.85, -0.2, 0.5, 1.0, 1.4, 1.6]
-    rr = [(0.26, 0.13), (0.50, 0.22), (0.62, 0.26), (0.60, 0.25), (0.48, 0.20), (0.27, 0.12), (0.07, 0.05)]
+    rr = [(0.30, 0.17), (0.56, 0.29), (0.68, 0.34), (0.66, 0.33), (0.53, 0.27), (0.30, 0.17), (0.08, 0.06)]
     b.tube([(x, 0, hz(x)) for x in xs], rr, 'hull', hull_col, up=Z, k=16, e=2.6, n=28, capk=0.5)
     # nose shield
     sx = [0.40, 0.68, 1.0, 1.3, 1.55, 1.70]
     sz = [0.25, 0.22, 0.15, 0.05, -0.06, -0.14]
-    sw = [0.30, 0.56, 0.53, 0.41, 0.23, 0.03]
-    b.tube([(x, 0, ZC + z) for x, z in zip(sx, sz)], [(w, 0.07 if w > 0.1 else 0.03) for w in sw], 'hull', shield_col,
+    sw = [0.32, 0.60, 0.58, 0.45, 0.25, 0.03]
+    b.tube([(x, 0, ZC + z) for x, z in zip(sx, sz)], [(w, 0.09 if w > 0.1 else 0.035) for w in sw], 'hull', shield_col,
            up=Z, k=14, e=2.3, n=40, bend=-0.16, capk=0.4)
-    gem(b, (1.12, 0, ZC + 0.185), (0.34, 0, 1), X, 0.23, 0.135, 'hull')
+    gem(b, (1.10, 0, ZC + 0.215), (0.34, 0, 1), X, 0.27, 0.16, 'hull')
     # scroll bosses on the flanks of the shield
     for s in (1, -1):
         b.side = s
@@ -154,30 +190,31 @@ def build_hull(b):
     build_crystal(b)
     # crest plate over the stern, in the middle
     bone('crest', (-0.90, 0, ZC + 0.30), (-1.3, 0, ZC + 0.6), 'hull')
-    m = plate(b, (-0.84, 0, ZC + 0.24), (-1.50, 0, ZC + 0.84), (0.5, 0, 1), (0.12, 0.27, 0.02), 0.04, 'crest', silver_plate, lift=0.06)
-    gem(b, m + V((0.02, 0, 0.045)), (0.5, 0, 1), (-1, 0, 0.8), 0.15, 0.085, 'crest')
+    m = plate(b, (-0.86, 0, ZC + 0.22), (-1.50, 0, ZC + 0.80), (0.5, 0, 1), (0.18, 0.36, 0.03), 0.07, 'crest', silver_plate, lift=0.10)
+    gem(b, m + V((0.03, 0, 0.075)), (0.5, 0, 1), (-1, 0, 0.8), 0.19, 0.11, 'crest')
     # belly: the phasing emitter in the middle
-    bone('lens', (-0.1, 0, ZC - 0.46), (-0.1, 0, ZC - 0.58), 'hull')
-    b.tube([(-0.1, 0, ZC - 0.24), (-0.1, 0, ZC - 0.40), (-0.1, 0, ZC - 0.50), (-0.1, 0, ZC - 0.53)], [0.36, 0.34, 0.30, 0.24], 'hull',
+    bone('lens', (-0.1, 0, ZC - 0.60), (-0.1, 0, ZC - 0.72), 'hull')
+    b.tube([(-0.1, 0, ZC - 0.36), (-0.1, 0, ZC - 0.54), (-0.1, 0, ZC - 0.64), (-0.1, 0, ZC - 0.67)], [0.36, 0.34, 0.30, 0.24], 'hull',
            lambda t, th, co: mix(mix(GUNM, DARK, 0.3 + 0.5 * (sin(th * 10) > 0.3)), PURPLE_D, ss(0.55, 0.62, t) * ss(0.85, 0.78, t)),
            up=X, n=40, mat=JOINT, capk=0.0)
-    b.blob((-0.1, 0, ZC - 0.53), Z * 0.035, 0.17, 0.17, 'lens', VIOLET, up=X, n=16, k=6, mat=GLOW)
-    b.blob((-0.1, 0, ZC - 0.55), Z * 0.03, 0.09, 0.09, 'lens', VCORE, up=X, n=12, k=6, mat=CORE)
+    b.blob((-0.1, 0, ZC - 0.67), Z * 0.035, 0.17, 0.17, 'lens', VIOLET, up=X, n=16, k=6, mat=GLOW)
+    b.blob((-0.1, 0, ZC - 0.69), Z * 0.03, 0.09, 0.09, 'lens', VCORE, up=X, n=12, k=6, mat=CORE)
 
 # ------------------------------------------------------------------ one side
-POD = V((-0.30, 1.45, ZC - 0.02))
-FINS = [((-0.84, 0.30, ZC + 0.30), (-1, 0.30, 0.46), 1.00, (0.25, 0.25, 1)),
-        ((-0.80, 0.46, ZC + 0.20), (-1, 0.66, 0.22), 1.00, (0.2, 0.55, 1)),
-        ((-0.70, 0.58, ZC + 0.10), (-0.9, 1.0, 0.02), 0.86, (0.1, 0.5, 1))]
+POD = V((-0.30, 1.52, ZC - 0.02))
+FINS = [((-0.86, 0.34, ZC + 0.26), (-1, 0.34, 0.44), 0.84, (0.25, 0.25, 1)),
+        ((-0.84, 0.52, ZC + 0.14), (-1, 0.74, 0.20), 0.86, (0.2, 0.45, 1)),
+        ((-0.72, 0.64, ZC + 0.02), (-0.86, 1.0, 0.0), 0.74, (0.1, 0.4, 1))]
 NBLADES = 12
-JET_OUT, FLAME_OUT = 0.22, 0.27   # how far the lift jets and stern flames are drawn in at rest
+JET_OUT, FLAME_OUT = 0.27, 0.27
+PK = 1.18                         # the lift turbines' size against the first build   # how far the lift jets and stern flames are drawn in at rest
 
 def build_pod(b, s, sfx):
     """Lift turbine: barrel with purple bands and four gems, intake fan and spinner on top, dark skirt and jet."""
     pod, fan, jet = 'pod' + sfx, 'fan' + sfx, 'jet' + sfx
-    bone(pod, POD + Z * 0.05, POD - Z * 0.30, 'hull', s)
-    bone(fan, POD + Z * 0.27, POD + Z * 0.45, pod, s)
-    bone(jet, POD - Z * (0.47 - JET_OUT), POD - Z * (0.72 - JET_OUT), pod, s)
+    bone(pod, POD + Z * PK * 0.05, POD - Z * PK * 0.30, 'hull', s)
+    bone(fan, POD + Z * PK * 0.27, POD + Z * PK * 0.45, pod, s)
+    bone(jet, POD - Z * (PK * 0.47 - JET_OUT), POD - Z * (PK * 0.72 - JET_OUT), pod, s)
 
     def pod_col(t, th, co):
         c = mix(SILVER, SILVER_L, 0.5 + 0.5 * cos(4 * th))
@@ -185,24 +222,24 @@ def build_pod(b, s, sfx):
         c = mix(c, PURPLE, max(ss(0.27, 0.22, t), ss(0.78, 0.83, t)))
         return mix(c, PURPLE_D, ss(0.95, 1.0, t))
     zs = [0.36, 0.31, 0.14, -0.10, -0.30]
-    b.tube([POD + Z * z for z in zs], [0.275, 0.30, 0.34, 0.335, 0.27], pod, pod_col, up=X, k=14, n=28, caps=(False, False))
-    b.tube([POD + Z * 0.36, POD + Z * 0.365, POD + Z * 0.30], [0.275, 0.25, 0.24], pod, PURPLE, up=X, n=28, caps=(False, False))
-    b.tube([POD + Z * 0.30, POD + Z * 0.275], [0.24, 0.03], fan,
+    b.tube([POD + Z * PK * z for z in zs], [0.325, 0.354, 0.401, 0.395, 0.319], pod, pod_col, up=X, k=14, n=28, caps=(False, False))
+    b.tube([POD + Z * PK * 0.36, POD + Z * PK * 0.365, POD + Z * PK * 0.30], [0.325, 0.295, 0.283], pod, PURPLE, up=X, n=28, caps=(False, False))
+    b.tube([POD + Z * PK * 0.30, POD + Z * PK * 0.20], [0.283, 0.035], fan,
            lambda t, th, co: mix(DARK, mix(GUNM, SILVER_D, 0.5), 0.5 + 0.5 * sin(NBLADES * th)), up=X, n=48, mat=JOINT, capk=0.0)
-    b.tube([POD + Z * 0.27, POD + Z * 0.33, POD + Z * 0.44], [0.085, 0.07, 0.008], fan, GUNM, up=X, n=12, mat=JOINT, capk=0.3)
+    b.tube([POD + Z * PK * 0.19, POD + Z * PK * 0.30, POD + Z * PK * 0.42], [0.100, 0.083, 0.009], fan, GUNM, up=X, n=12, mat=JOINT, capk=0.3)
     for j in range(4):
         a = radians(45 + 90 * j)
         u = V((cos(a), sin(a), 0))
-        gem(b, POD + u * 0.332 + Z * 0.0, u, Z, 0.22, 0.13, pod)
-    b.tube([POD - Z * 0.29, POD - Z * 0.33, POD - Z * 0.47, POD - Z * 0.49], [0.24, 0.265, 0.255, 0.22], pod,
+        gem(b, POD + u * 0.332 * PK, u, Z, 0.26, 0.15, pod)
+    b.tube([POD - Z * PK * 0.29, POD - Z * PK * 0.33, POD - Z * PK * 0.47, POD - Z * PK * 0.49], [0.283, 0.313, 0.301, 0.260], pod,
            lambda t, th, co: mix(GUNM, DARK, 0.3 + 0.5 * (sin(th * 14) > 0.2)), up=X, n=28, mat=JOINT, capk=0.0,
            mod=lambda t, th: 1 + 0.03 * (sin(th * 14) > 0.2))
-    b.blob(POD - Z * 0.48, Z * 0.03, 0.19, 0.19, pod, VIOLET, up=X, n=16, k=6, mat=GLOW)
+    b.blob(POD - Z * PK * 0.48, Z * 0.03, 0.22, 0.22, pod, VIOLET, up=X, n=16, k=6, mat=GLOW)
     # the jet's flame rests drawn up inside the skirt; the clips push it out along its bone (JET_OUT)
     J = POD + Z * JET_OUT
-    b.tube([J - Z * 0.47, J - Z * 0.53, J - Z * 0.61, J - Z * 0.70], [0.14, 0.15, 0.10, 0.015], jet, VIOLET,
+    b.tube([J - Z * PK * 0.47, J - Z * PK * 0.53, J - Z * PK * 0.61, J - Z * PK * 0.70], [0.165, 0.177, 0.118, 0.018], jet, VIOLET,
            up=X, n=12, k=9, mat=GLOW, capk=1.0)
-    b.tube([J - Z * 0.47, J - Z * 0.52, J - Z * 0.58, J - Z * 0.64], [0.07, 0.08, 0.05, 0.01], jet, VCORE,
+    b.tube([J - Z * PK * 0.47, J - Z * PK * 0.52, J - Z * PK * 0.58, J - Z * PK * 0.64], [0.083, 0.094, 0.059, 0.012], jet, VCORE,
            up=X, n=10, k=7, mat=CORE, capk=1.0)
 
 def build_side(b, s):
@@ -210,8 +247,8 @@ def build_side(b, s):
     sfx = '.L' if s > 0 else '.R'
     # plate leaning on the crystal's flank
     n = V((0, 0.72, 0.69))
-    m = plate(b, (-0.52, 0.61, ZC + 0.27), (0.36, 0.61, ZC + 0.27), n, (0.03, 0.22, 0.03), 0.04, 'hull', silver_plate, lift=0.03)
-    gem(b, m + n * 0.045, n, X, 0.19, 0.10, 'hull')
+    m = plate(b, (-0.50, 0.70, ZC + 0.24), (0.40, 0.70, ZC + 0.24), n, (0.03, 0.25, 0.03), 0.06, 'hull', silver_plate, lift=0.03)
+    gem(b, m + n * 0.065, n, X, 0.21, 0.115, 'hull')
     # stern fins
     for i, (base, d, ln, up) in enumerate(FINS):
         name = 'fin.%d%s' % (i, sfx)
@@ -219,15 +256,15 @@ def build_side(b, s):
         bone(name, base, base + d * 0.4, 'crest' if i == 0 else 'hull', s)
         up = V(up)
         nrm = (up - d * up.dot(d)).normalized()
-        m = plate(b, base - d * 0.12, base + d * ln, nrm, (0.09, 0.20 - 0.02 * i, 0.015), 0.04, name, silver_plate, lift=0.07)
-        gem(b, m + nrm * 0.045, nrm, d, 0.17, 0.085, name)
+        m = plate(b, base - d * 0.12, base + d * ln, nrm, (0.12, 0.27 - 0.02 * i, 0.02), 0.07, name, silver_plate, lift=0.10)
+        gem(b, m + nrm * 0.075, nrm, d, 0.19, 0.10, name)
     # swept arm and lift turbine
-    b.tube([(0.02, 0.48, ZC + 0.03), (-0.17, 0.86, ZC + 0.13), (-0.29, 1.20, ZC + 0.09)], [(0.24, 0.085), (0.18, 0.075), (0.15, 0.075)],
+    b.tube([(0.02, 0.50, ZC + 0.0), (-0.17, 0.88, ZC + 0.12), (-0.29, 1.24, ZC + 0.09)], [(0.27, 0.12), (0.21, 0.10), (0.17, 0.09)],
            'hull', silver_plate, up=Z, k=10, e=2.6, n=16, capk=0.3)
-    b.blob((-0.11, 0.70, ZC + 0.185), X * 0.06, 0.05, 0.02, 'hull', mix(SILVER_D, PURPLE, 0.4), up=Z, n=10, k=6)
+    b.blob((-0.11, 0.74, ZC + 0.20), X * 0.06, 0.05, 0.02, 'hull', mix(SILVER_D, PURPLE, 0.4), up=Z, n=10, k=6)
     build_pod(b, s, sfx)
     # nose nacelle: a small turbine facing forward and outward
-    N = V((0.80, 0.60, ZC - 0.25))
+    N = V((0.80, 0.64, ZC - 0.33))
     d = V((0.82, 0.57, 0)).normalized()
     b.tube([N - d * 0.26, N - d * 0.10, N + d * 0.14, N + d * 0.22], [0.12, 0.185, 0.195, 0.175], 'hull',
            lambda t, th, co: mix(mix(SILVER, SILVER_L, 0.5 + 0.5 * sin(th)), PURPLE, max(ss(0.80, 0.86, t), ss(0.12, 0.06, t))),
@@ -238,7 +275,7 @@ def build_side(b, s):
     b.tube([N + d * 0.15, N + d * 0.20, N + d * 0.28], [0.06, 0.05, 0.006], 'hull', GUNM, n=10, mat=JOINT, capk=0.3)
     b.tube([N + V((-0.05, -0.12, 0.16)), N + V((-0.02, -0.02, 0.08))], [(0.12, 0.07), (0.10, 0.06)], 'hull', mix(SILVER_D, PURPLE, 0.3), e=3, n=10)
     # guns: one beside the nacelle, one of the twin pair under the nose
-    for g0, g1 in (((0.92, 0.47, ZC - 0.43), (1.74, 0.50, ZC - 0.52)), ((0.98, 0.115, ZC - 0.34), (1.72, 0.115, ZC - 0.43))):
+    for g0, g1 in (((0.92, 0.50, ZC - 0.53), (1.74, 0.53, ZC - 0.62)), ((0.98, 0.115, ZC - 0.46), (1.72, 0.115, ZC - 0.55))):
         g0, g1 = V(g0), V(g1)
         gd = (g1 - g0).normalized()
         b.tube([g0 - gd * 0.16, g0 - gd * 0.13, g0 + gd * 0.16, g0 + gd * 0.19], [(0.05, 0.05), (0.07, 0.075), (0.07, 0.075), (0.05, 0.05)],
@@ -250,10 +287,10 @@ def build_side(b, s):
         b.tube([g0 + Z * 0.14, g0 + Z * 0.02], [(0.05, 0.05), (0.045, 0.045)], 'hull', GUNM, up=gd, e=4, n=8, mat=JOINT)
     # belly pods
     for px in (0.42, -0.66):
-        b.tube([(px, 0.32, ZC - 0.20), (px, 0.32, ZC - 0.40), (px, 0.32, ZC - 0.47)], [0.17, 0.16, 0.13], 'hull',
+        b.tube([(px, 0.34, ZC - 0.34), (px, 0.34, ZC - 0.56), (px, 0.34, ZC - 0.64)], [0.19, 0.18, 0.14], 'hull',
                lambda t, th, co: mix(GUNM, DARK, 0.25 + 0.5 * ss(0.5, 0.9, t)), up=X, n=16, mat=JOINT, capk=0.15)
     # stern thruster and its flame
-    T = V((-1.02, 0.25, ZC - 0.09))
+    T = V((-1.06, 0.27, ZC - 0.14))
     fl = 'flame' + sfx
     bone(fl, T - X * (0.22 - FLAME_OUT), T - X * (0.50 - FLAME_OUT), 'hull', s)
     b.tube([T + X * 0.05, T - X * 0.06, T - X * 0.20, T - X * 0.23], [0.13, 0.16, 0.15, 0.125], 'hull',
@@ -266,11 +303,11 @@ def build_side(b, s):
 
 # ------------------------------------------------------------------ the floating shards
 HALO = V((0, 0, ZC - 0.05))
-HALO_R, NSH = 2.0, 4
+HALO_R, NSH = 2.1, 4
 
 def shard_rest(i, twist=0.0):
     """Rest position of shard i (optionally with the halo turned by `twist` radians) and its outward direction."""
-    a = radians(22 + 90 * i) + twist
+    a = radians(45 + 90 * i) + twist
     u = V((cos(a), sin(a), 0))
     return HALO + u * HALO_R, u
 
@@ -285,10 +322,10 @@ def build_shards(b):
             c_ = mix(SILVER_L, mix(SILVER_D, PURPLE_L, 0.35), ss(0.0, 1.0, abs(cos(th))) * 0.8)
             c_ = mix(c_, SILVER_D, 0.45 * ss(0.45, 0.9, t))
             return mix(c_, PURPLE, 0.75 * ss(0.12, 0.0, abs(t - 0.56)) * ss(0.5, 0.2, abs(cos(th))))
-        b.tube([c + Z * 0.52, c + Z * 0.06, c - Z * 0.52], [(0.004, 0.003), (0.21, 0.13), (0.004, 0.003)], name, col,
+        b.tube([c + Z * 0.47, c + Z * 0.05, c - Z * 0.47], [(0.004, 0.003), (0.23, 0.15), (0.004, 0.003)], name, col,
                up=u, e=1.0, n=8, capk=0.3)
         for sg in (1, -1):
-            gem(b, c - Z * 0.12 + u * sg * 0.092, u * sg + Z * -0.12, Z, 0.21, 0.095, name)
+            gem(b, c - Z * 0.10 + u * sg * 0.108, u * sg + Z * -0.12, Z, 0.20, 0.10, name)
 
 def build(b):
     build_hull(b)
@@ -319,7 +356,7 @@ def walk(f):
     turn = pi / 2 * f / NFRAMES
     fk['halo'] = (Rz(turn), (-0.05, 0, 0.05 * sin(w - 0.9)))
     for i in range(NSH):
-        th = radians(22 + 90 * i) + turn
+        th = radians(45 + 90 * i) + turn
         fk['shard.%d' % i] = (Ry(d(7.0)), (0, 0, 0.08 * sin(w + 2 * th)))
     for s, sfx in SIDES:
         o = 0.0 if s > 0 else 1.7
@@ -367,7 +404,7 @@ def attack(f):
     fk = {'hull': (Rh, off),
           'crest': (Ry(d(9.0) * spread),),
           'halo': (Rz(twist),)}
-    scales = {'crystal': 1 + 0.16 * charge + 0.05 * on * sin(f * 2.9), 'lens': 1 + 0.6 * charge + 0.25 * on * sin(f * 2.9)}
+    scales = {'crystal': 1 + 0.10 * charge + 0.04 * on * sin(f * 2.9), 'lens': 1 + 0.6 * charge + 0.25 * on * sin(f * 2.9)}
     for i in range(NSH):
         fk['shard.%d' % i] = (Rz(spin), tuple(shard_state(i, f)[1]))
     for s, sfx in SIDES:
@@ -379,6 +416,8 @@ def attack(f):
         for i in range(3):
             fk['fin.%d%s' % (i, sfx)] = (Rz(-s * d(5.0 + 5.0 * i) * spread) @ Ry(d(6.0 + 2.0 * i) * spread),)
     return fk, planted, scales
+
+FXV = tuple(0.65 * c for c in L(0.62, 0.26, 0.95))   # the kit's ribbons emit at a fixed strength: a dim colour keeps them violet
 
 def fx_trails():
     """A glow gathering over the crystal, a twisting beam from the crystal to every shard, a flare on the ground
@@ -395,8 +434,7 @@ def fx_trails():
         grow = min(1.0, max(0.10, (f - 4.5) / (on - 4.5)))
         A = apex(f)
         return A, A + Z * 0.2 * R + (X * cos(a) + Y * sin(a)) * R * grow
-    out.append(dict(seg=flash, window=(5.5, off + 1.5), reach=1.0, fade=3.0, sparks=0.25, spark_size=1.1))
-    out.append(dict(seg=lambda f: flash(f, 0.17, 1.3), window=(5.5, off + 1.5), reach=1.0, fade=2.0, sparks=0, color=VCORE))
+    out.append(dict(seg=lambda f: flash(f, 0.20), window=(5.5, off + 1.5), reach=0.5, fade=1.6, sparks=0.25, spark_size=1.0))
 
     def beam(i, R, ph, flip):
         def seg(f):
@@ -418,10 +456,9 @@ def fx_trails():
             return G, G + V((cos(a) * R, sin(a) * R, up * R + 0.02))
         return seg
     for i in range(NSH):
-        out.append(dict(seg=beam(i, 0.075, 0.0, True), window=(on, off), reach=1.0, fade=1.7, sparks=0))
-        out.append(dict(seg=beam(i, 0.075, pi, False), window=(on, off), reach=1.0, fade=1.7, sparks=0))
-        out.append(dict(seg=beam(i, 0.03, 0.7, True), window=(on, off), reach=1.0, fade=1.5, sparks=0, color=VCORE))
-        out.append(dict(seg=flare(i, 0.30, 0.0, 0.3), window=(on, off + 1.0), reach=1.0, fade=2.2, sparks=0.2, spark_size=1.5))
+        out.append(dict(seg=beam(i, 0.05, 0.0, True), window=(on, off), reach=1.0, fade=1.5, sparks=0))
+        out.append(dict(seg=beam(i, 0.05, pi, False), window=(on, off), reach=1.0, fade=1.5, sparks=0))
+        out.append(dict(seg=flare(i, 0.24, 0.0, 0.3), window=(on, off + 1.0), reach=1.0, fade=1.8, sparks=0.2, spark_size=1.3))
 
     def ring(f, ph=0.0, lag=0.0):
         g = min(1.0, max(0.0, (f - on - lag) / (off - on - lag)))
@@ -430,7 +467,7 @@ def fx_trails():
         u = V((cos(a), sin(a), 0))
         return u * (R - 0.30) + Z * 0.03, u * R + Z * 0.03
     for q in range(4):
-        out.append(dict(seg=lambda f, q=q: ring(f, q * pi / 2), window=(on, off + 1.0), reach=1.0, fade=3.2, sparks=0))
+        out.append(dict(seg=lambda f, q=q: ring(f, q * pi / 2), window=(on, off + 1.0), reach=1.0, fade=2.4, sparks=0))
     return out
 
 def violet_bloom(path):
@@ -443,7 +480,7 @@ def violet_bloom(path):
     bright = a * np.clip((mx - 0.84) / 0.16, 0, 1) * np.clip(((mx - mn) / np.maximum(mx, 1e-3) - 0.22) / 0.2, 0, 1)
     bright = bright * ((a[:, :, 2:3] > a[:, :, 1:2] * 1.18) & (a[:, :, 0:1] > a[:, :, 1:2] * 1.04))
     b = Image.fromarray((bright * 255).astype(np.uint8))
-    glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.5), (16, 0.6), (40, 0.5)))
+    glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.35), (16, 0.30), (40, 0.18)))
     Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
 
 unitkit.bloom = violet_bloom
@@ -456,8 +493,10 @@ UNIT = dict(
     build=build,
     materials=MATS,
     legs=[],
+    limb_bones=('shard', 'pod', 'fan', 'jet'),   # painted from the full side view; the hull from a view without them
+    frame=((0.0, 0, ZC - 0.10), 3.3),
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=3.0),
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=VIOLET, trails=fx_trails()),
+    fx=dict(clip='Attack', color=FXV, trails=fx_trails()),
 )
 run(UNIT, __file__)
