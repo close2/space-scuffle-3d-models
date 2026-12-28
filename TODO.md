@@ -15,7 +15,9 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
   `crypt_stalker` (two passes), `railgun_crawler`, `shadow_visitor`,
   `twin_soul_avatar` (two passes), `repair_shuttle`.
 - In work: `prismatic_saucer` (centre crystal).
-- Next candidates: none ranked; build fresh contact sheets and re-rank.
+- Next candidates: none clearly bad. The contact sheets of 2026-12-28 show every unit close to its artwork; what
+  remains is in the leftovers below. Checked and fine without a rework: `flying_saucer`, `abomination_behemoth`,
+  `necro_mortar`, `blood_spitter`, `rhino_beetle`, the two shrouds named above.
   The two shrouds `dread_nosferatu_shroud` and `blighted_bloater_shroud` were checked on 2026-12-28 and are fine
   apart from their `Hatch`. Look at the artwork itself before writing a brief: the small side-by-side sheets
   misled twice (`pulse_bot`, `burial_shroud`).
@@ -33,15 +35,16 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
     material, not another modelling pass.
   - Most `Hatch` clips reveal plain inner parts.
 
-## 2. Buildings (not started)
+## 2. Buildings (trial in work: `capacitor_dome`)
 
 Every structure of the game needs a 3D model. The list is `assets/catalog/structures.ron` in the game repository
 (52 entries on 2026-12-28, plus the fourth faction's 19 from `faction_derivations.ron`: 71 in all). The
 footprint is in map cells; one cell is one metre in the file.
 
-Still to settle before the first one: where the artwork of each building lies, which clips a building needs (the catalog knows the
-states `Idle` and `Constructing`), and the delivery directory (proposal: `buildings/<slug>/<slug>.glb`). Start with one
-building as a trial.
+Artwork: `~/scratch/media-pipeline/raw/keyframes_g3/<slug>_idle.png`, `_construct.png` and `_damaged.png` exist for all
+52 catalog structures. Trial settings, to be confirmed by the main agent: delivery `buildings/<slug>/<slug>.glb`, the
+plinth fits the footprint exactly (one cell is one metre), centred on the origin; clips `Idle` (loop) and `Construct`
+(ends in the idle pose); no damaged state yet.
 
 ### Automaton Directorate (17)
 
