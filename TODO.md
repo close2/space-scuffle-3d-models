@@ -10,9 +10,9 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
 - Reworked so far: `grave_burrower`, `sky_leviathan`, `dread_gargoyle`, `psi_grey` (two passes), `mothership_carrier`,
   `cloak_gunship`, `sky_bastion`, `star_dreadnought`, `astral_vagrant` (two passes), `cerebral_elder` (two passes),
   `thorn_viper`, `phase_prism_saucer`, `vampire_bat_fiend`, `ghoul_thrall`, `stag_behemoth`, `burial_shroud`,
-  `napalm_wheeler`, `colossus_mech`, `pulse_bot`, `jet_jumper`, `specter_android`, `spectral_lasher`, `blighted_bloater`.
-- In work: `prismatic_saucer`, `mortar_stag`.
-- Next candidates: `blighted_bloater_shroud`; `dread_nosferatu_shroud`; `sonic_bat`, `vector_interceptor` (small in the frame). Look at the
+  `napalm_wheeler`, `colossus_mech`, `pulse_bot`, `jet_jumper`, `specter_android`, `spectral_lasher`, `blighted_bloater`, `prismatic_saucer`.
+- In work: `mortar_stag`, `sonic_bat`, `vector_interceptor`.
+- Next candidates: `blighted_bloater_shroud`; `dread_nosferatu_shroud`; Look at the
   artwork itself before writing a brief: the small side-by-side sheets misled twice (`pulse_bot`, `burial_shroud`).
 - Known leftovers:
   - `astral_vagrant`: the head is turned 36 degrees toward the game camera in the model itself; undo it and use a
@@ -21,6 +21,8 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
     wyrm.
   - `ghoul_thrall`: flat pale patches on thighs and shins in `Walk` (faces no paint view sees).
   - `colossus_mech`, `pulse_bot`: backs unpainted.
+  - `prismatic_saucer`: the centre crystal is a blunt cone that washes out white in `Attack`; make it a fat faceted
+    gem. The underside is unpainted.
   - Most `Hatch` clips reveal plain inner parts.
 
 ## 2. Buildings (not started)
