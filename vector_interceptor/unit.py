@@ -1,7 +1,7 @@
 """Vector Interceptor (Automaton Directorate, slug vector_interceptor): a twin-engine air superiority drone. A
-raised central fuselage with a blunt sensor nose (five cyan lenses), an engine nacelle on each side (louvred
-intake in front, ribbed vectoring nozzle behind), swing wings with end rails and flaps, two canted fins, two
-tailplanes and a torpedo on a pylon under each wing. It flies: no legs, everything is FK; modelled about 1.5 up.
+raised central fuselage with a blunt nose (two large cyan lamps, a smaller one on each cheek), a heavy engine nacelle on each side (louvred
+intake in front, ribbed vectoring nozzle behind), broad long swing wings with end rails and flaps, two canted fins, two
+tailplanes and a missile pod on a pylon under each wing. It flies: no legs, everything is FK; modelled about 1.5 up.
 Run: ../kit/unit.sh vector_interceptor stills clip=Walk clip=Attack"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
@@ -11,14 +11,16 @@ import unitkit
 BLUE = L(0.20, 0.34, 0.62); BLUE_L = L(0.30, 0.45, 0.72); BLUE_D = L(0.13, 0.21, 0.40)
 GREY = L(0.36, 0.37, 0.39); GREY_L = L(0.50, 0.51, 0.53); GREY_D = L(0.23, 0.235, 0.25)
 YELLOW = L(0.86, 0.64, 0.14); YELLOW_L = L(0.93, 0.74, 0.25); YELLOW_D = L(0.64, 0.45, 0.10)
-BLACK = L(0.08, 0.08, 0.09); CYAN = L(0.10, 0.85, 1.0); TORP = L(0.19, 0.195, 0.21)
+BLACK = L(0.08, 0.08, 0.09); CYAN = L(0.10, 0.85, 1.0); TORP = L(0.19, 0.195, 0.21); WING = L(0.29, 0.295, 0.31)
+LENS = L(0.05, 0.74, 0.92)
 ARMOR, METAL, GLOWM, FLAME = 0, 1, 2, 3
 MATS = [
     dict(name='Armor', rough=0.5, coat=0.15, metallic=0.4),
     dict(name='Metal', rough=0.45, coat=0.05, metallic=0.5),
-    # the lenses and flames take paint (no constant `color`): as constant neon they looked flat beside the painted hull
-    dict(name='Glow', emit=1.6, rough=0.3),
-    dict(name='Flame', emit=2.0, rough=0.3),
+    # the lenses and flames glow constantly, so they take no paint and keep their vertex colours; the lenses' emission
+    # is low enough that the cyan does not clip to white from the game camera
+    dict(name='Glow', emit=0.55, rough=0.3, paint=False),
+    dict(name='Flame', emit=2.0, rough=0.3, paint=False),
 ]
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 
@@ -78,12 +80,13 @@ def lens(b, c, dr, r, bn, house=GREY_D, depth=0.05):
     t = dr.orthogonal().normalized()
     cy(b, c - dr * depth * 0.5, dr * depth * 0.6, r * 1.42, 'hull', house, up=t, n=20)
     cy(b, c + dr * 0.004, dr * 0.014, r * 1.18, 'hull', GREY_L, up=t, n=20)
-    b.blob(c + dr * 0.012, t * r, r, r * 0.42, bn, CYAN, up=dr, n=16, k=7, mat=GLOWM)
+    b.blob(c + dr * 0.012, t * r, r, r * 0.42, bn, LENS, up=dr, n=16, k=7, mat=GLOWM)
 
 # ------------------------------------------------------------------ fuselage
 HH = V((0.0, 0.0, 1.50))      # the hull bone's head: everything pitches and rolls about this point
 ZF = 1.58                     # axis of the central fuselage
-NY, NZ = 0.50, 1.48           # axis of a nacelle
+NY, NZ = 0.64, 1.48           # axis of a nacelle
+NA, NB = 0.29, 0.25           # its half width and half height
 
 def build_fuselage(b):
     b.side = 1
@@ -95,8 +98,8 @@ def build_fuselage(b):
     P(b, [(-0.94, 0, ZF), (-0.30, 0, ZF)], [(0.27, 0.225), (0.29, 0.25)], h, YELLOW, e=4, n=20)
     P(b, [(-0.32, 0, ZF), (0.50, 0, ZF)], [(0.275, 0.235), (0.29, 0.24)], h, GREY, e=4, n=20, mat=METAL)
     P(b, [(0.48, 0, ZF), (0.76, 0, ZF)], [(0.30, 0.255), (0.315, 0.26)], h, BLUE, e=4, n=20)
-    P(b, [(0.74, 0, ZF), (1.00, 0, ZF - 0.005), (1.34, 0, ZF - 0.03)], [(0.33, 0.27), (0.335, 0.27), (0.29, 0.225)], h, YELLOW, e=4, n=20)
-    P(b, [(1.32, 0, 1.545), (1.50, 0, 1.53), (1.68, 0, 1.51)], [(0.275, 0.215), (0.235, 0.185), (0.155, 0.13)], h, GREY_D, e=4, n=20,
+    P(b, [(0.74, 0, ZF), (1.00, 0, ZF - 0.005), (1.34, 0, ZF - 0.03)], [(0.36, 0.28), (0.375, 0.285), (0.35, 0.255)], h, YELLOW, e=4, n=20)
+    P(b, [(1.32, 0, 1.545), (1.50, 0, 1.53), (1.68, 0, 1.51)], [(0.335, 0.245), (0.31, 0.225), (0.25, 0.185)], h, GREY_D, e=4, n=20,
       mat=METAL, bev=0.3)
     # raised spine plates on the dark section and the hood, as stepped armour
     P(b, [(-0.26, 0, ZF + 0.235), (0.10, 0, ZF + 0.245)], [(0.17, 0.03), (0.19, 0.03)], h, GREY_D, mat=METAL)
@@ -113,13 +116,13 @@ def build_fuselage(b):
     for s in (1, -1):
         b.side = s
         # cheeks of the nose section: blue stripe under the hood, yellow cheek plate carrying the side lens
-        P(b, [(0.80, 0.325, ZF + 0.10), (1.30, 0.285, ZF + 0.06)], [(0.03, 0.05), (0.025, 0.04)], h, BLUE, up=(0, 0.3, 1))
-        P(b, [(0.82, 0.34, ZF - 0.08), (1.30, 0.295, ZF - 0.09)], [(0.03, 0.11), (0.025, 0.09)], h, YELLOW_L, up=(0, 0.1, 1))
-        lens(b, (1.10, 0.372, 1.50), (0.12, 1, 0), 0.062, 'lens.sL' if s > 0 else 'lens.sR')
+        P(b, [(0.80, 0.365, ZF + 0.10), (1.30, 0.345, ZF + 0.06)], [(0.03, 0.05), (0.025, 0.04)], h, BLUE, up=(0, 0.3, 1))
+        P(b, [(0.82, 0.38, ZF - 0.08), (1.30, 0.355, ZF - 0.09)], [(0.03, 0.11), (0.025, 0.09)], h, YELLOW_L, up=(0, 0.1, 1))
+        lens(b, (1.10, 0.415, 1.50), (0.06, 1, 0), 0.066, 'lens.sL' if s > 0 else 'lens.sR')
         # headlight pods on the nose's lower corners
-        P(b, [(1.26, 0.215, 1.425), (1.50, 0.215, 1.425)], [(0.105, 0.10), (0.10, 0.095)], h, YELLOW, e=4)
-        lens(b, (1.535, 0.215, 1.425), (1, 0.12, 0), 0.062, 'lens.fL' if s > 0 else 'lens.fR')
-        for p in ((0.86, 0.345, ZF + 0.02), (1.24, 0.31, ZF - 0.0), (0.86, 0.345, ZF - 0.17), (1.24, 0.31, ZF - 0.16)):
+        P(b, [(1.20, 0.235, 1.445), (1.60, 0.235, 1.445)], [(0.165, 0.155), (0.155, 0.145)], h, YELLOW, e=4)
+        lens(b, (1.635, 0.235, 1.445), (1, 0.06, 0), 0.10, 'lens.fL' if s > 0 else 'lens.fR', depth=0.06)
+        for p in ((0.86, 0.40, ZF + 0.02), (1.24, 0.375, ZF - 0.0), (0.86, 0.40, ZF - 0.17), (1.24, 0.375, ZF - 0.16)):
             rivet(b, p, (0.1, 1, 0), h)
         for p in ((0.84, 0.17, ZF + 0.287), (1.02, 0.18, ZF + 0.283), (-0.22, 0.14, ZF + 0.268), (0.42, 0.13, ZF + 0.272),
                   (-0.86, 0.20, ZF + 0.225), (-0.36, 0.22, ZF + 0.25)):
@@ -128,9 +131,8 @@ def build_fuselage(b):
         b.tube([(0.26, 0.27, ZF + 0.17), (0.46, 0.27, ZF + 0.17)], [0.055, 0.055], h, GREY_D, n=12, k=10, mat=METAL,
                mod=lambda t, th: 1 + 0.14 * sin(t * pi * 5) ** 2)
     b.side = 1
-    # centre lens low on the nose, and a chin block under it
-    lens(b, (1.70, 0, 1.515), (1, 0, 0), 0.078, 'lens.C', depth=0.06)
-    bx(b, (1.56, 0, 1.355), (0.09, 0, 0), 0.10, 0.035, h, GREY, mat=METAL)
+    # chin block under the nose, between the two lamp pods
+    bx(b, (1.56, 0, 1.335), (0.10, 0, 0), 0.12, 0.04, h, GREY, mat=METAL)
 
 # ------------------------------------------------------------------ nacelles
 NOZ = V((-1.22, NY, NZ))      # nozzle pivot
@@ -141,57 +143,58 @@ def build_nacelle(b, s):
     h = 'hull'
     sfx = '.L' if s > 0 else '.R'
     nx = lambda x0, x1, r0, r1, col, **kw: P(b, [(x0, NY, NZ), (x1, NY, NZ)], [r0, r1], h, col, e=4.5, n=20, **kw)
-    nx(-1.26, -0.98, (0.185, 0.17), (0.215, 0.195), GREY_D, mat=METAL)
-    nx(-1.00, -0.38, (0.215, 0.195), (0.215, 0.195), GREY, mat=METAL)
-    nx(-0.40, 0.12, (0.225, 0.205), (0.225, 0.205), YELLOW)
-    nx(0.10, 0.40, (0.22, 0.20), (0.22, 0.20), BLUE)
-    # intake: open dark frame, recessed face, slats
-    b.tube([(0.36, NY, NZ), (0.42, NY, NZ), (0.58, NY, NZ), (0.60, NY, NZ)], [(0.225, 0.205), (0.245, 0.225), (0.245, 0.225), (0.232, 0.212)],
+    nx(-1.26, -0.98, (NA - 0.04, NB - 0.035), (NA - 0.01, NB - 0.01), GREY_D, mat=METAL)
+    nx(-1.00, -0.38, (NA - 0.01, NB - 0.01), (NA - 0.01, NB - 0.01), GREY, mat=METAL)
+    nx(-0.40, 0.16, (NA, NB), (NA, NB), YELLOW)
+    nx(0.14, 0.48, (NA - 0.005, NB - 0.005), (NA - 0.005, NB - 0.005), BLUE)
+    # intake: a heavy open dark frame, recessed face, slats
+    b.tube([(0.44, NY, NZ), (0.50, NY, NZ), (0.72, NY, NZ), (0.745, NY, NZ)],
+           [(NA, NB), (NA + 0.035, NB + 0.035), (NA + 0.035, NB + 0.035), (NA + 0.015, NB + 0.015)],
            h, GREY, n=20, e=4.5, mat=METAL, caps=(True, False))
     sharpen(b, 24)
-    b.tube([(0.60, NY, NZ), (0.585, NY, NZ), (0.50, NY, NZ)], [(0.232, 0.212), (0.205, 0.185), (0.195, 0.175)], h, GREY_D, n=20, e=4.5,
-           mat=METAL, caps=(False, True), capk=0.02)
-    for i in range(5):
-        bx(b, (0.545, NY, NZ - 0.12 + 0.06 * i), (0, 0.185, 0), 0.03, 0.007, h, GREY_L, up=(0.45, 0, 1), mat=METAL, n=8, e=4, bev=0)
+    b.tube([(0.745, NY, NZ), (0.73, NY, NZ), (0.62, NY, NZ)], [(NA + 0.015, NB + 0.015), (NA - 0.03, NB - 0.03), (NA - 0.04, NB - 0.04)], h, GREY_D,
+           n=20, e=4.5, mat=METAL, caps=(False, True), capk=0.02)
+    for i in range(6):
+        bx(b, (0.675, NY, NZ - 0.16 + 0.064 * i), (0, NA - 0.05, 0), 0.036, 0.008, h, GREY_L, up=(0.45, 0, 1), mat=METAL, n=8, e=4, bev=0)
     # top hatches and latches
-    bx(b, (-0.14, NY, NZ + 0.21), (0.20, 0, 0), 0.13, 0.018, h, YELLOW_L)
-    bx(b, (0.02, NY, NZ + 0.235), (0.07, 0, 0), 0.07, 0.022, h, GREY, mat=METAL)
-    bx(b, (-0.26, NY + 0.02, NZ + 0.235), (0.05, 0, 0), 0.05, 0.02, h, GREY_L, mat=METAL)
-    bx(b, (0.25, NY, NZ + 0.205), (0.11, 0, 0), 0.12, 0.016, h, BLUE_L)
-    bx(b, (-0.58, NY, NZ + 0.20), (0.10, 0, 0), 0.10, 0.02, h, GREY_L, mat=METAL)
+    bx(b, (-0.14, NY, NZ + NB + 0.005), (0.22, 0, 0), 0.17, 0.018, h, YELLOW_L)
+    bx(b, (0.02, NY, NZ + NB + 0.03), (0.08, 0, 0), 0.09, 0.022, h, GREY, mat=METAL)
+    bx(b, (-0.26, NY + 0.03, NZ + NB + 0.03), (0.05, 0, 0), 0.06, 0.02, h, GREY_L, mat=METAL)
+    bx(b, (0.29, NY, NZ + NB - 0.002), (0.13, 0, 0), 0.16, 0.016, h, BLUE_L)
+    bx(b, (-0.62, NY, NZ + NB - 0.012), (0.12, 0, 0), 0.13, 0.02, h, GREY_L, mat=METAL)
     # outer flank: blue plate over the wing root, yellow plate above it
-    bx(b, (0.24, NY + 0.222, NZ + 0.06), (0.12, 0, 0), 0.016, 0.085, h, BLUE_L)
-    bx(b, (-0.14, NY + 0.227, NZ + 0.09), (0.20, 0, 0), 0.016, 0.065, h, YELLOW_D)
-    bx(b, (-0.68, NY + 0.217, NZ + 0.07), (0.22, 0, 0), 0.016, 0.07, h, GREY_L, mat=METAL)
-    for p in ((-0.32, NY + 0.245, NZ + 0.12), (0.04, NY + 0.245, NZ + 0.12), (0.15, NY + 0.24, NZ + 0.10), (0.33, NY + 0.24, NZ + 0.10),
-              (-0.86, NY + 0.235, NZ + 0.10), (-0.50, NY + 0.235, NZ + 0.10)):
+    bx(b, (0.28, NY + NA - 0.006, NZ + 0.08), (0.14, 0, 0), 0.016, 0.10, h, BLUE_L)
+    bx(b, (-0.14, NY + NA + 0.002, NZ + 0.11), (0.22, 0, 0), 0.016, 0.075, h, YELLOW_D)
+    bx(b, (-0.68, NY + NA - 0.018, NZ + 0.09), (0.22, 0, 0), 0.016, 0.08, h, GREY_L, mat=METAL)
+    for p in ((-0.33, NY + NA + 0.02, NZ + 0.15), (0.05, NY + NA + 0.02, NZ + 0.15), (0.17, NY + NA + 0.012, NZ + 0.14), (0.39, NY + NA + 0.012, NZ + 0.14),
+              (-0.86, NY + NA, NZ + 0.13), (-0.50, NY + NA, NZ + 0.13)):
         rivet(b, p, (0, 1, 0), h)
-    for p in ((-0.32, NY - 0.10, NZ + 0.232), (0.04, NY + 0.11, NZ + 0.232), (0.16, NY + 0.10, NZ + 0.224), (0.34, NY - 0.10, NZ + 0.224)):
+    for p in ((-0.33, NY - 0.14, NZ + NB + 0.027), (0.05, NY + 0.15, NZ + NB + 0.027), (0.18, NY + 0.13, NZ + NB + 0.017), (0.40, NY - 0.13, NZ + NB + 0.017)):
         rivet(b, p, (0, 0, 1), h)
     # belly plate
-    bx(b, (-0.35, NY, NZ - 0.20), (0.55, 0, 0), 0.14, 0.02, h, BLUE_D)
+    bx(b, (-0.30, NY, NZ - NB + 0.005), (0.62, 0, 0), 0.19, 0.02, h, BLUE_D)
     # vectoring nozzle: ribbed barrel, petal ring, dark throat, glow disc; the flame is its own bone and stretches
     nz, fl = 'nozzle' + sfx, 'flame' + sfx
     bone(nz, NOZ, NOZ - X * 0.40, 'hull', s)
     bone(fl, FL0, FL0 - X * 0.34, nz, s)
-    cy(b, NOZ - X * 0.01, X * 0.05, 0.185, 'hull', GREY_L, up=Z, n=20)
-    b.tube([NOZ - X * 0.02, NOZ - X * 0.22], [0.172, 0.168], nz, GREY_D, n=24, k=14, mat=METAL, up=Z,
+    cy(b, NOZ - X * 0.01, X * 0.05, 0.255, 'hull', GREY_L, up=Z, n=20)
+    b.tube([NOZ - X * 0.02, NOZ - X * 0.22], [0.238, 0.232], nz, GREY_D, n=24, k=14, mat=METAL, up=Z,
            mod=lambda t, th: 1 + 0.07 * sin(t * pi * 4) ** 2)
-    b.tube([NOZ - X * 0.22, NOZ - X * 0.26, NOZ - X * 0.40], [0.185, 0.185, 0.155], nz, GREY, n=24, mat=METAL, up=Z, caps=(True, False),
+    b.tube([NOZ - X * 0.22, NOZ - X * 0.26, NOZ - X * 0.40], [0.258, 0.258, 0.215], nz, GREY, n=24, mat=METAL, up=Z, caps=(True, False),
            mod=lambda t, th: 1 + 0.035 * (cos(th * 6) > 0.6))
-    b.tube([NOZ - X * 0.40, NOZ - X * 0.39, NOZ - X * 0.27], [0.155, 0.135, 0.12], nz, BLACK, n=24, mat=METAL, up=Z, caps=(False, True), capk=0.02)
-    cy(b, NOZ - X * 0.285, X * 0.008, 0.10, nz, CYAN, up=Z, mat=GLOWM, n=20)
-    b.tube([FL0 + X * 0.21, FL0 + X * 0.10, FL0 - X * 0.10, FL0 - X * 0.34], [0.085, 0.10, 0.075, 0.006], fl,
+    b.tube([NOZ - X * 0.40, NOZ - X * 0.39, NOZ - X * 0.27], [0.215, 0.19, 0.17], nz, BLACK, n=24, mat=METAL, up=Z, caps=(False, True), capk=0.02)
+    cy(b, NOZ - X * 0.285, X * 0.008, 0.145, nz, CYAN, up=Z, mat=GLOWM, n=20)
+    b.tube([FL0 + X * 0.21, FL0 + X * 0.10, FL0 - X * 0.10, FL0 - X * 0.34], [0.115, 0.135, 0.10, 0.008], fl,
            lambda t, th, co: tuple(V(L(0.78, 0.97, 1.0)).lerp(V(L(0.22, 0.88, 1.0)), min(1.0, t * 1.4))), n=14, k=10, up=Z,
            mat=FLAME, capk=0.3)
 
 # ------------------------------------------------------------------ wings
-WY0, WY1, WZ = 0.66, 1.94, 1.46
+WY0, WY1, WZ = 0.90, 2.56, 1.46
 def yy(y): return WY0 + (y - 0.66) / 0.98 * (WY1 - WY0)   # a span position of the first, shorter wing design
-def LE(y): return 0.46 - 0.74 * (y - WY0) / (WY1 - WY0)
-def TE(y): return -0.80 - 0.10 * (y - WY0) / (WY1 - WY0)
+def LE(y): return 0.55 - 0.72 * (y - WY0) / (WY1 - WY0)
+def TE(y): return -0.80 - 0.03 * (y - WY0) / (WY1 - WY0)
 def HG(y): return TE(y) + 0.15                      # flap hinge line
-def TH(y): return 0.05 - 0.018 * (y - WY0) / (WY1 - WY0)
+def TH(y): return 0.06 - 0.024 * (y - WY0) / (WY1 - WY0)
 
 def slab(b, y0, y1, ff, fb, bn, col, th=None, z=None, e=4, n=16, **kw):
     """A flat panel between the spans y0 and y1, from the line ff(y) in front to fb(y) behind."""
@@ -206,18 +209,20 @@ def plate(b, y0, y1, f0, f1, bn, col, **kw):
     slab(b, y0, y1, lambda y: LE(y) + (HG(y) - LE(y)) * f0, lambda y: LE(y) + (HG(y) - LE(y)) * f1, bn, col,
          th=0.012, z=lambda y: WZ + TH(y) - 0.003, e=6, n=8, **kw)
 
+WPIV = V((-0.18, WY0, WZ))     # the wing bone's head
+
 def build_wing(b, s):
     b.side = s
     sfx = '.L' if s > 0 else '.R'
     wg, fp, tp = 'wing' + sfx, 'flap' + sfx, 'tip' + sfx
-    piv = V((-0.18, WY0, WZ))
+    piv = WPIV
     bone(wg, piv, V(((LE(WY1) + TE(WY1)) / 2, WY1, WZ)), 'hull', s)
     bone(fp, (HG(yy(0.81)), yy(0.81), WZ), (HG(yy(1.51)), yy(1.51), WZ), wg, s)
     bone(tp, ((LE(WY1) + TE(WY1)) / 2, WY1, WZ), ((LE(WY1) + TE(WY1)) / 2, WY1 + 0.12, WZ), wg, s)
     # root glove on the hull, then the swinging panel
-    P(b, [(-0.20, NY + 0.10, WZ), (-0.20, WY0 + 0.03, WZ)], [(0.60, 0.062), (0.57, 0.056)], 'hull', GREY, up=Z, e=4, mat=METAL, bev=0)
-    slab(b, WY0, WY1, LE, HG, wg, GREY, n=20, mat=METAL)
-    slab(b, WY0, yy(0.80), HG, TE, wg, GREY, mat=METAL)
+    P(b, [(-0.125, NY + 0.10, WZ), (-0.125, WY0 + 0.03, WZ)], [(0.675, 0.072), (0.665, 0.066)], 'hull', WING, up=Z, e=4, mat=METAL, bev=0)
+    slab(b, WY0, WY1, LE, HG, wg, WING, n=20, mat=METAL)
+    slab(b, WY0, yy(0.80), HG, TE, wg, WING, mat=METAL)
     slab(b, yy(1.52), WY1, HG, TE, wg, BLUE, n=12)
     fy = lambda y: HG(y) - 0.012
     slab(b, yy(0.81), yy(1.51), fy, TE, fp, GREY_L, th=lambda y: TH(y) * 0.8, n=12, mat=METAL)
@@ -233,7 +238,7 @@ def build_wing(b, s):
     ym = yy(1.15)
     u = V((LE(yy(1.30)) - LE(yy(1.00)), yy(1.30) - yy(1.00), 0)).normalized()
     c = V((LE(ym) + (HG(ym) - LE(ym)) * 0.23, ym, WZ + TH(ym) + 0.009))
-    stripes(b, c, u, Z.cross(u), Z, 0.40, (LE(ym) - HG(ym)) * 0.22, wg, n=5)
+    stripes(b, c, u, Z.cross(u), Z, 0.52, (LE(ym) - HG(ym)) * 0.22, wg, n=5)
     for y, f in ((yy(0.73), 0.14), (yy(0.93), 0.14), (yy(0.73), 0.46), (yy(0.93), 0.46), (yy(1.03), 0.47), (yy(1.29), 0.47), (yy(1.03), 0.88), (yy(1.29), 0.88),
                  (yy(1.39), 0.13), (yy(1.58), 0.13), (yy(1.39), 0.90), (yy(1.58), 0.90), (yy(0.74), 0.90)):
         rivet(b, (LE(y) + (HG(y) - LE(y)) * f, y, WZ + TH(y) + 0.008), Z, wg, r=0.014)
@@ -245,9 +250,9 @@ def build_wing(b, s):
     bx(b, ((LE(WY1) + TE(WY1)) / 2, WY1 + 0.078, WZ + 0.012), (0.18, 0, 0), 0.008, 0.05, tp, YELLOW_D, n=8)
 
 # ------------------------------------------------------------------ tail
-FB, FT = V((-0.86, NY + 0.03, NZ + 0.17)), V((-1.24, NY + 0.26, NZ + 0.86))
+FB, FT = V((-0.86, NY + 0.03, NZ + NB - 0.035)), V((-1.30, NY + 0.31, NZ + 1.04))
 FN = V((0, 0.95, -0.31)).normalized()     # the fin plane's outward normal (canted 18 degrees)
-TB, TT = V((-1.13, NY + 0.17, WZ + 0.01)), V((-1.30, 1.16, WZ + 0.01))
+TB, TT = V((-1.20, NY + NA - 0.06, WZ + 0.01)), V((-1.38, 1.52, WZ + 0.01))
 
 def build_tail(b, s):
     b.side = s
@@ -255,7 +260,7 @@ def build_tail(b, s):
     fn, tl = 'fin' + sfx, 'tail' + sfx
     bone(fn, FB, FT, 'hull', s)
     bone(tl, TB, TT, 'hull', s)
-    a0, a1 = 0.36, 0.16
+    a0, a1 = 0.43, 0.19
     # fin: fairing on the nacelle, blue blade, yellow leading edge and cap
     bx(b, FB + V((0.0, 0, 0.0)), (0.33, 0, 0), 0.05, 0.04, 'hull', GREY, mat=METAL)
     P(b, [FB, FT], [(a0, 0.028), (a1, 0.022)], fn, BLUE, up=FN, e=4, n=16, bev=0, capk=0.05)
@@ -265,7 +270,7 @@ def build_tail(b, s):
       [(0.045, 0.034), (0.045, 0.034)], fn, YELLOW, up=FN, e=4, n=10)
     mid = FB.lerp(FT, 0.42)
     for sg in (1, -1):
-        bx(b, mid - X * 0.07 + FN * 0.026 * sg, (FT - FB).normalized() * 0.17, 0.10, 0.008, fn, BLUE_L if sg > 0 else BLUE_D, up=FN, n=8)
+        bx(b, mid - X * 0.07 + FN * 0.026 * sg, (FT - FB).normalized() * 0.22, 0.12, 0.008, fn, BLUE_L if sg > 0 else BLUE_D, up=FN, n=8)
         rivet(b, FB.lerp(FT, 0.14) - X * 0.2 + FN * 0.03 * sg, FN * sg, fn, r=0.014)
         rivet(b, FB.lerp(FT, 0.14) + X * 0.12 + FN * 0.03 * sg, FN * sg, fn, r=0.014)
     # tailplane: blue with a yellow outer edge
@@ -276,28 +281,36 @@ def build_tail(b, s):
     bx(b, TB.lerp(TT, 0.45) + X * 0.03 + Z * 0.024, td * 0.12, 0.09, 0.008, tl, BLUE_L, n=8)
     cy(b, TB - Y * 0.03, Y * 0.05, 0.05, 'hull', GREY_D, n=12)
 
-# ------------------------------------------------------------------ torpedoes
-TH0 = V((-0.48, 1.14, 1.245))     # torpedo tail (the bone's head); the torpedo is 1.0 long
-TR = 0.105
+# ------------------------------------------------------------------ missile pods
+PY, PZ, PR = 1.76, 1.185, 0.175   # span position, axis height and radius of a pod
+PX0, PX1 = -0.64, 0.46            # its rear end and its open front rim
+MR, ML = 0.122, 0.75              # radius and length of a missile
+TH0 = V((PX1 + 0.16 - ML, PY, PZ))   # missile tail (the bone's head): at rest the nose looks 0.16 out of the pod
 
 def build_torpedo(b, s):
+    """A dark launch tube on a pylon under the wing (on the wing bone), the game's muzzle mark at its rim, and the
+    missile that sits in it with its nose showing."""
     b.side = s
-    tp = 'torp.L' if s > 0 else 'torp.R'
-    bone(tp, TH0, TH0 + X * 1.0, 'root', s)       # a child of the root: it follows the hull by its own keys, and leaves it
-    # pylon under the wing, on the hull
-    bx(b, (-0.05, TH0.y, WZ - 0.075), (0.24, 0, 0), 0.035, 0.045, 'hull', GREY, mat=METAL)
-    bx(b, (-0.05, TH0.y, WZ - 0.12), (0.17, 0, 0), 0.05, 0.016, 'hull', GREY_L, mat=METAL)
+    sfx = '.L' if s > 0 else '.R'
+    tp, wg = 'torp' + sfx, 'wing' + sfx
+    bone(tp, TH0, TH0 + X * ML, 'root', s)       # a child of the root: it follows the wing by its own keys, and leaves it
+    # mark for the game: where the missile leaves (the centre of the pod's front rim) and its direction
+    bone('fx_muzzle' + sfx, (PX1, PY, PZ), (PX1 + 0.1, PY, PZ), wg, s)
+    bx(b, (-0.12, PY, WZ - 0.085), (0.30, 0, 0), 0.045, 0.06, wg, GREY, mat=METAL)
+    bx(b, (-0.12, PY, PZ + PR - 0.012), (0.22, 0, 0), 0.075, 0.02, wg, GREY_L, mat=METAL)
+    b.tube([(PX0 - 0.17, PY, PZ), (PX0 - 0.10, PY, PZ), (PX0 + 0.10, PY, PZ), (PX1, PY, PZ)], [0.05, 0.12, PR, PR], wg, TORP, n=20, up=Z,
+           mat=METAL, capk=0.3, caps=(True, False))
+    b.tube([(PX1, PY, PZ), (PX1 - 0.012, PY, PZ), (PX1 - 0.34, PY, PZ)], [PR, PR - 0.035, PR - 0.04], wg, BLACK, n=20, up=Z, mat=METAL,
+           caps=(False, True), capk=0.02)
+    b.tube([(PX1 - 0.10, PY, PZ), (PX1 - 0.04, PY, PZ)], [PR + 0.008, PR + 0.008], wg, YELLOW, n=20, up=Z, caps=(False, False))
+    b.tube([(PX0 + 0.16, PY, PZ), (PX0 + 0.22, PY, PZ)], [PR + 0.007, PR + 0.007], wg, GREY, n=20, up=Z, mat=METAL, caps=(False, False))
+    b.tube([(-0.02, PY, PZ), (0.03, PY, PZ)], [PR + 0.006, PR + 0.006], wg, GREY_D, n=20, up=Z, mat=METAL, caps=(False, False))
     o = TH0
-    b.tube([o + X * 0.0, o + X * 0.05, o + X * 0.16, o + X * 0.70], [0.062, 0.088, TR, TR], tp, TORP, n=16, up=Z, mat=METAL, capk=0.05)
-    b.tube([o + X * 0.70, o + X * 0.80, o + X * 0.90, o + X * 0.97, o + X * 1.0], [TR, TR * 0.97, TR * 0.78, TR * 0.42, TR * 0.12], tp,
+    b.tube([o + X * 0.0, o + X * 0.04, o + X * 0.10, o + X * 0.50], [0.06, 0.09, MR, MR], tp, TORP, n=16, up=Z, mat=METAL, capk=0.05)
+    b.tube([o + X * 0.50, o + X * 0.60, o + X * 0.68, o + X * 0.73, o + X * ML], [MR, MR * 0.96, MR * 0.74, MR * 0.42, MR * 0.12], tp,
            GREY_D, n=16, up=Z, k=10, mat=METAL, capk=0.5, caps=(False, True))
-    cy(b, o + X * 0.705, X * 0.018, TR + 0.006, tp, YELLOW, mat=ARMOR, up=Z, n=16)
-    cy(b, o + X * 0.20, X * 0.014, TR + 0.005, tp, GREY, up=Z, n=16)
+    cy(b, o + X * 0.47, X * 0.014, MR + 0.004, tp, YELLOW, mat=ARMOR, up=Z, n=16)
     cy(b, o + X * 0.01, X * 0.012, 0.05, tp, BLACK, up=Z, n=12)
-    for a in (pi / 4, 3 * pi / 4, 5 * pi / 4, 7 * pi / 4):
-        r = Y * cos(a) + Z * sin(a)
-        P(b, [o + X * 0.03 + r * 0.115, o + X * 0.20 + r * 0.105], [(0.052, 0.007), (0.02, 0.007)], tp, GREY, up=X.cross(r), e=4, n=8, bev=0,
-          mat=METAL, capk=0.05)
 
 def build(b):
     build_fuselage(b)
@@ -325,6 +338,11 @@ def rigid(M, head):
 def thead(s):
     return V((TH0.x, TH0.y * s, TH0.z))
 
+def wing_m(M, s, Rw):
+    """World matrix of side s's wing bone (and of the pod it carries) for the hull matrix M and the wing's rotation."""
+    h = M @ V((WPIV.x, WPIV.y * s, WPIV.z))
+    return Matrix.Translation(h) @ Rw @ Matrix.Translation(-h) @ M
+
 def fly(f):
     """Forward flight: a slow roll with a little sideslip, two bobs per loop, the wings breathing in sweep and
     flexing, flaps working against the roll, tailplanes and nozzles trimming, the exhaust flames flickering."""
@@ -332,17 +350,18 @@ def fly(f):
     Rh = Rx(d(4.0) * sin(w)) @ Ry(d(1.5) + d(1.3) * sin(2 * w + 1.0)) @ Rz(d(1.2) * sin(w + 0.6))
     off = (0.03 * sin(w - 0.8), -0.05 * sin(w - 0.4), 0.055 * sin(2 * w + 0.3))
     fk = {'hull': (Rh, off)}
-    scales = {'lens.C': 1 + 0.25 * sin(2 * w), }
+    scales = {}
     M = hull_m(Rh, off)
     for s, sfx in SIDES:
         o = 0.0 if s > 0 else 1.9
-        fk['wing' + sfx] = (Rz(s * d(1.6) * sin(2 * w + 0.4)) @ Rx(s * d(1.3) * sin(2 * w + 1.4)),)
+        Rw = Rz(s * d(1.6) * sin(2 * w + 0.4)) @ Rx(s * d(1.3) * sin(2 * w + 1.4))
+        fk['wing' + sfx] = (Rw,)
         fk['tip' + sfx] = (Rx(s * d(2.5) * sin(2 * w + 0.6)),)
         fk['flap' + sfx] = (Ry(d(-3.0) - s * d(9.0) * cos(w) + d(3.0) * sin(2 * w)),)
         fk['tail' + sfx] = (Ry(d(5.0) * sin(2 * w + 1.9) + s * d(3.0) * cos(w)),)
         fk['fin' + sfx] = (Rz(d(2.5) * sin(w + 1.2)),)
         fk['nozzle' + sfx] = (Ry(d(4.0) * sin(2 * w + 1.6)) @ Rz(d(2.0) * sin(w + 1.0)),)
-        fk['torp' + sfx] = rigid(M, thead(s))
+        fk['torp' + sfx] = rigid(wing_m(M, s, Rw), thead(s))
         scales['flame' + sfx] = 1.2 + 0.2 * sin(3 * w + o) + 0.1 * sin(5 * w + 2 * o)
         scales['lens.f' + sfx[1]] = 1 + 0.2 * sin(2 * w + 1.0)
         scales['lens.s' + sfx[1]] = 1 + 0.2 * sin(2 * w + 2.0)
@@ -351,7 +370,6 @@ def fly(f):
 LAUNCH = {1: 7.0, -1: 11.0}       # pose frame at which each torpedo's motor lights (left, then right)
 RELOAD = {1: 15.0, -1: 17.0}      # pose frame at which the next torpedo starts sliding out to the pylon
 GONE = 5                          # frames after the launch at which the torpedo is far out of the picture
-DROP = 0.12
 
 def kick(f, s):
     t = LAUNCH[s]
@@ -364,47 +382,53 @@ def hull_pose(f):
     off = (-0.05 * pitch - 0.07 * (kl + kr), 0.02 * (kr - kl), 0.10 * pitch + 0.05 * (kl + kr))
     return Rh, off, pitch, kl, kr
 
+def wing_pose(s, f):
+    """The wing's rotation in the attack, and the world matrix of the pod under it."""
+    Rh, off, pitch, kl, kr = hull_pose(f)
+    k = kl if s > 0 else kr
+    Rw = Rz(-s * d(4.0) * pitch + s * d(1.5) * k) @ Rx(s * d(2.0) * pitch - s * d(3.5) * k)
+    return Rw, wing_m(hull_m(Rh, off), s, Rw)
+
 def flight(s, f):
-    """Tail position, direction and matrix of side s's torpedo in free flight at pose frame f >= its launch."""
+    """Tail position, direction and matrix of side s's missile in free flight at pose frame f >= its launch: it
+    leaves along the axis of the pod as that stood at the launch."""
     t0 = LAUNCH[s]
-    Rh, off, *_ = hull_pose(t0)
-    M0 = Matrix.Translation((0, 0, -DROP)) @ hull_m(Rh, off)
+    M0 = wing_pose(s, t0)[1]
     dr = (M0.to_3x3() @ X).normalized()
     dt = max(0.0, f - t0)
-    p = M0 @ thead(s) + dr * (0.18 * dt + 0.34 * dt * dt) - Z * 0.012 * dt
+    p = M0 @ thead(s) + dr * (0.18 * dt + 0.34 * dt * dt) - Z * 0.004 * dt * dt
     return p, dr, M0
 
-def torp_pose(s, f, M):
-    """The torpedo hangs on the pylon, drops clear, flies off, and a new one slides out from the nacelle's bay."""
+def torp_pose(s, f):
+    """The missile sits in its pod, flies off along the pod's axis, and the next one slides forward inside the pod
+    until its nose shows."""
     t0, h = LAUNCH[s], thead(s)
+    W = wing_pose(s, f)[1]
     if f < t0:
-        drop = curve([(t0 - 1.6, 0, 's'), (t0, 1, 'i')], f)
-        return rigid(Matrix.Translation((0, 0, -DROP * drop)) @ M, h)
+        return rigid(W, h)
     if f < t0 + GONE - 1e-6:
         p, dr, M0 = flight(s, f)
         return (M0.to_3x3().to_4x4(), p - h)
-    u = curve([(RELOAD[s], 0, 's'), (RELOAD[s] + 6, 1, 's')], f)
-    v = 1 - u
-    return rigid(M @ Matrix.Translation((-0.30 * v, -s * (TH0.y - NY) * v, 0.21 * v * v)), h)
+    v = 1 - curve([(RELOAD[s], 0, 's'), (RELOAD[s] + 6, 1, 's')], f)
+    return rigid(W @ Matrix.Translation((-0.42 * v, 0, 0)), h)
 
 def attack(f):
-    """Sky Torpedo Volley: the craft pitches up and spreads its wings (0-5); the left torpedo drops and lights at 7,
-    the right one at 11, each launch rocking the craft; it levels out (14-24) while two new torpedoes slide out
-    from the nacelle bays to the pylons, and ends in the rest pose."""
+    """Sky Torpedo Volley: the craft pitches up and spreads its wings (0-5); the left wing pod fires its missile at 7,
+    the right one at 11, each launch rocking the craft; it levels out (14-24) while the next missiles slide forward
+    in the pods, and ends in the rest pose."""
     Rh, off, pitch, kl, kr = hull_pose(f)
-    M = hull_m(Rh, off)
     fk = {'hull': (Rh, off)}
     hot = curve([(0, 0, 's'), (4, 1, 's'), (13, 1, 's'), (19, 0, 's')], f)
-    scales = {'lens.C': 1 + 0.9 * hot}
+    scales = {}
     for s, sfx in SIDES:
         k = kl if s > 0 else kr
-        fk['wing' + sfx] = (Rz(-s * d(4.0) * pitch + s * d(1.5) * k) @ Rx(s * d(2.0) * pitch - s * d(3.5) * k),)
+        fk['wing' + sfx] = (wing_pose(s, f)[0],)
         fk['tip' + sfx] = (Rx(s * d(3.0) * pitch - s * d(5.0) * k),)
         fk['flap' + sfx] = (Ry(-d(14.0) * pitch + d(8.0) * k),)
         fk['tail' + sfx] = (Ry(d(13.0) * curve([(0, 0, 's'), (3, 1, 's'), (12, 0.5, 's'), (17, -0.6, 's'), (ATTACK_FRAMES, 0, 's')], f)),)
         fk['fin' + sfx] = (Rz(d(4.0) * (kl - kr)),)
         fk['nozzle' + sfx] = (Ry(d(11.0) * curve([(0, 0, 's'), (3, 1, 's'), (12, 0.4, 's'), (17, -0.5, 's'), (ATTACK_FRAMES, 0, 's')], f)),)
-        fk['torp' + sfx] = torp_pose(s, f, M)
+        fk['torp' + sfx] = torp_pose(s, f)
         scales['flame' + sfx] = 1 + 0.55 * pitch + 0.3 * (kl + kr) + 0.1 * pitch * sin(f * 2.7 + s)
         scales['lens.f' + sfx[1]] = 1 + 0.9 * hot
         scales['lens.s' + sfx[1]] = 1 + 0.9 * hot
@@ -465,14 +489,65 @@ def cyan_bloom(path):
 
 unitkit.bloom = cyan_bloom
 
+# a fourth paint view from straight below, for the wing undersides and the pods
+_set_views, _write_jobs = unitkit.set_views, unitkit.write_jobs
+
+def set_views(ob, limb_bones):
+    _set_views(ob, limb_bones)
+    tv = unitkit.VIEWS['top']
+    unitkit.VIEWS['bottom'] = (V((1, 0, 0)), V((0, -1, 0)), tv[2], 0.0, tv[4], False, False)
+
+def write_jobs(unit):
+    import json
+    bottom = unitkit.VIEWS.pop('bottom')
+    _write_jobs(unit)
+    unitkit.VIEWS['bottom'] = bottom
+    path = os.path.join(unitkit.OUT, 'flow', 'jobs_paint.json')
+    jobs = json.load(open(path))
+    top, new = 'an exact top-down view', 'an exact view of the underside from straight below'
+    assert top in jobs['paint_top']['prompt'], 'invariant: the kit names the top view in its prompt'
+    jobs['paint_bottom'] = {'ref': [os.path.join(unitkit.OUT, 'paint', 'ref_bottom.png'), jobs['paint_top']['ref'][1]],
+                            'prompt': jobs['paint_top']['prompt'].replace(top, new)}
+    json.dump(jobs, open(path, 'w'), indent=1)
+
+_bake_atlas = unitkit.bake_atlas
+
+def bake_atlas(ob, *a, **kw):
+    """Flow leaves the exhaust flames out of the top view, and the kit then fits the picture to a silhouette that is
+    too short. The flames take no paint anyway, so where the picture is empty behind the nozzles they are copied in
+    from the reference view before the fit."""
+    import numpy as np
+    from PIL import Image
+    path = os.path.join(unitkit.OUT, 'flow', 'paint_top.png')
+    if os.path.exists(path):
+        ref = Image.open(os.path.join(unitkit.OUT, 'paint', 'ref_top.png')).convert('RGB')
+        mask = np.asarray(Image.open(os.path.join(unitkit.OUT, 'paint', 'mask_top.png')).convert('L')) > 127
+        im = Image.open(path).convert('RGB').resize(ref.size, Image.LANCZOS)
+        px = np.array(im)
+        _, _, cx, _, W, _, _ = unitkit.VIEWS['top']
+        col = int(((NOZ.x - 0.42 - cx) / W + 0.5) * ref.size[0])     # just behind the nozzles' rear rims
+        empty = np.abs(px.astype(np.int16) - 128).max(axis=2) <= 24
+        fill = mask & empty
+        fill[:, col:] = False
+        if fill.any():
+            px[fill] = np.asarray(ref)[fill]
+            Image.fromarray(px).save(path)
+            print('PAINT top: %d flame pixels copied from the reference' % int(fill.sum()), flush=True)
+    return _bake_atlas(ob, *a, **kw)
+
+unitkit.set_views, unitkit.write_jobs, unitkit.bake_atlas = set_views, write_jobs, bake_atlas
+
+FRAME = ((-0.05, 0.0, 1.6), 3.2)   # the cameras look at the middle of the craft and show this width
+
 UNIT = dict(
     slug='vector_interceptor',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/vector_interceptor_idle.png',
-    describe='a twin-engine robotic fighter aircraft drone in yellow and blue armour: a central fuselage with a blunt nose carrying round glowing cyan sensor lights, two long engine nacelles beside it with square louvred intakes in front and round ribbed exhaust nozzles behind, swept wings with yellow winglet tips and hazard stripes, two canted tail fins, two small tailplanes, and a dark torpedo under each wing',
+    describe='a twin-engine robotic fighter aircraft drone in yellow and blue armour: a dark armoured central spine with a blunt yellow and dark nose carrying two large round glowing cyan lamps, two heavy yellow and blue engine nacelles beside it with square louvred intakes in front and big round ribbed exhaust nozzles behind, broad long dark gunmetal wings with blue and yellow panels, hazard stripes and yellow winglet tips, two tall canted tail fins, two small tailplanes, and a dark round missile pod under each wing',
     paint_style='worn yellow and blue armour plates with chipped edges and rivets, dark grey gunmetal panels, yellow and black hazard stripes, glowing cyan lights.',
     materials=MATS,
     build=build,
     legs=[],
+    frame=FRAME,
     clips={'Walk': dict(frames=NFRAMES, pose=fly, loop=True, travel=TRAVEL),
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
     fx=dict(clip='Attack', color=FXC, trails=trails()),
