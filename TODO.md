@@ -8,12 +8,13 @@ All 79 units are built and painted. The round goes over them again, always fixin
 its artwork, judged from the game camera in `<slug>/overview.jpg`.
 
 - Reworked so far: `grave_burrower`, `sky_leviathan`, `dread_gargoyle`, `psi_grey` (two passes), `mothership_carrier`,
-  `cloak_gunship`, `sky_bastion`, `star_dreadnought`, `astral_vagrant` (two passes), `cerebral_elder` (first pass),
-  `thorn_viper`, `phase_prism_saucer`, `vampire_bat_fiend`, `ghoul_thrall`.
-- In work: `stag_behemoth`, `cerebral_elder` (second pass), `burial_shroud`, `napalm_wheeler`.
-- Next candidates: the squat mechs `jet_jumper`, `colossus_mech`, `pulse_bot`, `specter_android`; `prismatic_saucer`
-  (thin); `spectral_lasher` (small, thin tendrils); `blighted_bloater` and its shroud; `dread_nosferatu_shroud`;
-  `mortar_stag`, `sonic_bat`, `vector_interceptor` (small in the frame).
+  `cloak_gunship`, `sky_bastion`, `star_dreadnought`, `astral_vagrant` (two passes), `cerebral_elder` (two passes),
+  `thorn_viper`, `phase_prism_saucer`, `vampire_bat_fiend`, `ghoul_thrall`, `stag_behemoth`, `burial_shroud`,
+  `napalm_wheeler`, `colossus_mech`, `pulse_bot`.
+- In work: `jet_jumper`, `specter_android`.
+- Next candidates: `prismatic_saucer` (thin); `spectral_lasher` (small, thin tendrils); `blighted_bloater` and its
+  shroud; `dread_nosferatu_shroud`; `mortar_stag`, `sonic_bat`, `vector_interceptor` (small in the frame). Look at the
+  artwork itself before writing a brief: the small side-by-side sheets misled twice (`pulse_bot`, `burial_shroud`).
 - Known leftovers:
   - `astral_vagrant`: the head is turned 36 degrees toward the game camera in the model itself; undo it and use a
     backward tilt as `psi_grey` does.
@@ -125,11 +126,27 @@ The request list is `docs/media/map-objects-3d.md` in the game repository (commi
 
 No model needed: ground, cliffs, ramps, flat marks on the ground, `base_crest`, creep, fog and effects.
 
-## 4. Effects (waiting for the specification)
+## 4. Effects
 
-The game side is writing down how effects are to be declared: `docs/media/effects-3d.md` in the game repository (not
-committed on 2026-12-28). When it is there, read it and:
+The specification is `docs/media/effects-3d.md` in the game repository (on `origin/main` since 2026-12-28; its rules
+for the modelling agent are marked "proposed"). In short:
 
-- check the strike effects the units carry today (the glowing effect inside each `Attack`, `Hatch` or ability clip)
-  against it, and list what has to change;
-- apply it to every unit reworked from then on, and to the buildings and map objects (`plume` of the gas geyser).
+- The glow, trails and bolts painted in Blender (`UNIT['fx']`) are only in the videos; they are not delivered and need
+  no change.
+- **Marks on a unit** are bones without mesh: `fx_muzzle` (or `fx_muzzle.L`, `fx_muzzle.R`, ...) with its head at the
+  weapon's tip, pointing where the shot leaves, parented to the part that carries it. Later `fx_trail_a` / `fx_trail_b`
+  on blades and claws. Then deliver the `.glb` again; no new pictures.
+- **Solid pieces** go to `effects/<slug>/<slug>.glb`: plain colours, no atlas, no skeleton, no clips, `+X` ahead.
+
+Order (the list's section 5):
+
+1. **Trial (in work):** `fx_muzzle` bones on `pulse_bot`, `warp_strider`, `shock_golem`; the `grenade` (0.2 long, about
+   80 triangles). The owner looks at it in the game before the rest is made.
+2. `wreck_metal`, `wreck_hull`, `wreck_chitin`, `wreck_bone`, variants `_a` to `_c` (longest side 1 m, about 60
+   triangles).
+3. `rocket` (0.45 long, 150 triangles).
+4. `ground_spine`, three variants (1 high, 100 triangles).
+5. `needle` (0.35 long, 40 triangles).
+6. `fx_muzzle` bones on the remaining units whose weapon has a `travel` effect (33 in all) and on units that cast.
+
+Every unit reworked from now on gets its `fx_muzzle` bones in the same pass.
