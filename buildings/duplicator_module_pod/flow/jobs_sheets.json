@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/duplicator_module_pod/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a squat eight-sided armoured steel bunker pod: a grey steel plinth with bolted foot blocks and black-and-yellow hazard-striped buttresses at the corners, a wall with a yellow door in a grey frame on the front and yellow panels with vent grilles on the diagonal faces, above it a ring of chunky sloped riveted armour blocks, navy blue with a round glowing cyan lamp alternating with yellow blocks over a hazard-stripe band, joined by riveted grey steel straps, and on the sunken roof two grey steel tanks lying side by side with glowing orange slots, a small control box each and a pipe elbow at the front end, with a thin glowing cyan conduit round the roof rim), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/duplicator_module_pod/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a squat eight-sided armoured steel bunker pod: a grey steel plinth with bolted foot blocks and black-and-yellow hazard-striped buttresses at the corners, a wall with a yellow door in a grey frame on the front and yellow panels with vent grilles on the diagonal faces, above it a ring of chunky sloped riveted armour blocks, navy blue with a round glowing cyan lamp alternating with yellow blocks over a hazard-stripe band, joined by riveted grey steel straps, and on the sunken roof two grey steel tanks lying side by side with glowing orange slots, a small control box each and a pipe elbow at the front end, with a thin glowing cyan conduit round the roof rim), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/duplicator_module_pod/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a squat eight-sided armoured steel bunker pod: a grey steel plinth with bolted foot blocks and black-and-yellow hazard-striped buttresses at the corners, a wall with a yellow door in a grey frame on the front and yellow panels with vent grilles on the diagonal faces, above it a ring of chunky sloped riveted armour blocks, navy blue with a round glowing cyan lamp alternating with yellow blocks over a hazard-stripe band, joined by riveted grey steel straps, and on the sunken roof two grey steel tanks lying side by side with glowing orange slots, a small control box each and a pipe elbow at the front end, with a thin glowing cyan conduit round the roof rim), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
