@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/covert_ops_nexus_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a low faceted eight-sided armoured dome of dark gunmetal steel plates on an eight-sided riveted skirt: four wide faces each with a horizontal slit of three glowing purple panes between raised riveted armour plates, two chunky grey buttress blocks with black-and-yellow hazard faces and an armoured box between them; four narrow faces each with a navy blue clamp block gripping a steel conduit ring and a navy blue plate with a round glowing cyan lamp; a flat eight-sided cap carrying a raked dark steel fin on a stepped housing and a vent wedge with a grille), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/covert_ops_nexus_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a low faceted eight-sided armoured dome of dark gunmetal steel plates on an eight-sided riveted skirt: four wide faces each with a horizontal slit of three glowing purple panes between raised riveted armour plates, two chunky grey buttress blocks with black-and-yellow hazard faces and an armoured box between them; four narrow faces each with a navy blue clamp block gripping a steel conduit ring and a navy blue plate with a round glowing cyan lamp; a flat eight-sided cap carrying a raked dark steel fin on a stepped housing and a vent wedge with a grille), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/covert_ops_nexus_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a low faceted eight-sided armoured dome of dark gunmetal steel plates on an eight-sided riveted skirt: four wide faces each with a horizontal slit of three glowing purple panes between raised riveted armour plates, two chunky grey buttress blocks with black-and-yellow hazard faces and an armoured box between them; four narrow faces each with a navy blue clamp block gripping a steel conduit ring and a navy blue plate with a round glowing cyan lamp; a flat eight-sided cap carrying a raked dark steel fin on a stepped housing and a vent wedge with a grille), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
