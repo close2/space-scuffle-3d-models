@@ -1,8 +1,8 @@
 """Psi Pylon Dome (cosmic_enclave power pylon, footprint 2 x 2 cells = 2 x 2 m): a small silver and violet pedestal
 with four buttress feet toward the corners of the footprint and a cup holding a glowing pool; above it floats a tall
 facetted violet crystal inside a floating cage of two silver rings (one level with a violet band, one tilted) and five
-curved silver blades of different heights with glowing diamond gems. The cage floats above the ground and is wider
-than the footprint, as in the artwork.
+curved silver blades of different heights with glowing diamond gems. The numbers below lay the model out with a cage
+3.4 m wide; SCALE shrinks the finished model, its bones and the clips' offsets so that the cage fits the footprint.
 Run: ../../kit/unit.sh buildings/psi_pylon_dome stills clip=Idle clip=Construct
 
 No weapon, so no fx_muzzle. Glow materials are constant, so lights switch on by growing out of the part they sit in.
@@ -40,7 +40,8 @@ def hsh(*k):
     """A repeatable pseudo-random number in 0..1."""
     return (sin(sum(x * c for x, c in zip(k, (12.9898, 78.233, 37.719)))) * 43758.5453) % 1.0
 
-# ------------------------------------------------------------------ dimensions (metres)
+# ------------------------------------------------------------------ dimensions (metres, before SCALE)
+SCALE = 0.56                      # every length below is in layout metres; the model, bones and clip offsets are shrunk by this
 VIEW = -60 * D                    # the artwork's viewer stands where the game camera stands; angles below are from there
 ZB = 1.3                          # the pedestal was laid out lower and is stretched upward by this factor
 LIFT = 0.25                       # and everything that floats was laid out this much lower
@@ -100,6 +101,8 @@ for i, (_, keys, gs) in enumerate(BLADES):
         bone('gem%d_%d' % (i, j), p - n * 0.03, p + n * 0.07, 'blade%d' % i)
 bone('orbit', (0, 0, 3.75 + LIFT), (0, 0, 3.95 + LIFT), 'root')
 bone('orbit2', (0, 0, 2.30 + LIFT), (0, 0, 2.50 + LIFT), 'root')
+for _n, (_h, _t, _p) in list(BONES.items()):
+    BONES[_n] = (_h * SCALE, _t * SCALE, _p)
 
 # ------------------------------------------------------------------ helpers
 def flat(b):
@@ -133,14 +136,15 @@ def gem(b, p, n, up, a, c, frame_bone, gem_bone, frame=SILVER):
 
 class moved:
     """Within the block, everything the builder makes is transformed by the matrix m (colour functions still see
-    the untransformed position)."""
+    the untransformed position). Blocks nest: the inner matrix is applied first."""
     def __init__(self, b, m):
         self.b, self.m = b, m
     def __enter__(self):
         vert, m = self.b.vert, self.m
+        self.prev = vert
         self.b.vert = lambda co, color, bone_, t: vert(m @ V(co), color, bone_, t)
     def __exit__(self, *exc):
-        del self.b.vert
+        self.b.vert = self.prev
 
 # ------------------------------------------------------------------ model
 def build_base(b):
@@ -262,12 +266,13 @@ def build_blades(b):
             gem(b, p, n, tg, ga, gc, bn, 'gem%d_%d' % (i, j))
 
 def build(b):
-    with moved(b, Matrix.Diagonal((1, 1, ZB, 1))):
-        build_base(b)
-        build_cup(b)
-    build_crystal(b)
-    build_rings(b)
-    build_blades(b)
+    with moved(b, Matrix.Scale(SCALE, 4)):
+        with moved(b, Matrix.Diagonal((1, 1, ZB, 1))):
+            build_base(b)
+            build_cup(b)
+        build_crystal(b)
+        build_rings(b)
+        build_blades(b)
 
 # ------------------------------------------------------------------ clips
 BLADEN = ['blade%d' % i for i in range(NB)]
@@ -280,6 +285,13 @@ OFF = (0.02, 0.02, 0.02)
 def rest():
     """Every animated bone at rest: each clip keys them all, so no clip inherits what another one left."""
     return {n: (I4, (0, 0, 0)) for n in MOVED}, {n: (1.0, 1.0, 1.0) for n in SCALED}
+
+def sized(pose):
+    """The pose function with its offsets (written in layout metres) shrunk by SCALE."""
+    def at(f):
+        fk, foot, sc = pose(f)
+        return {n: (r, V(o) * SCALE) for n, (r, o) in fk.items()}, foot, sc
+    return at
 
 def wobble(tilt, w):
     """A tilt whose axis goes once round with w, without the part itself turning (a spun coin settling)."""
@@ -370,7 +382,7 @@ UNIT = dict(
     build=build,
     materials=MATS,
     legs=lambda: [],
-    clips={'Idle': dict(frames=IDLE, pose=idle, loop=True),
-           'Construct': dict(frames=CONSTRUCT, pose=construct)},
+    clips={'Idle': dict(frames=IDLE, pose=sized(idle), loop=True),
+           'Construct': dict(frames=CONSTRUCT, pose=sized(construct))},
 )
 run(UNIT, __file__)
