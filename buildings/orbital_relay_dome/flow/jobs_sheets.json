@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/orbital_relay_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a round armoured command dome with an orbital uplink tower, the upgraded main base of a machine faction: an octagonal navy blue base on a grey kerb with a dark grille door behind a grey sill, grey armoured housings with a black-and-yellow hazard band, navy side blocks with yellow caps, and eight chunky riveted yellow straps on grey clawed feet at its corners; on a grey riveted collar a smooth dome of large riveted navy blue and yellow armour plates with round glowing cyan lamps and glowing cyan zigzag lines in the plate joints, between eight grey ribs that rise from small hooded dormers with glowing cyan slats; on top a grey bolted ring and a stepped grey steel tower with four fins, cyan slat panels and a four-pronged crown around a glowing cyan emitter), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/orbital_relay_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a round armoured command dome with an orbital uplink tower, the upgraded main base of a machine faction: an octagonal navy blue base on a grey kerb with a dark grille door behind a grey sill, grey armoured housings with a black-and-yellow hazard band, navy side blocks with yellow caps, and eight chunky riveted yellow straps on grey clawed feet at its corners; on a grey riveted collar a smooth dome of large riveted navy blue and yellow armour plates with round glowing cyan lamps and glowing cyan zigzag lines in the plate joints, between eight grey ribs that rise from small hooded dormers with glowing cyan slats; on top a grey bolted ring and a stepped grey steel tower with four fins, cyan slat panels and a four-pronged crown around a glowing cyan emitter), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/orbital_relay_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a round armoured command dome with an orbital uplink tower, the upgraded main base of a machine faction: an octagonal navy blue base on a grey kerb with a dark grille door behind a grey sill, grey armoured housings with a black-and-yellow hazard band, navy side blocks with yellow caps, and eight chunky riveted yellow straps on grey clawed feet at its corners; on a grey riveted collar a smooth dome of large riveted navy blue and yellow armour plates with round glowing cyan lamps and glowing cyan zigzag lines in the plate joints, between eight grey ribs that rise from small hooded dormers with glowing cyan slats; on top a grey bolted ring and a stepped grey steel tower with four fins, cyan slat panels and a four-pronged crown around a glowing cyan emitter), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
