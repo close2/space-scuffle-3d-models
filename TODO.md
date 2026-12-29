@@ -35,7 +35,7 @@ its artwork, judged from the game camera in `<slug>/overview.jpg`.
 
 ## 2. Buildings (in work since 2026-12-28; brief: `kit/BRIEF_BUILDING.md`)
 
-Done: `capacitor_dome`, `assembly_bay_dome`, `mechanics_lab_dome`, `foundry_core_dome`, `plasma_siphon_dome` (leftover: flat pink tubes, blocky tube hoods), `fortress_bunker_dome` (garrison bunker without own weapon: four slit barrels with `fx_muzzle`, `fx_muzzle_1..3` are the builder's addition), `radar_beacon_dome`, `flak_array_dome`, `machining_plant_dome`, `covert_ops_nexus_dome` (leftover: too flat against the artwork), `aerospace_hangar_dome`. In work: `weapons_arsenal_dome`, `fusion_reactor_dome`, `tech_module_pod`, `duplicator_module_pod`.
+Done: `capacitor_dome`, `assembly_bay_dome`, `mechanics_lab_dome`, `foundry_core_dome`, `plasma_siphon_dome` (leftover: flat pink tubes, blocky tube hoods), `fortress_bunker_dome` (garrison bunker without own weapon: four slit barrels with `fx_muzzle`, `fx_muzzle_1..3` are the builder's addition), `radar_beacon_dome`, `flak_array_dome`, `machining_plant_dome`, `covert_ops_nexus_dome` (leftover: too flat against the artwork), `aerospace_hangar_dome`, `weapons_arsenal_dome`. In work: `fusion_reactor_dome`, `tech_module_pod`, `duplicator_module_pod`, `orbital_relay_dome`.
 
 Every structure of the game needs a 3D model. The list is `assets/catalog/structures.ron` in the game repository
 (52 entries on 2026-12-28, plus the fourth faction's 19 from `faction_derivations.ron`: 71 in all). The
