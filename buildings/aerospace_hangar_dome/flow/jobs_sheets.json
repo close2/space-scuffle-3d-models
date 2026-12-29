@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/aerospace_hangar_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an armoured aircraft hangar of a robot faction: a wide flat grey apron ring with chunky clamp blocks on its rim and small round cyan lamps, a round drum of riveted navy blue and grey wall panels with round louvred vents, an X-braced door and hatches, eight heavy grey buttress clamps that grip a thick octagonal yellow belt with black hazard stripes, and on the belt a clamshell dome of irregular riveted navy and grey plates with raised yellow armour plates, a big notched yellow bracket with a grey claw on each flank, round cyan lamps in grey bezels, a notched round grey cap plate on top, and one straight glowing cyan seam between two grey rails running over the top of the dome from front to back), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/aerospace_hangar_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an armoured aircraft hangar of a robot faction: a wide flat grey apron ring with chunky clamp blocks on its rim and small round cyan lamps, a round drum of riveted navy blue and grey wall panels with round louvred vents, an X-braced door and hatches, eight heavy grey buttress clamps that grip a thick octagonal yellow belt with black hazard stripes, and on the belt a clamshell dome of irregular riveted navy and grey plates with raised yellow armour plates, a big notched yellow bracket with a grey claw on each flank, round cyan lamps in grey bezels, a notched round grey cap plate on top, and one straight glowing cyan seam between two grey rails running over the top of the dome from front to back), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/aerospace_hangar_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an armoured aircraft hangar of a robot faction: a wide flat grey apron ring with chunky clamp blocks on its rim and small round cyan lamps, a round drum of riveted navy blue and grey wall panels with round louvred vents, an X-braced door and hatches, eight heavy grey buttress clamps that grip a thick octagonal yellow belt with black hazard stripes, and on the belt a clamshell dome of irregular riveted navy and grey plates with raised yellow armour plates, a big notched yellow bracket with a grey claw on each flank, round cyan lamps in grey bezels, a notched round grey cap plate on top, and one straight glowing cyan seam between two grey rails running over the top of the dome from front to back), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
