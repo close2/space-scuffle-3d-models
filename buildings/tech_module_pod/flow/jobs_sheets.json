@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/tech_module_pod/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a compact eight-sided armoured steel pod, as tall as it is wide: a dark steel plinth on splayed clawed feet, dark riveted walls with yellow and navy blue bands on the corner faces, a thick glowing cyan conduit with steel couplings running round the waist, chunky bolted armour plates in yellow, navy blue, grey and rusty brown with black-and-yellow hazard stripes folded over the sloped shoulder, round glowing cyan lamps on grey plates at the corners, and a flat roof with a bracketed grey equipment plate and two short antennas), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/tech_module_pod/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a compact eight-sided armoured steel pod, as tall as it is wide: a dark steel plinth on splayed clawed feet, dark riveted walls with yellow and navy blue bands on the corner faces, a thick glowing cyan conduit with steel couplings running round the waist, chunky bolted armour plates in yellow, navy blue, grey and rusty brown with black-and-yellow hazard stripes folded over the sloped shoulder, round glowing cyan lamps on grey plates at the corners, and a flat roof with a bracketed grey equipment plate and two short antennas), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/tech_module_pod/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a compact eight-sided armoured steel pod, as tall as it is wide: a dark steel plinth on splayed clawed feet, dark riveted walls with yellow and navy blue bands on the corner faces, a thick glowing cyan conduit with steel couplings running round the waist, chunky bolted armour plates in yellow, navy blue, grey and rusty brown with black-and-yellow hazard stripes folded over the sloped shoulder, round glowing cyan lamps on grey plates at the corners, and a flat roof with a bracketed grey equipment plate and two short antennas), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
