@@ -26,7 +26,7 @@ artwork itself, at full size, before you model, and again when you compare.
      pose. Machines assemble part by part; crystal buildings rise and lock together; grown or organic buildings sprout
      and swell. Parts that wait should hide inside the base or other parts rather than far below the ground. Lights
      switch on by geometry (a glowing shell growing out of a dark core), because glow materials are constant.
-   - No `Walk`, no `Attack`. A defence building with a weapon gets a mesh-less bone `fx_muzzle` (head at the weapon's
+   - No `Walk`, no `Attack`. A defence building with a weapon gets a mesh-less bone `fx_muzzle` (a left and right pair: `fx_muzzle.L`, `fx_muzzle.R`; head at the weapon's
      tip, pointing where the shot leaves, length 0.1, parented to the bone that carries the weapon; the kit leaves
      `fx_` bones unkeyed).
 5. Paint through Flow: `refviews`, `kit/flow.sh buildings/<slug> paint`, `bake stills`; views side, top, front, back.
