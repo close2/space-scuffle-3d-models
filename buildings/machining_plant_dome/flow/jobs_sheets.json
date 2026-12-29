@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/machining_plant_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a wide low armoured heavy vehicle factory dome: a riveted grey steel dome with a navy blue band at its foot and a yellow belt with black-and-yellow hazard stripes, a navy blue ring round its shoulder, four square furnace vents with dark slats glowing orange in chunky grey frames on navy plates, four yellow and grey workshop crane arms with hooks on grey ribs between the vents, a grey octagonal hub with a bolted hatch plate on top above a ring of brown gear teeth, a sixteen-sided grey skirt with chunky grey, navy and yellow feet, dark pipes ending in small round cyan lamps, and on the front a chunky grey steel porch with chamfered corners, two clamps on its roof and a heavy riveted double door with two round cyan lenses and small cyan light bars), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/machining_plant_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a wide low armoured heavy vehicle factory dome: a riveted grey steel dome with a navy blue band at its foot and a yellow belt with black-and-yellow hazard stripes, a navy blue ring round its shoulder, four square furnace vents with dark slats glowing orange in chunky grey frames on navy plates, four yellow and grey workshop crane arms with hooks on grey ribs between the vents, a grey octagonal hub with a bolted hatch plate on top above a ring of brown gear teeth, a sixteen-sided grey skirt with chunky grey, navy and yellow feet, dark pipes ending in small round cyan lamps, and on the front a chunky grey steel porch with chamfered corners, two clamps on its roof and a heavy riveted double door with two round cyan lenses and small cyan light bars), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/machining_plant_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a wide low armoured heavy vehicle factory dome: a riveted grey steel dome with a navy blue band at its foot and a yellow belt with black-and-yellow hazard stripes, a navy blue ring round its shoulder, four square furnace vents with dark slats glowing orange in chunky grey frames on navy plates, four yellow and grey workshop crane arms with hooks on grey ribs between the vents, a grey octagonal hub with a bolted hatch plate on top above a ring of brown gear teeth, a sixteen-sided grey skirt with chunky grey, navy and yellow feet, dark pipes ending in small round cyan lamps, and on the front a chunky grey steel porch with chamfered corners, two clamps on its roof and a heavy riveted double door with two round cyan lenses and small cyan light bars), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
