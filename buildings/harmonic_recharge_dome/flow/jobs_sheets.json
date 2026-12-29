@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/harmonic_recharge_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an alien psionic shield battery: a low round drum of polished silver metal with a heavy silver rim, pale grey wall panels engraved with arcs, a dark violet band with a glowing zigzag line above a silver skirt, eight silver ribs over a dark violet trough with glowing violet circuit lines, and a raised silver hub with a glowing violet pool and clusters of glowing violet crystals; wide silver buttresses with glowing violet diamond gems, a front pylon with a violet crystal in a niche and two small spire towers on the flanks), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/harmonic_recharge_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an alien psionic shield battery: a low round drum of polished silver metal with a heavy silver rim, pale grey wall panels engraved with arcs, a dark violet band with a glowing zigzag line above a silver skirt, eight silver ribs over a dark violet trough with glowing violet circuit lines, and a raised silver hub with a glowing violet pool and clusters of glowing violet crystals; wide silver buttresses with glowing violet diamond gems, a front pylon with a violet crystal in a niche and two small spire towers on the flanks), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/harmonic_recharge_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an alien psionic shield battery: a low round drum of polished silver metal with a heavy silver rim, pale grey wall panels engraved with arcs, a dark violet band with a glowing zigzag line above a silver skirt, eight silver ribs over a dark violet trough with glowing violet circuit lines, and a raised silver hub with a glowing violet pool and clusters of glowing violet crystals; wide silver buttresses with glowing violet diamond gems, a front pylon with a violet crystal in a niche and two small spire towers on the flanks), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
