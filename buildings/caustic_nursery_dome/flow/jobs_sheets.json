@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/caustic_nursery_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living insect acid nursery grown from a forest floor: a dome-shaped heap of big round olive-green acid eggs with amber veins, bound together by a web of thick twisting brown roots that run in the seams between the eggs, amber horn thorns standing on the roots, ribs of dark teal and purple chitin slabs climbing the dome from the ground, small bright glowing green sacs in the gaps, heaps of tiny yellow eggs, amber translucent insect wings sticking out near the top, a dark cave with a chitin hood and horn claws glowing green inside, and roots sprawling outward over the ground), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/caustic_nursery_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living insect acid nursery grown from a forest floor: a dome-shaped heap of big round olive-green acid eggs with amber veins, bound together by a web of thick twisting brown roots that run in the seams between the eggs, amber horn thorns standing on the roots, ribs of dark teal and purple chitin slabs climbing the dome from the ground, small bright glowing green sacs in the gaps, heaps of tiny yellow eggs, amber translucent insect wings sticking out near the top, a dark cave with a chitin hood and horn claws glowing green inside, and roots sprawling outward over the ground), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/caustic_nursery_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living insect acid nursery grown from a forest floor: a dome-shaped heap of big round olive-green acid eggs with amber veins, bound together by a web of thick twisting brown roots that run in the seams between the eggs, amber horn thorns standing on the roots, ribs of dark teal and purple chitin slabs climbing the dome from the ground, small bright glowing green sacs in the gaps, heaps of tiny yellow eggs, amber translucent insect wings sticking out near the top, a dark cave with a chitin hood and horn claws glowing green inside, and roots sprawling outward over the ground), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
