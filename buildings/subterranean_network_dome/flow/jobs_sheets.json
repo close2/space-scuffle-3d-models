@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/subterranean_network_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (the living hub of an underground tunnel network of an insect-and-forest swarm: a lumpy bark mound pierced by several round and arched tunnel mouths that glow amber-orange deep inside, each framed by a thick dark woody lip; bands of big overlapping dark teal-green and violet chitin scales run over its crest and down its flanks; four big curved striped horns stand at its rim; a cluster of glowing green sacs in woody sockets; a root basin full of bright green slime fed by a spout, with a dark thorn on its rim; thin curled vines, a twisting trunk and thick mossy roots sprawling over the ground), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/subterranean_network_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (the living hub of an underground tunnel network of an insect-and-forest swarm: a lumpy bark mound pierced by several round and arched tunnel mouths that glow amber-orange deep inside, each framed by a thick dark woody lip; bands of big overlapping dark teal-green and violet chitin scales run over its crest and down its flanks; four big curved striped horns stand at its rim; a cluster of glowing green sacs in woody sockets; a root basin full of bright green slime fed by a spout, with a dark thorn on its rim; thin curled vines, a twisting trunk and thick mossy roots sprawling over the ground), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/subterranean_network_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (the living hub of an underground tunnel network of an insect-and-forest swarm: a lumpy bark mound pierced by several round and arched tunnel mouths that glow amber-orange deep inside, each framed by a thick dark woody lip; bands of big overlapping dark teal-green and violet chitin scales run over its crest and down its flanks; four big curved striped horns stand at its rim; a cluster of glowing green sacs in woody sockets; a root basin full of bright green slime fed by a spout, with a dark thorn on its rim; thin curled vines, a twisting trunk and thick mossy roots sprawling over the ground), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
