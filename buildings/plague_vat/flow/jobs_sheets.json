@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/plague_vat/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire plague vat: a huge round cauldron built of near-black charcoal stone blocks and bound with riveted dark iron, brimming with bubbling glowing red liquid; a stepped round stone base with small pointed-arch barred windows glowing red, a bulging belly with a riveted iron hoop, vertical iron straps with pyramid studs and bone-coloured skulls, and a thick stone rim gripped by sixteen iron clamps; four square stone buttress piers wrapped with dark red cloth, each carrying a small crouching winged dark grey stone gargoyle that faces outward; a gabled stone furnace house with a glowing barred arch and a bone skull, dark iron pipes with flanges and valve hand wheels, and iron chains sagging from pier to pier), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/plague_vat/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire plague vat: a huge round cauldron built of near-black charcoal stone blocks and bound with riveted dark iron, brimming with bubbling glowing red liquid; a stepped round stone base with small pointed-arch barred windows glowing red, a bulging belly with a riveted iron hoop, vertical iron straps with pyramid studs and bone-coloured skulls, and a thick stone rim gripped by sixteen iron clamps; four square stone buttress piers wrapped with dark red cloth, each carrying a small crouching winged dark grey stone gargoyle that faces outward; a gabled stone furnace house with a glowing barred arch and a bone skull, dark iron pipes with flanges and valve hand wheels, and iron chains sagging from pier to pier), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/plague_vat/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire plague vat: a huge round cauldron built of near-black charcoal stone blocks and bound with riveted dark iron, brimming with bubbling glowing red liquid; a stepped round stone base with small pointed-arch barred windows glowing red, a bulging belly with a riveted iron hoop, vertical iron straps with pyramid studs and bone-coloured skulls, and a thick stone rim gripped by sixteen iron clamps; four square stone buttress piers wrapped with dark red cloth, each carrying a small crouching winged dark grey stone gargoyle that faces outward; a gabled stone furnace house with a glowing barred arch and a bone skull, dark iron pipes with flanges and valve hand wheels, and iron chains sagging from pier to pier), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
