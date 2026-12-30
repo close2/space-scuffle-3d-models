@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/vampire_keep/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire keep: a tall hall of near-black stone blocks with a steep black slate roof, iron ridge cresting, gables with bone-coloured coping and four thin pointed black spires; a gabled portal with a wooden double door in a bone arch under a big glowing red pointed window, a skull and crossbones in the gable, skulls, bones and red runes; low crenellated wings with a bone corbel band, buttresses with bone obelisks, square corner bastions with dark red banners, pointed windows glowing red and horned beast skulls; crouching winged stone gargoyles; a raised terrace with bone-coloured balustrades reached by two stone stairs, and between the stairs an octagonal two-tier fountain of glowing red blood with gargoyles), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/vampire_keep/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire keep: a tall hall of near-black stone blocks with a steep black slate roof, iron ridge cresting, gables with bone-coloured coping and four thin pointed black spires; a gabled portal with a wooden double door in a bone arch under a big glowing red pointed window, a skull and crossbones in the gable, skulls, bones and red runes; low crenellated wings with a bone corbel band, buttresses with bone obelisks, square corner bastions with dark red banners, pointed windows glowing red and horned beast skulls; crouching winged stone gargoyles; a raised terrace with bone-coloured balustrades reached by two stone stairs, and between the stairs an octagonal two-tier fountain of glowing red blood with gargoyles), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/vampire_keep/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire keep: a tall hall of near-black stone blocks with a steep black slate roof, iron ridge cresting, gables with bone-coloured coping and four thin pointed black spires; a gabled portal with a wooden double door in a bone arch under a big glowing red pointed window, a skull and crossbones in the gable, skulls, bones and red runes; low crenellated wings with a bone corbel band, buttresses with bone obelisks, square corner bastions with dark red banners, pointed windows glowing red and horned beast skulls; crouching winged stone gargoyles; a raised terrace with bone-coloured balustrades reached by two stone stairs, and between the stairs an octagonal two-tier fountain of glowing red blood with gargoyles), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
