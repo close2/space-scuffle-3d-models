@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/metamorphic_chamber_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic insect-hive gestation organ: a squat lumpy dome of bulging dark green lobes covered in turtle-shell scale plates, held in a cage of heavy brown bone-like wooden struts that stand on clawed feet; glowing green sacs sit in the lower joints of the cage and tan horn spikes on the upper joints; the lower lobes are fat rolls with small dark pores; the top is a cap of scale plates whose central plates are lit warm amber-orange from glowing seams; on the front a shield of iridescent blue-green chitin plates with copper rims and a spined chitin arm ending in a horn claw, clusters of small tan eggs with glowing green specks, green slime drips and brown roots at the ground), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/metamorphic_chamber_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic insect-hive gestation organ: a squat lumpy dome of bulging dark green lobes covered in turtle-shell scale plates, held in a cage of heavy brown bone-like wooden struts that stand on clawed feet; glowing green sacs sit in the lower joints of the cage and tan horn spikes on the upper joints; the lower lobes are fat rolls with small dark pores; the top is a cap of scale plates whose central plates are lit warm amber-orange from glowing seams; on the front a shield of iridescent blue-green chitin plates with copper rims and a spined chitin arm ending in a horn claw, clusters of small tan eggs with glowing green specks, green slime drips and brown roots at the ground), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/metamorphic_chamber_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic insect-hive gestation organ: a squat lumpy dome of bulging dark green lobes covered in turtle-shell scale plates, held in a cage of heavy brown bone-like wooden struts that stand on clawed feet; glowing green sacs sit in the lower joints of the cage and tan horn spikes on the upper joints; the lower lobes are fat rolls with small dark pores; the top is a cap of scale plates whose central plates are lit warm amber-orange from glowing seams; on the front a shield of iridescent blue-green chitin plates with copper rims and a spined chitin arm ending in a horn claw, clusters of small tan eggs with glowing green specks, green slime drips and brown roots at the ground), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
