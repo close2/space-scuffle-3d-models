@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/spore_vent_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic alien gas extractor grown by an insect-and-forest swarm: a squat woody funnel of dark brown bark with a wide open mouth and a wavy rolled lip, the inside of the mouth lined with olive green slime webs over a dark throat, a fluted neck dotted with small glowing amber pores, a heavy skirt of twisting brown roots spreading over the ground, clusters of overlapping dark green and violet chitin plates on the flanks with pale horn claws under them, round glowing green sacs in woody sockets, lumpy olive green egg sacs and green slime between the roots), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/spore_vent_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic alien gas extractor grown by an insect-and-forest swarm: a squat woody funnel of dark brown bark with a wide open mouth and a wavy rolled lip, the inside of the mouth lined with olive green slime webs over a dark throat, a fluted neck dotted with small glowing amber pores, a heavy skirt of twisting brown roots spreading over the ground, clusters of overlapping dark green and violet chitin plates on the flanks with pale horn claws under them, round glowing green sacs in woody sockets, lumpy olive green egg sacs and green slime between the roots), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/spore_vent_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic alien gas extractor grown by an insect-and-forest swarm: a squat woody funnel of dark brown bark with a wide open mouth and a wavy rolled lip, the inside of the mouth lined with olive green slime webs over a dark throat, a fluted neck dotted with small glowing amber pores, a heavy skirt of twisting brown roots spreading over the ground, clusters of overlapping dark green and violet chitin plates on the flanks with pale horn claws under them, round glowing green sacs in woody sockets, lumpy olive green egg sacs and green slime between the roots), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
