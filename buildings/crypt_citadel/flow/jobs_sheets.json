@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/crypt_citadel/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire citadel: a square crenellated curtain wall of near-black stone blocks with bone spikes and a band of small skulls along the top, square corner bastions with dark red banners and crouching winged stone gargoyles, a gate with an iron portcullis in a bone arch under a giant skull and ribcage between two pillars that carry robed winged statues; inside, three black gothic chapels with slate roofs, paired thin pointed black spires with bone pinnacles, pointed windows and round rose windows glowing red, and an arcaded cloister; in the middle an open paved courtyard with a large glowing red crystal held in a claw of bone talons on a stepped plinth, and two fire bowls), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/crypt_citadel/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire citadel: a square crenellated curtain wall of near-black stone blocks with bone spikes and a band of small skulls along the top, square corner bastions with dark red banners and crouching winged stone gargoyles, a gate with an iron portcullis in a bone arch under a giant skull and ribcage between two pillars that carry robed winged statues; inside, three black gothic chapels with slate roofs, paired thin pointed black spires with bone pinnacles, pointed windows and round rose windows glowing red, and an arcaded cloister; in the middle an open paved courtyard with a large glowing red crystal held in a claw of bone talons on a stepped plinth, and two fire bowls), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/crypt_citadel/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire citadel: a square crenellated curtain wall of near-black stone blocks with bone spikes and a band of small skulls along the top, square corner bastions with dark red banners and crouching winged stone gargoyles, a gate with an iron portcullis in a bone arch under a giant skull and ribcage between two pillars that carry robed winged statues; inside, three black gothic chapels with slate roofs, paired thin pointed black spires with bone pinnacles, pointed windows and round rose windows glowing red, and an arcaded cloister; in the middle an open paved courtyard with a large glowing red crystal held in a claw of bone talons on a stepped plinth, and two fire bowls), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
