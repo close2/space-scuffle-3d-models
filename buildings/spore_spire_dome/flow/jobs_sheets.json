@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/spore_spire_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living anti-air spore launcher grown by an insect-and-forest swarm: a fat, lobed, olive green fungus cap like a huge puffball on a short fluted olive-brown woody stalk that stands in a skirt of thick twisting roots; the cap is dotted with glowing oval amber spore pores and has a small puckered mouth at its very top; round the rim of the cap runs a band of dark maroon and teal chitin slabs with round glowing green sacs between them, stacks of overlapping dark chitin scales climb the cap and lie on the foot of the stalk, curved bone-brown horns with chitin cuffs stand on the shoulder of the cap, and fat ribbed olive grubs lie between the roots), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/spore_spire_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living anti-air spore launcher grown by an insect-and-forest swarm: a fat, lobed, olive green fungus cap like a huge puffball on a short fluted olive-brown woody stalk that stands in a skirt of thick twisting roots; the cap is dotted with glowing oval amber spore pores and has a small puckered mouth at its very top; round the rim of the cap runs a band of dark maroon and teal chitin slabs with round glowing green sacs between them, stacks of overlapping dark chitin scales climb the cap and lie on the foot of the stalk, curved bone-brown horns with chitin cuffs stand on the shoulder of the cap, and fat ribbed olive grubs lie between the roots), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/spore_spire_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living anti-air spore launcher grown by an insect-and-forest swarm: a fat, lobed, olive green fungus cap like a huge puffball on a short fluted olive-brown woody stalk that stands in a skirt of thick twisting roots; the cap is dotted with glowing oval amber spore pores and has a small puckered mouth at its very top; round the rim of the cap runs a band of dark maroon and teal chitin slabs with round glowing green sacs between them, stacks of overlapping dark chitin scales climb the cap and lie on the foot of the stalk, curved bone-brown horns with chitin cuffs stand on the shoulder of the cap, and fat ribbed olive grubs lie between the roots), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
