@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/thorn_lasher_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic alien defence growth of an insect-and-forest swarm: a low mound of overlapping dark teal and violet chitin shield scales, wrapped in thick twisting brown roots with moss, pale horn thorns on the roots, round glowing green sacs in woody sockets, a root face with two glowing amber eyes and pale fangs, small olive egg clusters and green slime drips; out of its top grows a thick mossy green tentacle that coils once and arches overhead, armoured with dark teal and violet chitin plates on its upper side, studded with pale thorns, and ending in a long curved ivory bone spine), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/thorn_lasher_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic alien defence growth of an insect-and-forest swarm: a low mound of overlapping dark teal and violet chitin shield scales, wrapped in thick twisting brown roots with moss, pale horn thorns on the roots, round glowing green sacs in woody sockets, a root face with two glowing amber eyes and pale fangs, small olive egg clusters and green slime drips; out of its top grows a thick mossy green tentacle that coils once and arches overhead, armoured with dark teal and violet chitin plates on its upper side, studded with pale thorns, and ending in a long curved ivory bone spine), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/thorn_lasher_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic alien defence growth of an insect-and-forest swarm: a low mound of overlapping dark teal and violet chitin shield scales, wrapped in thick twisting brown roots with moss, pale horn thorns on the roots, round glowing green sacs in woody sockets, a root face with two glowing amber eyes and pale fangs, small olive egg clusters and green slime drips; out of its top grows a thick mossy green tentacle that coils once and arches overhead, armoured with dark teal and violet chitin plates on its upper side, studded with pale thorns, and ending in a long curved ivory bone spine), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
