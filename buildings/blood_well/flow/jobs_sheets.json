@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/blood_well/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire blood well: a low, wide round well of near-black charcoal stone blocks around a glowing swirling pool of red blood; a stepped plinth, a wall with pointed-arch panels each holding a bone-coloured horned skull with bat wings, and a wide flat rim with glowing red runes and small steel spikes; four square buttress piers with bone-coloured feet, and on each pier a crouching winged dark grey stone gargoyle with glowing red eyes facing the pool and gripping rusty iron chains that sag across the blood; between the piers four stone clamps wrapped with a dark red cloth band, each with a snarling gargoyle-head spout), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/blood_well/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire blood well: a low, wide round well of near-black charcoal stone blocks around a glowing swirling pool of red blood; a stepped plinth, a wall with pointed-arch panels each holding a bone-coloured horned skull with bat wings, and a wide flat rim with glowing red runes and small steel spikes; four square buttress piers with bone-coloured feet, and on each pier a crouching winged dark grey stone gargoyle with glowing red eyes facing the pool and gripping rusty iron chains that sag across the blood; between the piers four stone clamps wrapped with a dark red cloth band, each with a snarling gargoyle-head spout), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/blood_well/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire blood well: a low, wide round well of near-black charcoal stone blocks around a glowing swirling pool of red blood; a stepped plinth, a wall with pointed-arch panels each holding a bone-coloured horned skull with bat wings, and a wide flat rim with glowing red runes and small steel spikes; four square buttress piers with bone-coloured feet, and on each pier a crouching winged dark grey stone gargoyle with glowing red eyes facing the pool and gripping rusty iron chains that sag across the blood; between the piers four stone clamps wrapped with a dark red cloth band, each with a snarling gargoyle-head spout), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
