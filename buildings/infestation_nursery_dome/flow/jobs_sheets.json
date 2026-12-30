@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/infestation_nursery_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic alien spore nursery of an insect-and-forest swarm: a low lumpy olive-brown mound of four lobes whose skin is a net of darker cells, with a wide crater on top: a thick pale olive segmented lip round a dark shaft, in a bowl whose ribbed inner wall glows green and rises to a hood at the back; bands of jagged overlapping dark teal and violet chitin plates with rust-orange edges run down the seams between the lobes and stand round the crater; round glowing green sacs, pale warty pods and small amber beads sit in the lobes; a segmented root ring with pale horn claws grips the ground; horn thorns stick out of the sides; green slime drips), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/infestation_nursery_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic alien spore nursery of an insect-and-forest swarm: a low lumpy olive-brown mound of four lobes whose skin is a net of darker cells, with a wide crater on top: a thick pale olive segmented lip round a dark shaft, in a bowl whose ribbed inner wall glows green and rises to a hood at the back; bands of jagged overlapping dark teal and violet chitin plates with rust-orange edges run down the seams between the lobes and stand round the crater; round glowing green sacs, pale warty pods and small amber beads sit in the lobes; a segmented root ring with pale horn claws grips the ground; horn thorns stick out of the sides; green slime drips), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/infestation_nursery_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic alien spore nursery of an insect-and-forest swarm: a low lumpy olive-brown mound of four lobes whose skin is a net of darker cells, with a wide crater on top: a thick pale olive segmented lip round a dark shaft, in a bowl whose ribbed inner wall glows green and rises to a hood at the back; bands of jagged overlapping dark teal and violet chitin plates with rust-orange edges run down the seams between the lobes and stand round the crater; round glowing green sacs, pale warty pods and small amber beads sit in the lobes; a segmented root ring with pale horn claws grips the ground; horn thorns stick out of the sides; green slime drips), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
