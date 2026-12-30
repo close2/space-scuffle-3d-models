@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/primal_world_tree_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a huge primal tree, the living apex base of an insect-and-forest faction: a massive trunk of twisted brown bark strands on thick forking roots, a dark cave mouth between two roots, a crown of rosettes of large pointed green leaves on short thick branches, lumpy orange honeycomb amber combs dripping below the leaves, two hollow wooden knot spouts pouring green slime, groups of angular overlapping dark green and purple chitin plates on the trunk, glowing green sacs on the bark and two pale olive grubs), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/primal_world_tree_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a huge primal tree, the living apex base of an insect-and-forest faction: a massive trunk of twisted brown bark strands on thick forking roots, a dark cave mouth between two roots, a crown of rosettes of large pointed green leaves on short thick branches, lumpy orange honeycomb amber combs dripping below the leaves, two hollow wooden knot spouts pouring green slime, groups of angular overlapping dark green and purple chitin plates on the trunk, glowing green sacs on the bark and two pale olive grubs), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/primal_world_tree_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a huge primal tree, the living apex base of an insect-and-forest faction: a massive trunk of twisted brown bark strands on thick forking roots, a dark cave mouth between two roots, a crown of rosettes of large pointed green leaves on short thick branches, lumpy orange honeycomb amber combs dripping below the leaves, two hollow wooden knot spouts pouring green slime, groups of angular overlapping dark green and purple chitin plates on the trunk, glowing green sacs on the bark and two pale olive grubs), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
