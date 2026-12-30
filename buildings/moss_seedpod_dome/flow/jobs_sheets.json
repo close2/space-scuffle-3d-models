@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/moss_seedpod_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a small living seed bulb grown by an insect-and-forest swarm: a round, lobed dark green seed pod standing on a spray of thin twisting brown roots, with dark violet and teal chitin shields lying on its upper half, orange amber resin running out under the shields, a crown of pointed green and red-brown bud scales round a glowing green top, one large glowing green sac in a woody socket on its flank, a few small glowing green sacs, cushions of bright moss on its shoulders, small leaf tufts and brown vines climbing over the pod), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/moss_seedpod_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a small living seed bulb grown by an insect-and-forest swarm: a round, lobed dark green seed pod standing on a spray of thin twisting brown roots, with dark violet and teal chitin shields lying on its upper half, orange amber resin running out under the shields, a crown of pointed green and red-brown bud scales round a glowing green top, one large glowing green sac in a woody socket on its flank, a few small glowing green sacs, cushions of bright moss on its shoulders, small leaf tufts and brown vines climbing over the pod), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/moss_seedpod_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a small living seed bulb grown by an insect-and-forest swarm: a round, lobed dark green seed pod standing on a spray of thin twisting brown roots, with dark violet and teal chitin shields lying on its upper half, orange amber resin running out under the shields, a crown of pointed green and red-brown bud scales round a glowing green top, one large glowing green sac in a woody socket on its flank, a few small glowing green sacs, cushions of bright moss on its shoulders, small leaf tufts and brown vines climbing over the pod), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
