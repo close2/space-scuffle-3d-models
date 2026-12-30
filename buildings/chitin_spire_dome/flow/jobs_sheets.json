@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/chitin_spire_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living spire grown by an insect-and-forest swarm, in which its flying creatures mature: a tall twisted trunk of dark brown wood, like several thick stems wound round each other, tapering upward and ending in a pale bone-brown horn hooked to one side, standing in a skirt of thick twisting roots with two sawn-off root stumps; a sash of large overlapping dark chitin plates winds down the spire, a tail of overlapping chitin plates runs down one side to a point on the ground and a hood of chitin plates covers a dark burrow hole at the foot; glowing green sacs sit sunk in the wood, amber knothole eyes and rows of small amber dots glow on the trunk, and brown thorns stand up along it), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/chitin_spire_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living spire grown by an insect-and-forest swarm, in which its flying creatures mature: a tall twisted trunk of dark brown wood, like several thick stems wound round each other, tapering upward and ending in a pale bone-brown horn hooked to one side, standing in a skirt of thick twisting roots with two sawn-off root stumps; a sash of large overlapping dark chitin plates winds down the spire, a tail of overlapping chitin plates runs down one side to a point on the ground and a hood of chitin plates covers a dark burrow hole at the foot; glowing green sacs sit sunk in the wood, amber knothole eyes and rows of small amber dots glow on the trunk, and brown thorns stand up along it), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/chitin_spire_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living spire grown by an insect-and-forest swarm, in which its flying creatures mature: a tall twisted trunk of dark brown wood, like several thick stems wound round each other, tapering upward and ending in a pale bone-brown horn hooked to one side, standing in a skirt of thick twisting roots with two sawn-off root stumps; a sash of large overlapping dark chitin plates winds down the spire, a tail of overlapping chitin plates runs down one side to a point on the ground and a hood of chitin plates covers a dark burrow hole at the foot; glowing green sacs sit sunk in the wood, amber knothole eyes and rows of small amber dots glow on the trunk, and brown thorns stand up along it), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
