@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/canopy_grove_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a squat, very thick mutated living tree, the upgraded main base of an insect-and-forest faction: a wide flaring root base of dark brown furrowed bark with heavy forking roots, a dark cave mouth framed by gnarled roots with dark claws and pale fangs, a thick belt of glowing translucent orange-amber honey blobs round the trunk, above it a short trunk and stubby branches carrying a broad flat canopy of large dark green lobed leaves; on the base sit shields of overlapping angular iridescent green-violet chitin scales, golden honeycomb grilles, hollow wooden pipe stubs and clusters of glowing green sacs), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/canopy_grove_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a squat, very thick mutated living tree, the upgraded main base of an insect-and-forest faction: a wide flaring root base of dark brown furrowed bark with heavy forking roots, a dark cave mouth framed by gnarled roots with dark claws and pale fangs, a thick belt of glowing translucent orange-amber honey blobs round the trunk, above it a short trunk and stubby branches carrying a broad flat canopy of large dark green lobed leaves; on the base sit shields of overlapping angular iridescent green-violet chitin scales, golden honeycomb grilles, hollow wooden pipe stubs and clusters of glowing green sacs), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/canopy_grove_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a squat, very thick mutated living tree, the upgraded main base of an insect-and-forest faction: a wide flaring root base of dark brown furrowed bark with heavy forking roots, a dark cave mouth framed by gnarled roots with dark claws and pale fangs, a thick belt of glowing translucent orange-amber honey blobs round the trunk, above it a short trunk and stubby branches carrying a broad flat canopy of large dark green lobed leaves; on the base sit shields of overlapping angular iridescent green-violet chitin scales, golden honeycomb grilles, hollow wooden pipe stubs and clusters of glowing green sacs), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
