@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/bone_turret/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic undead bone turret: a tall narrow waisted tower made of a cage of yellowed long bones with knobby joints around a glowing red core, standing on a round stepped plinth of near-black charcoal stone with twelve buttress blocks, each with a small bone set into it; pointed bone arches over glowing red windows with runes at the bottom, a dark iron band with studs, a spiral chain of vertebrae with curved ribs wrapped round the middle, a slanting studded iron band, a fine bone lattice under a dark iron crown ring, big curved bone horns jutting outward in three rings, and a crown of ten tall curved bone claws around a glowing red cup), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/bone_turret/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic undead bone turret: a tall narrow waisted tower made of a cage of yellowed long bones with knobby joints around a glowing red core, standing on a round stepped plinth of near-black charcoal stone with twelve buttress blocks, each with a small bone set into it; pointed bone arches over glowing red windows with runes at the bottom, a dark iron band with studs, a spiral chain of vertebrae with curved ribs wrapped round the middle, a slanting studded iron band, a fine bone lattice under a dark iron crown ring, big curved bone horns jutting outward in three rings, and a crown of ten tall curved bone claws around a glowing red cup), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/bone_turret/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic undead bone turret: a tall narrow waisted tower made of a cage of yellowed long bones with knobby joints around a glowing red core, standing on a round stepped plinth of near-black charcoal stone with twelve buttress blocks, each with a small bone set into it; pointed bone arches over glowing red windows with runes at the bottom, a dark iron band with studs, a spiral chain of vertebrae with curved ribs wrapped round the middle, a slanting studded iron band, a fine bone lattice under a dark iron crown ring, big curved bone horns jutting outward in three rings, and a crown of ten tall curved bone claws around a glowing red cup), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
