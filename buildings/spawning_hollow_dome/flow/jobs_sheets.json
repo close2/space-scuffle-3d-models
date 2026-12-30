@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/spawning_hollow_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living insect breeding hollow grown from a forest floor: a low, wide, lumpy ring mound of dark bark and moss woven from thick twisting roots, open on top onto a deep hollow that holds a glowing swirling amber pool; the back wall is higher and overhangs the pool, the front lip is low and clad in two rows of dark maroon and teal chitin plates with glowing green seams; a cluster of big overlapping iridescent chitin shield plates at one side, horn claws and woody spikes hooking over the opening, round glowing green sacs set in the wall, small amber gems, ribbed olive pods at the foot and many roots sprawling outward over the ground), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/spawning_hollow_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living insect breeding hollow grown from a forest floor: a low, wide, lumpy ring mound of dark bark and moss woven from thick twisting roots, open on top onto a deep hollow that holds a glowing swirling amber pool; the back wall is higher and overhangs the pool, the front lip is low and clad in two rows of dark maroon and teal chitin plates with glowing green seams; a cluster of big overlapping iridescent chitin shield plates at one side, horn claws and woody spikes hooking over the opening, round glowing green sacs set in the wall, small amber gems, ribbed olive pods at the foot and many roots sprawling outward over the ground), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/spawning_hollow_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living insect breeding hollow grown from a forest floor: a low, wide, lumpy ring mound of dark bark and moss woven from thick twisting roots, open on top onto a deep hollow that holds a glowing swirling amber pool; the back wall is higher and overhangs the pool, the front lip is low and clad in two rows of dark maroon and teal chitin plates with glowing green seams; a cluster of big overlapping iridescent chitin shield plates at one side, horn claws and woody spikes hooking over the opening, round glowing green sacs set in the wall, small amber gems, ribbed olive pods at the foot and many roots sprawling outward over the ground), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
