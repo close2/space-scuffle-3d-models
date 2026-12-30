@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/gargoyle_perch/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a tall narrow square gothic watch tower of a vampire coven, of near-black blue-grey stone blocks: a wider base storey with sloped buttresses, small red glowing slit windows and a wooden door in an arch of bones under a skull; a terrace with a bone-coloured balustrade and a dark grey stone gargoyle with raised bat wings crouching on a pedestal at each corner; a tapering shaft with corner piers carrying glowing red runes, red glowing pointed windows, a small wooden balcony with an iron railing, black iron cages hanging from brackets and a bone-coloured string course; a bone-coloured cornice with skulls, bat wings and iron corner spikes; a low dark slate roof with bone ribs, and on top four black iron claws holding a tall glowing red crystal), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/gargoyle_perch/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a tall narrow square gothic watch tower of a vampire coven, of near-black blue-grey stone blocks: a wider base storey with sloped buttresses, small red glowing slit windows and a wooden door in an arch of bones under a skull; a terrace with a bone-coloured balustrade and a dark grey stone gargoyle with raised bat wings crouching on a pedestal at each corner; a tapering shaft with corner piers carrying glowing red runes, red glowing pointed windows, a small wooden balcony with an iron railing, black iron cages hanging from brackets and a bone-coloured string course; a bone-coloured cornice with skulls, bat wings and iron corner spikes; a low dark slate roof with bone ribs, and on top four black iron claws holding a tall glowing red crystal), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/gargoyle_perch/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a tall narrow square gothic watch tower of a vampire coven, of near-black blue-grey stone blocks: a wider base storey with sloped buttresses, small red glowing slit windows and a wooden door in an arch of bones under a skull; a terrace with a bone-coloured balustrade and a dark grey stone gargoyle with raised bat wings crouching on a pedestal at each corner; a tapering shaft with corner piers carrying glowing red runes, red glowing pointed windows, a small wooden balcony with an iron railing, black iron cages hanging from brackets and a bone-coloured string course; a bone-coloured cornice with skulls, bat wings and iron corner spikes; a low dark slate roof with bone ribs, and on top four black iron claws holding a tall glowing red crystal), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
