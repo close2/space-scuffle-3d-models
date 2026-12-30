@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/tunnel_maw_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic tunnel exit of an insect-and-forest swarm: a tall twisted brown tree stump that has burst out of the soil, its top a wide round maw with a heavy knuckled bark lip set with pale curved horn fangs round a deep ribbed shaft that is dark maroon near the lip and glows amber deep down; forked bare antler branches stand round the back of the lip; twisting bark ridges run down the trunk into a skirt of thick forking roots; dark iridescent chitin shells lie between the roots and in a column on one flank; clusters of round glowing green sacs; a glowing amber crack down the front; shelf fungi, small pale green mushrooms, moss and dripping green slime), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/tunnel_maw_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic tunnel exit of an insect-and-forest swarm: a tall twisted brown tree stump that has burst out of the soil, its top a wide round maw with a heavy knuckled bark lip set with pale curved horn fangs round a deep ribbed shaft that is dark maroon near the lip and glows amber deep down; forked bare antler branches stand round the back of the lip; twisting bark ridges run down the trunk into a skirt of thick forking roots; dark iridescent chitin shells lie between the roots and in a column on one flank; clusters of round glowing green sacs; a glowing amber crack down the front; shelf fungi, small pale green mushrooms, moss and dripping green slime), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/tunnel_maw_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an organic tunnel exit of an insect-and-forest swarm: a tall twisted brown tree stump that has burst out of the soil, its top a wide round maw with a heavy knuckled bark lip set with pale curved horn fangs round a deep ribbed shaft that is dark maroon near the lip and glows amber deep down; forked bare antler branches stand round the back of the lip; twisting bark ridges run down the trunk into a skirt of thick forking roots; dark iridescent chitin shells lie between the roots and in a column on one flank; clusters of round glowing green sacs; a glowing amber crack down the front; shelf fungi, small pale green mushrooms, moss and dripping green slime), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
