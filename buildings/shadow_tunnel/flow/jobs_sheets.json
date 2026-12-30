@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/shadow_tunnel/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire gate wall standing on a square of dark flagstones: a great round arch of near-black charcoal stone blocks on two square piers, its outer ring bristling with long dark iron spikes, a recessed band of pale bone skulls and bones round the arch with a large fanged skull on a keystone plate, an inner ring of voussoirs and jambs with small glowing red runes, short wing walls with tattered dark red cloth and iron chains, square corner towers crowned with iron spikes, and winged dark grey stone gargoyles crouching on stone pedestals in front of the jambs; the arch opening is filled with a glowing swirl of red and black), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/shadow_tunnel/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire gate wall standing on a square of dark flagstones: a great round arch of near-black charcoal stone blocks on two square piers, its outer ring bristling with long dark iron spikes, a recessed band of pale bone skulls and bones round the arch with a large fanged skull on a keystone plate, an inner ring of voussoirs and jambs with small glowing red runes, short wing walls with tattered dark red cloth and iron chains, square corner towers crowned with iron spikes, and winged dark grey stone gargoyles crouching on stone pedestals in front of the jambs; the arch opening is filled with a glowing swirl of red and black), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/shadow_tunnel/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a gothic vampire gate wall standing on a square of dark flagstones: a great round arch of near-black charcoal stone blocks on two square piers, its outer ring bristling with long dark iron spikes, a recessed band of pale bone skulls and bones round the arch with a large fanged skull on a keystone plate, an inner ring of voussoirs and jambs with small glowing red runes, short wing walls with tattered dark red cloth and iron chains, square corner towers crowned with iron spikes, and winged dark grey stone gargoyles crouching on stone pedestals in front of the jambs; the arch opening is filled with a glowing swirl of red and black), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
