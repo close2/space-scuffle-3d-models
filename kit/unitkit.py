@@ -596,6 +596,25 @@ def leg_vertices(ob):
     idx = {g.index for g in ob.vertex_groups if g.name.startswith(LIMB_BONES)} if LIMB_BONES else set()
     return [any(g.group in idx for g in v.groups) for v in ob.data.vertices]
 
+REF_MEDIAN = 0.22  # a reference view whose median brightness is below this is lifted, so Flow can read its shapes
+
+def lift_dark(im):
+    """Brightens a dark reference render with a gamma curve (hues kept) until the model's median brightness is
+    REF_MEDIAN. Dark models otherwise reach Flow as near-black silhouettes. The paint's colours come from the
+    artwork Flow is given, not from this picture, so the lift does not make the result paler by itself."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(im).astype(np.float32) / 255.0
+    inside = a[..., 3] > 0.5
+    if not inside.any():
+        return im
+    med = float(np.median(a[..., :3].max(axis=2)[inside]))
+    if med <= 0.0 or med >= REF_MEDIAN:
+        return im
+    g = max(0.35, np.log(REF_MEDIAN) / np.log(max(med, 1e-3)))
+    a[..., :3] = a[..., :3] ** g
+    return Image.fromarray((a * 255.0 + 0.5).astype(np.uint8), 'RGBA')
+
 def render_refviews(ob, cam):
     """Flat renders of the rest pose on #808080, the pictures Flow is asked to repaint."""
     from PIL import Image
@@ -620,6 +639,7 @@ def render_refviews(ob, cam):
         bpy.ops.render.render(write_still=True)
         im = Image.open(path).convert('RGBA')
         im.getchannel('A').point(lambda a: 255 if a > 127 else 0).save(os.path.join(OUT, 'paint', 'mask_%s.png' % name))
+        im = lift_dark(im)
         bg = Image.new('RGBA', im.size, (128, 128, 128, 255))
         bg.alpha_composite(im)
         bg.convert('RGB').save(os.path.join(OUT, 'paint', 'ref_%s.png' % name))
