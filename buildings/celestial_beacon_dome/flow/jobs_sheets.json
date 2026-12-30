@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/celestial_beacon_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an alien psionic starlight beacon: a tall tapering column of polished silver metal with dark violet panels that carry thin glowing circuit lines and diamonds, on a round stepped base of three silver tiers with dark arcade walls and violet gems, clasped by heavy curved silver fins with angular feet and violet crystals, a small arched shrine with a glowing door; on top a round platform with two arms carrying antenna pods and a cradle with two crescent horns holding a large upright silver ring with heavy clamp blocks, filled by a glowing violet disc with a star-shaped crystal floating in front of it), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/celestial_beacon_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an alien psionic starlight beacon: a tall tapering column of polished silver metal with dark violet panels that carry thin glowing circuit lines and diamonds, on a round stepped base of three silver tiers with dark arcade walls and violet gems, clasped by heavy curved silver fins with angular feet and violet crystals, a small arched shrine with a glowing door; on top a round platform with two arms carrying antenna pods and a cradle with two crescent horns holding a large upright silver ring with heavy clamp blocks, filled by a glowing violet disc with a star-shaped crystal floating in front of it), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/celestial_beacon_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (an alien psionic starlight beacon: a tall tapering column of polished silver metal with dark violet panels that carry thin glowing circuit lines and diamonds, on a round stepped base of three silver tiers with dark arcade walls and violet gems, clasped by heavy curved silver fins with angular feet and violet crystals, a small arched shrine with a glowing door; on top a round platform with two arms carrying antenna pods and a cradle with two crescent horns holding a large upright silver ring with heavy clamp blocks, filled by a glowing violet disc with a star-shaped crystal floating in front of it), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
