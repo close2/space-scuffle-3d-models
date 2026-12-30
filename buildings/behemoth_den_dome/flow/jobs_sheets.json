@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/behemoth_den_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a cavernous living den of an insect-and-forest swarm: a low lumpy mound shingled with big jagged overlapping slabs of warm brown bark; at one side a deep cave tunnel glowing orange inside under two arches of four huge crossed ivory bone tusks that stand in crowns of bark splinters; segmented dark teal-green chitin limbs with claws beside the tusk feet; clusters of round glowing green sacs in woody sockets on the top, the flank and at the feet; a column of olive-green bracket fungi down one flank; green slime drips and a slime puddle; thick mossy roots sprawling over the ground), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/behemoth_den_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a cavernous living den of an insect-and-forest swarm: a low lumpy mound shingled with big jagged overlapping slabs of warm brown bark; at one side a deep cave tunnel glowing orange inside under two arches of four huge crossed ivory bone tusks that stand in crowns of bark splinters; segmented dark teal-green chitin limbs with claws beside the tusk feet; clusters of round glowing green sacs in woody sockets on the top, the flank and at the feet; a column of olive-green bracket fungi down one flank; green slime drips and a slime puddle; thick mossy roots sprawling over the ground), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/behemoth_den_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a cavernous living den of an insect-and-forest swarm: a low lumpy mound shingled with big jagged overlapping slabs of warm brown bark; at one side a deep cave tunnel glowing orange inside under two arches of four huge crossed ivory bone tusks that stand in crowns of bark splinters; segmented dark teal-green chitin limbs with claws beside the tusk feet; clusters of round glowing green sacs in woody sockets on the top, the flank and at the feet; a column of olive-green bracket fungi down one flank; green slime drips and a slime puddle; thick mossy roots sprawling over the ground), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
