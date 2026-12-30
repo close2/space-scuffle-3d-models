@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/ancient_tree_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a broad hollow ancient tree stump, the living main base of an insect-and-forest faction: a thick wall of dark brown bark staves with a ragged broken rim of pale split wood and heavy root buttresses, inside it a mound of olive-brown roots with glowing green sacs, a dark green segmented chitin body under a row of large overlapping red-brown chitin plates that runs over the mound down to a dark cave mouth with dark claws and pale fangs in a gap of the wall, orange-brown bracket fungi and glowing amber lumps on the rim, clusters of glowing green sacs between the roots), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/ancient_tree_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a broad hollow ancient tree stump, the living main base of an insect-and-forest faction: a thick wall of dark brown bark staves with a ragged broken rim of pale split wood and heavy root buttresses, inside it a mound of olive-brown roots with glowing green sacs, a dark green segmented chitin body under a row of large overlapping red-brown chitin plates that runs over the mound down to a dark cave mouth with dark claws and pale fangs in a gap of the wall, orange-brown bracket fungi and glowing amber lumps on the rim, clusters of glowing green sacs between the roots), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/ancient_tree_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a broad hollow ancient tree stump, the living main base of an insect-and-forest faction: a thick wall of dark brown bark staves with a ragged broken rim of pale split wood and heavy root buttresses, inside it a mound of olive-brown roots with glowing green sacs, a dark green segmented chitin body under a row of large overlapping red-brown chitin plates that runs over the mound down to a dark cave mouth with dark claws and pale fangs in a gap of the wall, orange-brown bracket fungi and glowing amber lumps on the rim, clusters of glowing green sacs between the roots), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
