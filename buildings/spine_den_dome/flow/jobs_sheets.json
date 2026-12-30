@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/spine_den_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living thorn den of an insect-and-forest swarm: a low lumpy mound under a carapace of overlapping dark teal-green and violet chitin shield plates in rows, with many curved ivory bone spines standing on the upper plates; at one side a big cave mouth glowing amber inside, framed by a fleshy woody lip with amber gems and two fangs, and two serpent-head plates with glowing green eyes above it; on the open side round glowing green sacs in woody sockets, a pod of green cells, a limb armoured with chitin plates ending in claws, a broken woody pipe leaking green slime, lantern sacs on curled stalks, and thick mossy roots sprawling over the ground), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/spine_den_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living thorn den of an insect-and-forest swarm: a low lumpy mound under a carapace of overlapping dark teal-green and violet chitin shield plates in rows, with many curved ivory bone spines standing on the upper plates; at one side a big cave mouth glowing amber inside, framed by a fleshy woody lip with amber gems and two fangs, and two serpent-head plates with glowing green eyes above it; on the open side round glowing green sacs in woody sockets, a pod of green cells, a limb armoured with chitin plates ending in claws, a broken woody pipe leaking green slime, lantern sacs on curled stalks, and thick mossy roots sprawling over the ground), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/spine_den_dome/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a living thorn den of an insect-and-forest swarm: a low lumpy mound under a carapace of overlapping dark teal-green and violet chitin shield plates in rows, with many curved ivory bone spines standing on the upper plates; at one side a big cave mouth glowing amber inside, framed by a fleshy woody lip with amber gems and two fangs, and two serpent-head plates with glowing green eyes above it; on the open side round glowing green sacs in woody sockets, a pod of green cells, a limb armoured with chitin plates ending in claws, a broken woody pipe leaking green slime, lantern sacs on curled stalks, and thick mossy roots sprawling over the ground), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
