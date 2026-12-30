@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/gargoyle_rookery/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a tall square gothic vampire tower of dark red brick with near-black stone trim in three stepped storeys: a wide low base storey with a small gabled door, corner piers with black spike pinnacles and tattered dark red banners, buttress piers and a terrace with black iron spear railings; a tall middle storey with rows of small arched niches glowing red with straw nests on their sills, a stone bat above a stone sword, glowing red runes, stone perches; a smaller top storey with glowing red lancet windows, red cloth drapes and a flat railed roof; huge pale ivory bones with skull-like knuckles leaning against the middle storey like flying buttresses; grey stone winged gargoyles crouching on the perches and on the corners of the terraces and the roof), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/gargoyle_rookery/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a tall square gothic vampire tower of dark red brick with near-black stone trim in three stepped storeys: a wide low base storey with a small gabled door, corner piers with black spike pinnacles and tattered dark red banners, buttress piers and a terrace with black iron spear railings; a tall middle storey with rows of small arched niches glowing red with straw nests on their sills, a stone bat above a stone sword, glowing red runes, stone perches; a smaller top storey with glowing red lancet windows, red cloth drapes and a flat railed roof; huge pale ivory bones with skull-like knuckles leaning against the middle storey like flying buttresses; grey stone winged gargoyles crouching on the perches and on the corners of the terraces and the roof), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/gargoyle_rookery/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a tall square gothic vampire tower of dark red brick with near-black stone trim in three stepped storeys: a wide low base storey with a small gabled door, corner piers with black spike pinnacles and tattered dark red banners, buttress piers and a terrace with black iron spear railings; a tall middle storey with rows of small arched niches glowing red with straw nests on their sills, a stone bat above a stone sword, glowing red runes, stone perches; a smaller top storey with glowing red lancet windows, red cloth drapes and a flat railed roof; huge pale ivory bones with skull-like knuckles leaning against the middle storey like flying buttresses; grey stone winged gargoyles crouching on the perches and on the corners of the terraces and the roof), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
