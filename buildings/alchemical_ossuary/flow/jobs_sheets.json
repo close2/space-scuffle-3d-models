@@ -1,0 +1,20 @@
+{
+ "sheet_side": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/alchemical_ossuary/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a small gothic bone-house chapel of a vampire coven: a nave of near-black blue-grey stone blocks with pointed windows glowing red, a bone-coloured frieze of skulls under the eaves, a steep dark slate roof with iron cresting, small dormers and a wooden table of red potion flasks, a central bell-cote with bone-coloured arches and a bone-ribbed slate spire topped by a bat; a front gable with a deep red-lit pointed doorway inside a dark arch of glowing red runes, crossed bones and skulls, bone columns carrying skulls, stone gargoyles on the corners and gables; stone piers with bone-coloured pointed caps along the flanks, joined to the walls by ribbed bone flying buttresses and by low walls with black iron fences, all on a dark flagstone base), same design, colours, proportions and painting style: an exact side view in profile, the camera level with the body and at a right angle to it, the head or front on the right, facing right. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_top": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/alchemical_ossuary/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a small gothic bone-house chapel of a vampire coven: a nave of near-black blue-grey stone blocks with pointed windows glowing red, a bone-coloured frieze of skulls under the eaves, a steep dark slate roof with iron cresting, small dormers and a wooden table of red potion flasks, a central bell-cote with bone-coloured arches and a bone-ribbed slate spire topped by a bat; a front gable with a deep red-lit pointed doorway inside a dark arch of glowing red runes, crossed bones and skulls, bone columns carrying skulls, stone gargoyles on the corners and gables; stone piers with bone-coloured pointed caps along the flanks, joined to the walls by ribbed bone flying buttresses and by low walls with black iron fences, all on a dark flagstone base), same design, colours, proportions and painting style: an exact top-down view from straight above, the head or front on the right, the body axis horizontal. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ },
+ "sheet_front": {
+  "ref": [
+   "/home/cl/scratch/blender/buildings/alchemical_ossuary/flow/keyframe_grey.png"
+  ],
+  "prompt": "Technical model sheet of exactly this creature or machine (a small gothic bone-house chapel of a vampire coven: a nave of near-black blue-grey stone blocks with pointed windows glowing red, a bone-coloured frieze of skulls under the eaves, a steep dark slate roof with iron cresting, small dormers and a wooden table of red potion flasks, a central bell-cote with bone-coloured arches and a bone-ribbed slate spire topped by a bat; a front gable with a deep red-lit pointed doorway inside a dark arch of glowing red runes, crossed bones and skulls, bone columns carrying skulls, stone gargoyles on the corners and gables; stone piers with bone-coloured pointed caps along the flanks, joined to the walls by ribbed bone flying buttresses and by low walls with black iron fences, all on a dark flagstone base), same design, colours, proportions and painting style: an exact front view, the camera level with the middle of the body, the subject facing the viewer, left and right halves symmetrical. Orthographic projection, no perspective, neutral standing pose, all limbs visible and not hidden behind each other where possible, the whole subject visible and centred, flat even #808080 grey background, no shadow on the ground, no text, no labels."
+ }
+}
