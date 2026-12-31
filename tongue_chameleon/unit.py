@@ -4,6 +4,7 @@ import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import unitkit
 from unitkit import *
+from clipkit import *
 from math import exp
 
 # ------------------------------------------------------------------ palette and materials
@@ -456,6 +457,99 @@ def tongue_seg(axis):
     return seg
 
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES, CAST_FRAMES = 48, 30
+
+def idle(f):
+    """Hovering on the spot, from and to the rest pose: two soft wing beats per loop rippling outward, the body
+    rising on each downstroke, the head turning to one side and back with the jaw working, the tail's coil
+    swaying and tightening."""
+    w = 2 * pi * f / IDLE_FRAMES
+    fk = {
+        'body': (Ry(d(3.0) * osc(2 * w, 0.9)) @ Rx(d(2.5) * sin(w)), (0, 0, -0.08 * sin(2 * w))),
+        'neck': (Rz(d(9) * sin(w)) @ Ry(-d(3.0) * osc(2 * w, 0.4)),),
+        'head': (Rz(d(16) * sin(w)) @ Ry(d(4.0) * osc(2 * w, 0.2)),),
+        'jaw': (Ry(d(9.0) * (0.5 - 0.5 * cos(2 * w))),),
+        'hips': (Rz(d(5.0) * osc(w, 0.6)) @ Ry(d(3.0) * osc(2 * w, 0.4)),),
+        'tongue': (Matrix.Identity(4),),
+    }
+    for i, n in enumerate(TAIL):
+        fk[n] = (Rz(d(4.0 + 0.6 * i) * osc(w, 0.55 * (i + 1))) @ Ry(d(3.0) * osc(2 * w, 0.5 * i + 1.0)),)
+    wings(fk, lambda lag: 15 * osc(2 * w, lag), lambda lag: 11 * osc(2 * w, 1.1 + lag), lambda lag: 10 * osc(2 * w, 2.1))
+    return fk, planted, {'tongue': 1.0, 'tongue_tip': 1.0}
+
+# ------------------------------------------------------------------ Cast: Blinding Cloud
+SPIT = 10.0                         # pose frame at which the glob leaves the mouth
+CLOUD_AT = V((1.95, 0, 0.12))       # where it lands and the cloud spreads
+GLOB_FLIGHT = 6.0                   # frames in the air
+CLOUDC = (0.55, 0.22, 0.02)         # murky orange, against the green of Abduct
+CLOUDP = (0.80, 0.55, 0.15)
+
+def cast(f):
+    """Blinding Cloud: the chameleon rears up with the wings raised high, the neck drawn back and the mouth shut
+    (0-8), then whips neck and head forward and down with the jaw wide open and the wings beating down, spitting
+    a glob in a high arc (release at 10); it hangs there while the cloud spreads on the ground ahead and eases
+    into the rest pose at 30. The tongue stays in the mouth."""
+    def c(keys, lag=0.0):
+        return curve([(0, 0, 's')] + keys + [(CAST_FRAMES, 0, 's')], f - lag)
+    fk = {
+        'body': (Ry(d(c([(8, -15, 's'), (11, 6, 'i'), (18, 3, 's')]))),
+                 (c([(8, -0.16, 's'), (11, 0.10, 'i'), (18, 0.05, 's')]), 0, c([(8, 0.20, 's'), (11, 0.02, 'i'), (18, 0.04, 's')]))),
+        'neck': (Ry(d(c([(8, -20, 's'), (10.5, 12, 'i'), (18, 5, 's')]))),),
+        'head': (Ry(d(c([(8, -18, 's'), (10.5, 14, 'i'), (18, 5, 's')]))),),
+        'jaw': (Ry(d(c([(7, -2, 's'), (10, 34, 'i'), (15, 26, 's'), (22, 4, 's')]))),),
+        'hips': (Ry(d(c([(8, 10, 's'), (12, -8, 'i'), (19, 3, 'o')]))),),
+        'tongue': (Matrix.Identity(4),),
+    }
+    for i, n in enumerate(TAIL):
+        fk[n] = (Ry(d(c([(8, 6, 's'), (12.5, -8, 'i'), (19, 3, 'o')], 0.4 * i))),)
+    wings(fk, lambda lag: c([(8, 34, 's'), (11.5, -24, 'i'), (17, -8, 'o'), (23, 6, 's')]),
+          lambda lag: c([(8.5, 16, 's'), (12, -18, 'i'), (18, -4, 'o')], lag * 3),
+          lambda lag: c([(9, 14, 's'), (12.5, -18, 'i'), (19, 4, 'o')]))
+    return fk, planted, {'tongue': 1.0, 'tongue_tip': 1.0}
+
+_spit = []
+
+def _mouth():
+    arm = bpy.data.objects['tongue_chameleonRig']
+    return arm.pose.bones['tongue'].head.copy()
+
+def spit_glob(perp_, w_):
+    """One blade of the spat glob, flying in an arc from the mouth (where it is at the release) to CLOUD_AT."""
+    def seg(fr):
+        if not _spit:
+            _spit.append(_mouth())
+        u = max(0.0, min(1.0, (fr - (SPIT + 1)) / GLOB_FLIGHT))
+        p = toss(_spit[0], CLOUD_AT, 0.55, u)
+        return p + V((0, perp_[0], perp_[1])) * w_, p - V((0, perp_[0], perp_[1])) * w_
+    return seg
+
+def puff(R, ph, h, rate=2.5):
+    """One arm of the spreading cloud: a spoke turning about the vertical, growing to radius R, its tip h high."""
+    t0 = SPIT + 1 + GLOB_FLIGHT - 0.5
+    def seg(fr):
+        g = max(0.0, min(1.0, (fr - t0) / 5.0))
+        g = 1 - (1 - g) ** 2
+        a = 2 * pi * fr / rate + ph
+        o = V((cos(a), sin(a), 0))
+        return CLOUD_AT + o * R * 0.15 * g, CLOUD_AT + o * R * (0.2 + 0.8 * g) + Z * h * g
+    return seg
+
+def cast_trails():
+    f0 = SPIT + 1
+    t0 = f0 + GLOB_FLIGHT - 0.5
+    out = [dict(seg=lambda fr: (_mouth(), _mouth() + V((0.10 * cos(fr * 4), 0.10 * sin(fr * 4), 0.05))), window=(6.0, f0 + 0.5), reach=1.0,
+                sparks=0.05, fade=2.5)]
+    for a in (0.0, pi / 2):
+        out.append(dict(seg=spit_glob((cos(a), sin(a)), 0.17), window=(f0, f0 + GLOB_FLIGHT), reach=1.0, sparks=0, fade=2.4))
+    out.append(dict(seg=spit_glob((0.7, 0.7), 0.06), window=(f0, f0 + GLOB_FLIGHT), reach=1.0, sparks=0.10, fade=6.0, spark_size=1.3, color=CLOUDP))
+    end = CAST_FRAMES - 2.0
+    out.append(dict(seg=puff(0.95, 0.0, 0.10), window=(t0, end), reach=1.0, sparks=0.30, fade=2.4, spark_size=1.6))
+    out.append(dict(seg=puff(0.95, pi, 0.10), window=(t0, end), reach=1.0, sparks=0, fade=2.4))
+    out.append(dict(seg=puff(0.65, 1.4, 0.45, 2.0), window=(t0, end), reach=1.0, sparks=0.30, fade=2.0, spark_size=1.6))
+    out.append(dict(seg=puff(0.4, 3.0, 0.75, 1.75), window=(t0, end), reach=1.0, sparks=0, fade=1.8, color=CLOUDP))
+    return out
+
 UNIT = dict(
     slug='tongue_chameleon',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/tongue_chameleon_idle.png',
@@ -466,9 +560,12 @@ UNIT = dict(
     limb_bones=('arm', 'f1', 'f2', 'f3'),
     legs=[],
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=3.2),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=(0.25, 1.0, 0.2),
-            trails=[dict(seg=tongue_seg(0), window=(6.5, 12.5), reach=1.0, sparks=0.03),
-                    dict(seg=tongue_seg(1), window=(6.5, 12.5), reach=1.0, sparks=0.0)]),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
+           'Cast': dict(frames=CAST_FRAMES, pose=cast)},
+    fx=[dict(clip='Attack', color=(0.25, 1.0, 0.2),
+             trails=[dict(seg=tongue_seg(0), window=(6.5, 12.5), reach=1.0, sparks=0.03),
+                     dict(seg=tongue_seg(1), window=(6.5, 12.5), reach=1.0, sparks=0.0)]),
+        dict(clip='Cast', color=CLOUDC, trails=cast_trails())],
 )
 run(UNIT, __file__)

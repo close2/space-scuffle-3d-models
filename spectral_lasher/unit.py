@@ -5,6 +5,7 @@ Run: ../kit/unit.sh spectral_lasher nopaint stills quick"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 
 # ------------------------------------------------------------------ a fifth paint view: the back (robe, wing backs)
@@ -722,6 +723,126 @@ FX = dict(clip='Attack', color=FXC,
                   lash_hook(L1 - 0.5, L1 + 2.0, 0.42),
                   lash_in(Z, sparks=0.16), lash_in(Y)])
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES, CAST_FRAMES = 48, 32
+
+def idle(f):
+    """Hovering on the spot, from and to the rest pose: the wraith rises and sinks with one slow wing beat, turns
+    its skull to one side and back with the jaw dropping, the arms drift, the robe's hems sway and every tendril
+    writhes with a wave running down it; once per loop the left hand's fingers curl up and open."""
+    w = 2 * pi * f / IDLE_FRAMES
+    br = 0.5 - 0.5 * cos(w)
+    fk = {
+        'body': (Ry(D(3.0 * osc(w, 0.8))) @ Rz(D(3.0 * sin(w))), (0, 0, 0.11 * sin(w))),
+        'chest': (Ry(D(-3.0 * br)),),
+        'head': (Rz(D(14 * sin(w))) @ Ry(D(4 * osc(2 * w, 0.7))),),
+        'jaw': (Ry(D(12 * (0.5 - 0.5 * cos(2 * w)))),),
+        'hood_tip': (Ry(D(9 * osc(w, 1.9))),),
+        'hem_f': (Ry(D(8 * osc(w, 1.4))),),
+        'hem_b': (Ry(D(10 * osc(w, 1.9))),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.9
+        fk['hem' + sfx] = (Ry(D(8 * osc(w, 1.6 + o))) @ Rx(s * D(5 * br)),)
+        fk['warm' + sfx] = (Rx(s * D(-13 * sin(w))) @ Ry(D(4 * osc(w, 0.6))),)
+        fk['wfore' + sfx] = (Rx(s * D(-9 * osc(w, 0.85))),)
+        for i in range(4):
+            fk['wf%d%s' % (i + 1, sfx)] = (Rx(s * D(-(7 + 1.5 * i) * osc(w, 1.6 + 0.12 * i))),)
+        fk['uarm' + sfx] = (Rx(s * D(5 * br)) @ Ry(D(6 * osc(w, 0.9 + o))),)
+        fk['farm' + sfx] = (Ry(D(-12 * (0.5 - 0.5 * cos(w - o)) + 12 * (0.5 - 0.5 * cos(o)))),)
+        fk['hand' + sfx] = (Ry(D(-28 * (0.5 - 0.5 * cos(2 * w))) if s > 0 else D(8 * osc(w, 2.2))),)
+        for name, nb, ph in TEN_CHAINS:
+            for i in range(nb):
+                fk['%s_%d%s' % (name, i + 1, sfx)] = (Ry(D((10 + 5 * i) * osc(w, ph + o + 0.9 * i)))
+                                                      @ Rz(s * D((8 + 5 * i) * osc(2 * w, ph + o + 0.9 * i - 1.3))),)
+    return fk, planted, {}
+
+# ------------------------------------------------------------------ Cast: Blinding Cloud (thrown with the left hand)
+C_WIND, C_REL = 8.0, 11.0           # pose frames: the left hand is highest; the glob leaves it
+CLOUD_AT = V((2.05, 0.35, 0.12))    # where the glob lands and the cloud spreads
+GLOB_FLIGHT = 6.0
+CORE_C = (1.0, 0.30, 0.22)
+
+def cc(keys, f, lag=0.0):
+    return curve([(0, 0, 's')] + keys + [(CAST_FRAMES, 0, 's')], f - lag)
+
+def cast(f):
+    """Blinding Cloud: the wraith rises and arches back, both wings spread high and the left arm swept up over
+    its head (0-8), then pitches forward with a downbeat of the wings and hurls a glob overhand from the left hand
+    (release at 11); it hangs low over the spreading cloud and drifts back into the rest pose at 32. The right
+    arm, which casts the Abduct lash, stays at its side."""
+    k3 = lambda a, b_, c: [(C_WIND, a, 's'), (C_REL + 1, b_, 'i'), (20, c, 's')]
+    fk = {
+        'body': (Ry(D(cc(k3(-11, 14, 8), f))) @ Rz(D(cc(k3(10, -8, -4), f))),
+                 (cc(k3(-0.10, 0.16, 0.10), f), 0, cc(k3(0.16, -0.10, -0.05), f))),
+        'chest': (Ry(D(cc(k3(-7, 8, 4), f))) @ Rz(D(cc(k3(8, -8, -4), f))),),
+        'head': (Ry(D(cc(k3(-14, 12, 6), f))) @ Rz(D(cc(k3(-8, 6, 3), f))),),
+        'jaw': (Ry(D(cc([(C_WIND, 6, 's'), (C_REL + 1, 30, 'i'), (20, 22, 's'), (26, 4, 's')], f))),),
+        'hood_tip': (Ry(D(cc([(C_WIND, 12, 's'), (C_REL + 2, -22, 'i'), (18, 8, 's'), (24, -3, 's')], f))),),
+        'hem_f': (Ry(D(cc([(C_WIND, -12, 's'), (C_REL + 2, 18, 'i'), (18, -8, 's'), (24, 3, 's')], f))),),
+        'hem_b': (Ry(D(cc([(C_WIND, -10, 's'), (C_REL + 2.5, 20, 'i'), (19, -8, 's'), (25, 3, 's')], f))),),
+        # negative Ry lifts the arm forward and up: over the head, then down in front
+        'uarm.L': (Ry(D(cc([(C_WIND, -158, 's'), (C_REL, -100, 'i'), (C_REL + 2, -52, 'o'), (20, -44, 's'), (26, -8, 's')], f)))
+                   @ Rx(D(cc(k3(16, -6, -4), f))),),
+        'farm.L': (Ry(D(cc([(C_WIND, -46, 's'), (C_REL, -8, 'i'), (C_REL + 2, 10, 'o'), (20, 4, 's')], f))),),
+        'hand.L': (Ry(D(cc([(C_WIND, -30, 's'), (C_REL + 1, 36, 'i'), (20, 14, 's')], f))),),
+        'uarm.R': (Ry(D(cc(k3(16, -10, -6), f))) @ Rx(D(cc(k3(-12, 0, 0), f))),),
+        'farm.R': (Ry(D(cc(k3(-14, -4, -4), f))),),
+        'hand.R': (Ry(D(cc(k3(-10, 8, 4), f))),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        fk['hem' + sfx] = (Ry(D(cc([(C_WIND, -10, 's'), (C_REL + 2, 16, 'i'), (18, -7, 's'), (24, 3, 's')], f))),)
+        fk['warm' + sfx] = (Rx(s * D(cc(k3(22, -20, -10), f))) @ Ry(D(cc(k3(-8, 10, 5), f))),)
+        fk['wfore' + sfx] = (Rx(s * D(cc(k3(12, -14, -7), f, 0.8))),)
+        for i in range(4):
+            fk['wf%d%s' % (i + 1, sfx)] = (Rx(s * D(cc(k3(8, -12, -5), f, 1.4 + 0.15 * i))),)
+        for name, nb, ph in TEN_CHAINS:
+            for i in range(nb):
+                fk['%s_%d%s' % (name, i + 1, sfx)] = (Ry(D(cc([(C_WIND, -10 - 5 * i, 's'), (C_REL + 2, 16 + 8 * i, 'i'), (19, -8 - 3 * i, 's'),
+                                                                (25, 3, 's')], f, 0.5 + 0.8 * i)))
+                                                      @ Rz(s * D(cc([(C_WIND, 10 + 4 * i, 's'), (C_REL + 2, -4, 'i'), (20, 4, 's')], f, 0.4 * i))),)
+    return fk, planted, {'tna_1.R': 1.0, 'tna_2.R': 1.0}
+
+_glob = []
+
+def lhand():
+    return bpy.data.objects['spectral_lasherRig'].pose.bones['hand.L'].tail.copy()
+
+def glob(perp_, w_):
+    """One blade of the thrown glob, flying in an arc from where the left hand is at the release to CLOUD_AT."""
+    def seg(fr):
+        if not _glob:
+            _glob.append(lhand())
+        u = max(0.0, min(1.0, (fr - (C_REL + 1)) / GLOB_FLIGHT))
+        p = toss(_glob[0], CLOUD_AT, 0.35, u)
+        return p + V((0, perp_[0], perp_[1])) * w_, p - V((0, perp_[0], perp_[1])) * w_
+    return seg
+
+def puff(R, ph, h, rate=2.5):
+    """One arm of the spreading cloud: a spoke turning about the vertical, growing to radius R, its tip h high."""
+    t0 = C_REL + 1 + GLOB_FLIGHT - 0.5
+    def seg(fr):
+        g = max(0.0, min(1.0, (fr - t0) / 5.0))
+        g = 1 - (1 - g) ** 2
+        a = 2 * pi * fr / rate + ph
+        o = V((cos(a), sin(a), 0))
+        return CLOUD_AT + o * R * 0.15 * g, CLOUD_AT + o * R * (0.2 + 0.8 * g) + Z * h * g
+    return seg
+
+def cast_trails():
+    f0 = C_REL + 1
+    t0 = f0 + GLOB_FLIGHT - 0.5
+    end = CAST_FRAMES - 2.0
+    out = [dict(bone='hand.L', window=(4.0, f0 + 1.5), reach=0.9, sparks=0.05, fade=4.0)]
+    for a in (0.0, pi / 2):
+        out.append(dict(seg=glob((cos(a), sin(a)), 0.16), window=(f0, f0 + GLOB_FLIGHT), reach=1.0, sparks=0, fade=2.4))
+    out.append(dict(seg=glob((0.7, 0.7), 0.06), window=(f0, f0 + GLOB_FLIGHT), reach=1.0, sparks=0.10, fade=6.0, spark_size=1.3, color=CORE_C))
+    out.append(dict(seg=puff(1.1, 0.0, 0.10), window=(t0, end), reach=1.0, sparks=0.30, fade=2.4, spark_size=1.6))
+    out.append(dict(seg=puff(1.1, pi, 0.10), window=(t0, end), reach=1.0, sparks=0, fade=2.4))
+    out.append(dict(seg=puff(0.75, 1.4, 0.45, 2.0), window=(t0, end), reach=1.0, sparks=0.30, fade=2.0, spark_size=1.6))
+    out.append(dict(seg=puff(0.45, 3.0, 0.75, 1.75), window=(t0, end), reach=1.0, sparks=0, fade=1.8, color=CORE_C))
+    return out
+
 def red_bloom(path):
     """The kit's bloom limited to saturated red pixels (lash, eyes, runes, veins): the stock one also blooms the
     pale skull and the gold trim."""
@@ -751,7 +872,9 @@ UNIT = dict(
     legs=[],
     frame=((-0.35, 0, 2.25), 3.45),   # the figure with most of the wings; the wing tips may leave the picture
     clips={'Walk': dict(frames=NF, pose=drift, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=FX,
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
+           'Cast': dict(frames=CAST_FRAMES, pose=cast)},
+    fx=[FX, dict(clip='Cast', color=FXC, trails=cast_trails())],
 )
 run(UNIT, __file__)

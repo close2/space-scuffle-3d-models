@@ -9,6 +9,7 @@ It flies: no legs, everything is FK. The attack is the Broadside Lasers: the sta
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from mathutils import Quaternion
 from math import hypot
@@ -554,6 +555,140 @@ def fx_trails():
             out.append(dict(seg=flare, window=(s0 + FLIGHT - 0.25, s0 + FLIGHT + 2.25), reach=1.0, fade=2.0, sparks=0.12, spark_size=1.3))
     return out
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES, CAST_FRAMES = 48, 32
+
+def idle(f):
+    """Station keeping, from and to the rest pose: the ship heaves, rolls and pitches slowly, the radar bar makes
+    one full turn, every turret and gun scans its arc, the cranes slew and their hooks swing, the engine flames
+    flicker and the down-thrusters pulse with the heave."""
+    w = 2 * pi * f / IDLE_FRAMES
+    d = radians
+    Rh = Rx(d(3.2) * sin(w)) @ Ry(d(1.8) * osc(w, 1.1))
+    fk = {'hull': (Rh, (0, 0.03 * sin(w), 0.10 * osc(w, 0.5))),
+          'radar': (about(Rh, Rz(w)),),
+          'cannon': (Matrix.Identity(4), (0, 0, 0))}
+    scales = {}
+    for i, (name, base, yaw) in enumerate(CRANES):
+        fk['crane.' + name] = (about(Rh, Rz(d(16.0) * osc(w, 2.0 * i))),)
+        fk['hook.' + name] = (Ry(d(9.0) * osc(w, 1.3 - i)) @ Rx(d(8.0) * osc(w, -0.5 - 2 * i)) @ Rh.inverted(),)
+    for s in (1, -1):
+        t = tag(s)
+        o = 0.0 if s > 0 else 1.9
+        for i in range(3):
+            yaw = Rz(s * d(34) * osc(w, -1.4 * i - o))
+            fk['tur.%d.%s' % (i, t)] = (about(Rh, yaw),)
+            fk['tbar.%d.%s' % (i, t)] = (about(Rh, about(yaw, Ry(-d(10) * (0.5 - 0.5 * cos(w))))), (0, 0, 0))
+            fk['belly.%d.%s' % (i, t)] = (about(Rh, Rz(s * d(22) * osc(w, -2.1 * i - o))),)
+            fk['sgun.%d.%s' % (i, t)] = (about(Rh, Rz(d(16) * osc(w, -1.7 * i - o))),)
+        scales['flame.' + t] = 1.0 + 0.22 * osc(4 * w, o) + 0.10 * osc(7 * w, 2 * o)
+        scales['flame2.' + t] = 1.0 + 0.22 * osc(4 * w, o + 2.0) + 0.10 * osc(6 * w, o)
+        scales['vflame.' + t] = 1.0 + 0.30 * osc(w, 0.5 + pi / 2) + 0.12 * osc(5 * w, o + 1.0)
+    return fk, planted, scales
+
+# ------------------------------------------------------------------ Cast: Singularity Cannon (the nose gun)
+CHARGE, FIRE_F = 3.0, 12.0          # pose frames: the charge starts to gather; the shot leaves
+MUZZLE = V((2.05, 0, ZC - 0.02))    # mouth of the nose cannon, rest pose
+BEAM_LEN, BEAM_FRAMES = 5.0, 6.0    # the shot's beam: length, and how many frames it burns
+
+def cast_hull(f):
+    """The hull's attitude in the cast: it settles back and lifts its nose while the charge builds, is thrown back
+    by the shot with the nose kicking up, and noses over into the rest pose."""
+    d = radians
+
+    def c(keys):
+        return curve([(0, 0, 's')] + keys + [(CAST_FRAMES, 0, 's')], f)
+    tremble = sin(2 * pi * f / 2.0) * c([(4, 0, 's'), (11, 1, 'i'), (12, 0, 's')])
+    Rh = Ry(d(c([(10, -3.0, 's'), (12, -3.5, 's'), (14.5, -10.0, 'o'), (21, 2.0, 's'), (26, -0.6, 's')])) + d(0.35) * tremble)
+    off = V((c([(10, -0.06, 's'), (12, -0.08, 's'), (15, -0.34, 'o'), (24, 0.03, 's')]), 0,
+             c([(10, -0.05, 's'), (12, -0.06, 's'), (15, 0.07, 'o'), (23, -0.02, 's')]) + 0.008 * tremble))
+    return Rh, off
+
+def cast(f):
+    """Singularity Cannon: the turrets stow fore and aft and the engines flare while the nose cannon draws in and
+    the charge gathers at its mouth (3-11); the shot leaves at 12, the barrel slams back and the whole ship
+    recoils with its nose thrown up; it noses over and settles into the rest pose at 32."""
+    d = radians
+
+    def c(keys):
+        return curve([(0, 0, 's')] + keys + [(CAST_FRAMES, 0, 's')], f)
+    Rh, off = cast_hull(f)
+    rec = c([(10, -0.05, 's'), (12, -0.06, 's'), (13, -0.20, 'o'), (22, 0.0, 's')])
+    fk = {'hull': (Rh, off),
+          'radar': (about(Rh, Rz(2 * pi * curve([(0, 0, 's'), (CAST_FRAMES, 1, 's')], f))),),
+          'cannon': (Matrix.Identity(4), Rh.to_3x3() @ X * rec)}
+    stow = c([(7, 1, 's'), (20, 1, 's'), (27, 0, 's')])
+    jolt = c([(12, 0, 's'), (14, 1, 'o'), (19, -0.4, 's'), (24, 0.15, 's')])
+    scales = {}
+    for i, (name, base, yaw) in enumerate(CRANES):
+        fk['crane.' + name] = (about(Rh, Rz(d(8.0) * jolt * (1 - 2 * i))),)
+        fk['hook.' + name] = (Ry(d(-26.0) * jolt) @ Rh.inverted(),)
+    for s in (1, -1):
+        t = tag(s)
+        for i in range(3):
+            yaw = Rz(s * d(-12) * stow)
+            fk['tur.%d.%s' % (i, t)] = (about(Rh, yaw),)
+            fk['tbar.%d.%s' % (i, t)] = (about(Rh, about(yaw, Ry(-d(14) * stow + d(10) * jolt))), (0, 0, 0))
+            fk['belly.%d.%s' % (i, t)] = (about(Rh, Ry(d(10) * jolt)),)
+            fk['sgun.%d.%s' % (i, t)] = (about(Rh, Rz(-s * d(14) * jolt)),)
+        burn = c([(9, 0.75, 's'), (12, 0.9, 's'), (14, -0.3, 'o'), (22, 0.1, 's')])
+        scales['flame.' + t] = 1.0 + burn
+        scales['flame2.' + t] = 1.0 + burn
+        scales['vflame.' + t] = 1.0 + c([(12, 0.2, 's'), (15, 0.9, 'o'), (24, 0.0, 's')])
+    return fk, planted, scales
+
+def cast_trails():
+    """Streaks drawn into the cannon's mouth and a growing ball of charge there, a flash, then the shot: a thick beam
+    with a pale core straight ahead. Scene frame = pose frame + 1."""
+    g0, g1 = CHARGE + 1, FIRE_F + 1
+
+    def mouth(f):
+        Rh, off = cast_hull(f - 1)
+        return HH + off + Rh.to_3x3() @ (MUZZLE + X * 0.14 - HH), Rh.to_3x3() @ X
+    XZ = lambda a: V((0.3, cos(a), sin(a))).normalized()
+    out = []
+    for a0 in (0, 72, 144, 216, 288):
+        def ray(f, a0=a0):
+            u = min(1.0, (f - g0) / (g1 - g0))
+            a = radians(a0 + 200 * u)
+            p, _ = mouth(f)
+            r = 1.0 * (1 - u) ** 1.2 + 0.10
+            return p + XZ(a) * r * 0.4, p + XZ(a) * r
+        out.append(dict(seg=ray, window=(g0, g1 + 0.25), reach=1.0, sparks=0.12, fade=2.5, spark_size=1.3))
+    for a0, col, R in ((0, None, 0.42), (180, CCORE, 0.26)):
+        def orb(f, a0=a0, R=R):
+            u = min(1.0, (f - g0 - 2) / (g1 - g0 - 2))
+            a = radians(a0) + 2 * pi * f / 1.25
+            p, _ = mouth(f)
+            return p, p + V((0.15, cos(a), sin(a))) * (0.05 + R * u)
+        tr = dict(seg=orb, window=(g0 + 2, g1 + 0.75), reach=1.0, sparks=0, fade=2.0)
+        if col:
+            tr['color'] = col
+        out.append(tr)
+    P0, ax = mouth(g1)
+    for a0, r in ((0, 0.75), (60, 0.5), (120, 0.75), (180, 0.5), (240, 0.75), (300, 0.5)):
+        def petal(f, a0=a0, r=r):
+            a = radians(a0 + 30 * ((f - (g1 - 0.5)) / 1.5 * 2 - 1))
+            return P0, P0 + (ax * 0.25 + V((0, cos(a), sin(a)))).normalized() * r
+        out.append(dict(seg=petal, window=(g1 - 0.5, g1 + 1.0), reach=0.85, sparks=0, fade=3.0, color=CCORE))
+    # the shot: a thick beam from the mouth that lasts a quarter of a second and follows the recoiling ship
+    def helix(R, ph, flip):
+        def seg(f):
+            m, a_ = mouth(f)
+            p = a_.cross(Y).normalized()
+            q = a_.cross(p)
+            a = pi * f + ph
+            o = (p * cos(a) + q * sin(a)) * R
+            far = m + a_ * BEAM_LEN + o * 1.3
+            return (far, m + o) if flip else (m + o, far)
+        return seg
+    b0, b1 = g1, g1 + BEAM_FRAMES
+    out.append(dict(seg=helix(0.20, 0.0, True), window=(b0, b1), reach=1.0, fade=1.8, sparks=0.10, spark_size=1.6))
+    out.append(dict(seg=helix(0.20, pi, False), window=(b0, b1), reach=1.0, fade=1.8, sparks=0))
+    for ph in (0.7, 0.7 + pi):
+        out.append(dict(seg=helix(0.09, ph, True), window=(b0, b1), reach=1.0, fade=1.5, sparks=0, color=CCORE))
+    return out
+
 def cyan_bloom(path):
     """The kit's bloom, limited to bright cyan-blue pixels (lasers, lamps, engine flames): the stock one also blooms
     sunlit yellow armour and pale grey plates."""
@@ -578,7 +713,9 @@ UNIT = dict(
     materials=MATS,
     legs=[],
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=2.0),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=CYAN, trails=fx_trails()),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
+           'Cast': dict(frames=CAST_FRAMES, pose=cast)},
+    fx=[dict(clip='Attack', color=CYAN, trails=fx_trails()), dict(clip='Cast', color=CYAN, trails=cast_trails())],
 )
 run(UNIT, __file__)

@@ -248,3 +248,6 @@ Leftovers of the trial, for the improvement round:
 - Batch 7 leftovers: `glbcheck.py` fails old `Walk`/`Attack` of `stealth_eye_orb`, `grav_harvester`, `flying_saucer`
   because symmetric parts end a partial turn round (looks the same; teach the checker symmetry or accept).
   `grav_harvester` Cast is close to its Attack; `welder_drone` clamp does not grip; orb idles are subtle.
+- Batch 8 leftovers: `prism_weaver` shield bubble faceted and blooms white; `star_dreadnought` beam cut by the frame,
+  old `Walk` turns the radar half a turn per loop (checker FAIL); Blinding Cloud of `tongue_chameleon` and
+  `spectral_lasher` reads as flat discs; `cerebral_elder` Idle subtle.

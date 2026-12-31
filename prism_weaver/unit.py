@@ -7,6 +7,7 @@ ring A (silver, level) carries the hubs and pods, ring B (silver, steep) and rin
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import acos
 
@@ -364,6 +365,90 @@ def violet_bloom(path):
     glow = sum(np.asarray(b.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.5), (16, 0.6), (40, 0.5)))
     Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES, CAST_FRAMES = 48, 30
+
+def idle(f):
+    """Hover loop from and to the rest pose: the machine bobs and rocks, the sphere looks left and right, the
+    upright hoop and the crystal hoop each make one slow full turn, the level hoop wobbles and the pods swing
+    under it; once per loop the prongs of both pods open and snap shut."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    snap = curve([(0, 0, 's'), (28, 0, 's'), (33, 1, 'o'), (37, 1, 's'), (40, 0, 'i'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'body': (Ry(d(3.0) * osc(w, 0.9)) @ Rx(d(4.0) * sin(w)), (0, 0, 0.09 * sin(w))),
+        'core': (Rz(d(16) * sin(w)) @ Ry(d(4.0) * osc(2 * w, 0.6)),),
+        'ringA': (Rx(d(7) * osc(w, 1.2)) @ Ry(d(6) * osc(2 * w, 0.8)),),
+        'ringB': (Rz(w),),
+        'ringC': (Ry(-w),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        fk['pod' + sfx] = (Ry(d(12) * osc(w, 1.9 + 0.5 * s)) @ Rx(s * d(6) * (0.5 - 0.5 * cos(w))),)
+        fk['claw1' + sfx] = (Ry(-d(20) * snap),)
+        fk['claw2' + sfx] = (Ry(d(20) * snap),)
+        fk['eye' + sfx] = (Matrix.Identity(4), (0, 0, 0))
+        fk['lens' + sfx] = (Matrix.Identity(4), eye_axis(s) * 0.02 * (0.5 - 0.5 * cos(2 * w)))
+    return fk, planted, {}
+
+# ------------------------------------------------------------------ Cast: Guardian Shield
+SH_ON, SH_FULL, SH_OFF = 9.0, 15.0, 22.0     # pose frames: the bubble appears, is full size, starts to fade
+SH_R = 1.75                                  # its radius
+
+def cast(f):
+    """Guardian Shield: the machine dips while both pods are flung out sideways and open (0-8), then it rises as
+    the level hoop whirls one full turn with the pods held out like a governor, throwing the bubble outward
+    (from 9); the other hoops turn the other way, and everything settles into the rest pose at 30. The attack
+    points the pods forward; this never does."""
+    d = radians
+
+    def c(keys):
+        return curve([(0, 0, 's')] + keys + [(CAST_FRAMES, 0, 's')], f)
+    spin = curve([(0, 0, 's'), (5, 0.02, 's'), (9, 0.16, 'i'), (20, 0.90, 'o'), (CAST_FRAMES, 1, 's')], f) * 2 * pi
+    fk = {
+        'body': (Ry(d(c([(7, 5, 's'), (11, -4, 'i'), (20, -2, 's')]))),
+                 (0, 0, c([(7, -0.16, 's'), (11, 0.20, 'i'), (20, 0.14, 's')]))),
+        'core': (Ry(d(c([(7, -6, 's'), (11, 5, 'i'), (20, 2, 's')]))),),
+        'ringA': (Rz(spin),),
+        'ringB': (Rz(-spin),),
+        'ringC': (Ry(spin),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        out = c([(3, -10, 's'), (8, 62, 'i'), (11, 84, 'o'), (20, 78, 's'), (25, -5, 's')])
+        fk['pod' + sfx] = (Rx(s * d(out)),)
+        op = c([(5, 0, 's'), (9, 26, 'o'), (20, 22, 's'), (24, -3, 's')])
+        fk['claw1' + sfx] = (Ry(d(-op)),)
+        fk['claw2' + sfx] = (Ry(d(op)),)
+        fk['eye' + sfx] = (Matrix.Identity(4), eye_axis(s) * c([(7, -0.015, 's'), (10, 0.03, 'i'), (20, 0.02, 's')]))
+        fk['lens' + sfx] = (Matrix.Identity(4), eye_axis(s) * c([(7, 0.0, 's'), (10, 0.03, 'i'), (20, 0.02, 's')]))
+    return fk, planted, {}
+
+def cast_trails():
+    """The glow gathering at both emitters, then the shield: bands of a sphere round the machine, each swept by a
+    chord that whirls about the vertical while the radius grows to SH_R. Scene frame = pose frame + 1."""
+    out = []
+    on, full, off = SH_ON + 1, SH_FULL + 1, SH_OFF + 1
+    for s in (1, -1):
+        def flash(f, s=s, R=0.30):
+            m = muzzle(s)
+            a = 2 * pi * f / 1.5
+            grow = min(1.0, max(0.15, (f - 4) / (on - 4)))
+            return m, m + V((0.2 * cos(a), 0.2 * sin(a), 0)) * R + V((cos(a), 0, sin(a))) * R * grow
+        out.append(dict(seg=flash, window=(5, off), reach=1.0, fade=2.5, sparks=0.10, spark_size=1.2))
+
+    def band(lat0, lat1, ph, turns=0.25):   # a quarter turn per frame: 16 facets, one layer of glow at a time
+        def seg(f):
+            u = max(0.0, min(1.0, (f - on) / (full - on)))
+            R = SH_R * (0.35 + 0.65 * (1 - (1 - u) ** 2))
+            a = 2 * pi * f * turns + ph
+            pt = lambda la: C + V((cos(a) * cos(la), sin(a) * cos(la), sin(la))) * R
+            return pt(radians(lat0)), pt(radians(lat1))
+        return seg
+    for lat0, lat1, ph, col in ((-38, 2, 0.0, None), (2, 40, pi, None), (40, 76, 0.5 * pi, VCORE)):
+        tr = dict(seg=band(lat0, lat1, ph), window=(on, off), reach=1.0, fade=4.2, sparks=0.5 if col is None else 0, spark_size=1.4)
+        if col is not None:
+            tr['color'] = col
+        out.append(tr)
+    return out
+
 unitkit.bloom = violet_bloom
 
 UNIT = dict(
@@ -376,7 +461,9 @@ UNIT = dict(
     limb_bones=('pod', 'claw'),
     legs=[],
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=3.2),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=VIOLET, trails=fx_trails()),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
+           'Cast': dict(frames=CAST_FRAMES, pose=cast)},
+    fx=[dict(clip='Attack', color=VIOLET, trails=fx_trails()), dict(clip='Cast', color=VIOLET, trails=cast_trails())],
 )
 run(UNIT, __file__)

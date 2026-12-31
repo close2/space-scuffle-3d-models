@@ -5,6 +5,7 @@ import sys, os, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import unitkit as K
 from unitkit import *
+from clipkit import *
 
 # ------------------------------------------------------------------ a fifth paint view: the back
 _set_views, _write_jobs = K.set_views, K.write_jobs
@@ -634,6 +635,127 @@ FX = dict(clip='Attack', color=PSI, trails=
           + [dict(seg=wing(ax, 0.40, 0.25), window=(FIRE, FIRE + 7.5), reach=1.0, sparks=0.0, fade=2.0, color=CORE)
              for ax in ((0, 0, 0.07), (0, 0, -0.07), (0, 0.07, 0), (0, -0.07, 0))])
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES, CAST_FRAMES = 48, 32
+
+def idle(f):
+    """Levitation loop from and to the rest pose: the figure rises and sinks and rocks a little, breathes, turns the
+    head aside and back; the halo swells and closes once and its crystals drift, the two trident ornaments bob in
+    turn, skirts and tabard sway, and the fingers of the left hand lift off the knee and settle."""
+    w = 2 * pi * f / IDLE_FRAMES
+    br = 0.5 - 0.5 * cos(w)
+    fk = {
+        'throne': (Ry(d(2.5) * osc(w, 0.8)) @ Rx(d(2.0) * sin(w)), (0, 0, 0.14 * sin(w))),
+        'spine': (Ry(-d(1.5) * br),),
+        'chest': (Ry(-d(2.5) * br),),
+        'neck': (Rz(d(5) * sin(w)),),
+        'head': (Rz(d(15) * sin(w)) @ Ry(d(3) * osc(2 * w, 0.6)),),
+        'tab2': (Ry(d(5) * osc(w, 1.4)),),
+        'tab3': (Ry(d(10) * osc(w, 2.2)),),
+        'robeB1': (Ry(d(4) * osc(w, 1.6)),),
+        'robeB2': (Ry(d(8) * osc(w, 2.4)),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        ph = 0.5 * s
+        fk['robeS1' + sfx] = (Ry(d(4) * osc(w, 1.5 + ph)) @ Rx(s * d(2.5) * br),)
+        fk['robeS2' + sfx] = (Ry(d(8) * osc(w, 2.3 + ph)),)
+        fk['robeF1' + sfx] = (Ry(d(1.5) * osc(w, 1.2 + ph)),)
+        fk['robeF2' + sfx] = (Ry(d(8) * osc(w, 2.2 + ph)),)
+        fk['sleeve' + sfx] = (Ry(d(7) * osc(w, 1.8 + ph)),)
+        fk['shoulder' + sfx] = (Rx(s * d(3) * br),)
+        fk['uarm' + sfx] = (Rx(s * d(2.5) * br),)
+        fk['farm' + sfx] = (Ry(-d(14) * (0.5 - 0.5 * cos(2 * w)) if s > 0 else 0.0),)
+        fk['hand' + sfx] = (Ry(-d(14) * (0.5 - 0.5 * cos(2 * w)) if s > 0 else 0.0),)
+        fk['fingers' + sfx] = (Ry(-d(22) * (0.5 - 0.5 * cos(2 * w)) if s > 0 else d(4) * sin(2 * w)),)
+        fk['orn' + sfx] = (Ry(d(9) * osc(w, 1.0 + ph)) @ Rx(s * d(5) * sin(w)), (0, 0, 0.15 * sin(w - (0 if s > 0 else pi))))
+    drift(fk, w, flare=0.8 * br)     # as Attack and Walk: its small offsets at w = 0 are this unit's start pose
+    fk['halo'] = (Rx(d(7) * sin(w)), (0, 0, fk['halo'][1][2] + 0.04 * br))
+    return fk, planted, {}
+
+# ------------------------------------------------------------------ Cast: Psionic Storm
+STORM_ON, STORM_OFF = 11.0, 24.0     # pose frames between which the storm rages
+STORM_C = V((0.20, 0, 2.62))         # centre of the whirling cloud above the elder
+
+def cast(f):
+    """Psionic Storm: the elder bows and sinks while both hands leave the knees (0-6), throws both arms up and out
+    with the head back as the halo bursts open and the figure surges upward (release at 11), holds the storm
+    overhead with trembling hands, and sinks back into the rest pose at 32. The attack is a one-handed forward
+    thrust; this is both arms, upward."""
+    def c(keys):
+        return curve([(0, 0, 's')] + keys + [(CAST_FRAMES, 0, 's')], f)
+    up = c([(6, 0.12, 's'), (11, 1.0, 'i'), (14, 0.92, 'o'), (23, 0.95, 's')])     # how far the arms are raised
+    shake = sin(2 * pi * f / 3.0) * c([(11, 0, 's'), (13, 1, 's'), (22, 1, 's'), (25, 0, 's')])
+    fk = {
+        'throne': (Ry(d(c([(6, 6, 's'), (11, -7, 'i'), (23, -5, 's')]))), (0, 0, c([(6, -0.12, 's'), (11, 0.22, 'i'), (23, 0.17, 's')]))),
+        'spine': (Ry(d(c([(6, 5, 's'), (11, -5, 'i'), (23, -4, 's')]))),),
+        'chest': (Ry(d(c([(6, 7, 's'), (11, -8, 'i'), (23, -6, 's')]))),),
+        'neck': (Ry(d(c([(6, 8, 's'), (11, -9, 'i'), (23, -7, 's')]))),),
+        'head': (Ry(d(c([(6, 12, 's'), (11, -16, 'i'), (23, -12, 's')]))),),
+    }
+    sway = c([(6, -6, 's'), (11.5, 14, 'i'), (16, -5, 's'), (23, 3, 's'), (27, -3, 's')])   # hanging cloth, late
+    for n, k in (('tab2', 0.4), ('tab3', 1.0), ('robeB1', 0.5), ('robeB2', 1.0)):
+        fk[n] = (Ry(d(sway * k)),)
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        fk['robeS1' + sfx] = (Ry(d(sway * 0.5)),)
+        fk['robeS2' + sfx] = (Ry(d(sway)),)
+        fk['robeF1' + sfx] = (Matrix.Identity(4),)
+        fk['robeF2' + sfx] = (Ry(d(sway)),)
+        fk['shoulder' + sfx] = (Rx(s * d(14 * up)),)
+        fk['uarm' + sfx] = (Rx(s * d(78 * up + 3 * shake)) @ Ry(-d(20 * up)),)
+        fk['farm' + sfx] = (Ry(-d(58 * up + 4 * shake)),)
+        fk['hand' + sfx] = (Ry(-d(30 * up)),)
+        fk['fingers' + sfx] = (Ry(-d(c([(6, -20, 's'), (11, 40, 'i'), (23, 34, 's')]) + 8 * shake)),)
+        fk['sleeve' + sfx] = (Rx(-s * d(70 * up)) @ Ry(d(sway * 0.8)),)
+        fk['orn' + sfx] = (Ry(d(c([(6, 8, 's'), (11.5, -30, 'i'), (23, -24, 's')]))) @ Rx(s * d(c([(6, -4, 's'), (11.5, 16, 'i'), (23, 12, 's')]))),
+                           (0, s * c([(11.5, 0.16, 'i'), (23, 0.12, 's')]), c([(6, -0.06, 's'), (11.5, 0.42, 'i'), (23, 0.34, 's')])))
+    flare = c([(4, -0.1, 's'), (11, 1.3, 'i'), (14, 1.0, 'o'), (23, 1.05, 's')])
+    drift(fk, 2 * pi * f / CAST_FRAMES, flare)
+    fk['halo'] = (fk['halo'][0], (0, 0, fk['halo'][1][2] + 0.10 * max(0.0, flare)))
+    return fk, planted, {}
+
+def _hand(s):
+    pb = bpy.data.objects['cerebral_elderRig'].pose.bones['fingers.' + ('L' if s > 0 else 'R')]
+    return pb.head.lerp(pb.tail, 0.4)
+
+def storm_trails():
+    """Energy drawn up from both palms into a whirling cloud above the head, and forked bolts striking down from it
+    around the elder while it rages. Scene frame = pose frame + 1."""
+    on, off = STORM_ON + 1, STORM_OFF + 1
+    out = []
+    for s in (1, -1):
+        def feed(f, s=s):       # a streak whirling up from the palm to the cloud
+            u = max(0.0, min(1.0, (f - 6) / (on - 6)))
+            a = 2 * pi * f / 2.0 + s
+            p = _hand(s) + Z * 0.10
+            q = p.lerp(STORM_C, u * 0.9) + V((cos(a), sin(a), 0)) * 0.13
+            return p, q
+        out.append(dict(seg=feed, window=(6, off), reach=1.0, sparks=0.10, fade=2.5, spark_size=1.3))
+
+    def cloud(R, ph, tilt):
+        def seg(f):
+            g = max(0.0, min(1.0, (f - (on - 3)) / 4.0))
+            a = 2 * pi * f / 2.5 + ph
+            o = V((cos(a), sin(a), tilt * sin(a + 1.0)))
+            return STORM_C + o * R * 0.25 * g, STORM_C + o * R * (0.15 + 0.85 * g)
+        return seg
+    out.append(dict(seg=cloud(0.95, 0.0, 0.18), window=(on - 3, off), reach=1.0, sparks=0.25, fade=3.0, spark_size=1.5))
+    out.append(dict(seg=cloud(0.95, pi, -0.18), window=(on - 3, off), reach=1.0, sparks=0, fade=3.0))
+    out.append(dict(seg=cloud(0.5, 1.0, 0.0), window=(on - 3, off), reach=1.0, sparks=0, fade=2.0, color=CORE))
+
+    def bolt(t0, az, reach_, life=2.75):
+        """A forked bolt from the cloud's rim to the ground: a short edge runs down a zigzag in `life` frames."""
+        top = STORM_C + V((cos(az), sin(az), 0)) * 0.75
+        foot = V((cos(az) * reach_ + 0.25, sin(az) * reach_, 0.05))
+        side = V((-sin(az), cos(az), 0))
+        def seg(f):
+            u = max(0.0, min(1.0, (f - t0) / life))
+            p = top.lerp(foot, u) + side * 0.22 * sin(u * 9.0 + az * 3) * (1 - u * 0.5)
+            return p - side * 0.07 + Z * 0.05, p + side * 0.07
+        return dict(seg=seg, window=(t0, t0 + life), reach=1.0, sparks=0.12, fade=3.0, color=CORE, spark_size=1.3)
+    for i, (az, r) in enumerate(((0.5, 1.9), (2.5, 1.7), (-1.2, 2.0), (3.9, 1.8), (1.4, 2.0), (-0.3, 1.8), (-2.2, 1.9))):
+        out.append(bolt(on + 1.6 * i, az, r))
+    return out
+
 UNIT = dict(
     slug='cerebral_elder',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/cerebral_elder_idle.png',
@@ -644,8 +766,10 @@ UNIT = dict(
     limb_bones=('shoulder', 'uarm', 'farm', 'hand', 'fingers', 'sleeve', 'orn'),
     legs=[],
     clips={'Walk': dict(frames=WALK_FRAMES, pose=walk, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=FX,
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
+           'Cast': dict(frames=CAST_FRAMES, pose=cast)},
+    fx=[FX, dict(clip='Cast', color=PSI, trails=storm_trails())],
     frame=((0.02, 0, 1.17), 2.35),   # the figure fills the picture; the kit would frame the full halo-to-hem height
 )
 run(UNIT, __file__)
