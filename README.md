@@ -1,6 +1,7 @@
-# Space Scuffle 3D units
+# Space Scuffle 3D models
 
-Procedural Blender models of all 79 Space Scuffle units: rigged, with animation clips and a glowing strike effect.
+Procedural Blender models of all 79 Space Scuffle units and all 71 buildings. The units are rigged, with animation
+clips and a glowing strike effect; the buildings are under `buildings/` (see below).
 
 - **Clips.** A unit that moves has `Walk` (flyers too: it is their flight loop). A unit with a weapon has `Attack`;
   a weaponless caster shows its ability as `Attack`, and a unit with neither has `Idle`. Cocoons, eggs and shrouds
@@ -89,6 +90,17 @@ Procedural Blender models of all 79 Space Scuffle units: rigged, with animation 
 | Nocturne Coven | Chain Wraith | `spectral_lasher/` | Walk, Attack | yes |
 | Nocturne Coven | Vampire Bat-Fiend | `vampire_bat_fiend/` | Walk, Attack | yes |
 | Nocturne Coven | Vampire Matriarch | `vampire_matriarch/` | Walk, Attack | yes |
+
+## Buildings
+
+`buildings/<slug>/` holds one directory per structure, 71 in all: 17 Automaton Directorate, 16 Cosmic Enclave,
+19 Sylvan Swarm and 19 Nocturne Coven. `TODO.md` section 2 lists them with footprints and known faults.
+
+- **Clips.** `Idle` (loop) and `Construct` (ends in the idle pose). There is no damaged state.
+- **Placement.** The base fits the footprint exactly (one map cell is one metre), centred on the origin, ground at
+  `z = 0`. Some buildings are turned about the vertical so the game camera sees the side the artwork shows.
+- **Weapons.** Defence buildings carry an `fx_muzzle` bone at the weapon's tip.
+- **Files.** The same as in a unit directory. `kit/BRIEF_BUILDING.md` is the brief a building was built from.
 
 ## What is in a unit directory
 
