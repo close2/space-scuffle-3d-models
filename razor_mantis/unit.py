@@ -2,6 +2,7 @@
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 
 # ------------------------------------------------------------------ parts
 # Proportions follow the three orthographic views in flow/sheet_{side,top,front}.png.
@@ -295,6 +296,58 @@ def build(b):
         build_foreleg(b, s)
         build_leg(b, s, 'm')
         build_leg(b, s, 'h')
+    if mode_geometry():
+        build_burrow(b)
+
+# ------------------------------------------------------------------ burrowed mode: the earth
+EARTH = (6, 7, 8)
+MOUND_C, MOUND_R, MOUND_H = V((0.08, 0, 0)), (1.36, 1.08), 0.62
+CLODS = ['clod1', 'clod2', 'clod3']
+
+def heap(b, name, c, rx, ry, h, mats, seed=1, lumps=9, k=1.0):
+    """A rough heap of loose earth on its own bone `name` (head 0.04 below the ground point c): a jagged dome of
+    radii rx (along X), ry and height h, in patches of the three earth colours, with
+    half-sunk clumps on it. World units; k rescales for a Builder that scales its vertices. mats = material
+    indices (earth, light, dark). 162 + 17 per clump vertices."""
+    import random
+    rng = random.Random(seed)
+    c = V(c)
+    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
+    prof = [(0.0, 1.00), (0.12, 0.95), (0.30, 0.86), (0.50, 0.74), (0.68, 0.58), (0.83, 0.40), (0.94, 0.22), (1.0, 0.07)]
+    ph = [rng.uniform(0, 6.28) for _ in range(4)]
+
+    def noise(t, th, q):
+        x = sin(th * 12.9898 + t * 78.233 + q + ph[3]) * 43758.5453
+        return x - int(x) if x >= 0 else x - int(x) + 1
+
+    def lump(t, th):   # broad lobes plus a jag at every vertex
+        return 1 + (0.08 * sin(2 * th + ph[0]) + 0.08 * sin(3 * th + ph[1] + 4 * t) + 0.07 * sin(5 * th + ph[2] - 7 * t)
+                    + 0.22 * (noise(t, th, 0.0) - 0.5) * (0.35 + t))
+
+    def patch(t, th):
+        x = noise(round(t * 9) / 9, round(th * 3.2) / 3.2, 1.7)
+        return mats[1] if x > 0.88 else mats[2] if x < 0.06 else mats[0]
+    b.tube([(c + V((0, 0, -0.03 + (h + 0.03) * t))) * k for t, _ in prof], [(ry * r * k, rx * r * k) for _, r in prof],
+           name, (0.3, 0.2, 0.1), n=20, up=(1, 0, 0), mat=patch, mod=lump, capk=0.03)
+
+    def height(r):
+        for (t0, r0), (t1, r1) in zip(prof, prof[1:]):
+            if r1 <= r <= r0:
+                return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
+        return h
+    for i in range(lumps):
+        a = 2 * pi * (i * 0.382 + rng.uniform(-0.06, 0.06))
+        r = (0.35, 0.62, 0.85, 1.0)[i % 4] + rng.uniform(-0.07, 0.07)
+        s = rng.uniform(0.08, 0.15) * (rx + ry) / 2.4 * (0.75 if r > 0.9 else 1.0)
+        p = c + V((rx * r * cos(a), ry * r * sin(a), height(min(r, 1.0)) + s * 0.2))
+        ax = V((cos(a + rng.uniform(0.5, 2.5)), sin(a + 1.0), rng.uniform(-0.4, 0.4))).normalized()
+        b.blob(p * k, ax * s * 1.25 * k, s * k, s * 0.7 * k, name, (0.4, 0.3, 0.2), n=5, k=3, mat=mats[2 if i % 3 == 2 else 1], e=2.8)
+
+def build_burrow(b):
+    """The heap the mantis lies under and three clods it throws up, on bones of their own (hidden outside the mode)."""
+    with extras(b):
+        heap(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=3)
+        clods(b, CLODS, MOUND_C, 1.05, 0.09, EARTH[:2])
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 20, 24
@@ -364,17 +417,165 @@ def attack(f):
     return fk, planted, scales
 
 
+# ------------------------------------------------------------------ Idle (default state)
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Breathing loop that starts and ends exactly in the rest pose: the body rises a little, the abdomen and the
+    antennae sway, the head turns once to the side and the scythes flex."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    look = curve([(0, 0, 's'), (10, 0, 's'), (18, 1, 's'), (30, 1, 's'), (40, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {'body': (Ry(d(0.8) * sin(w)), (0, 0, 0.014 * sin(w))),
+          'abd1': (Ry(d(1.6) * osc(w, 0.5)) @ Rz(d(1.2) * sin(w)),),
+          'abd2': (Ry(d(2.2) * osc(w, 1.1)) @ Rz(d(1.8) * osc(w, 0.6)),),
+          'neck': (Ry(-d(1.2) * osc(w, 0.4)) @ Rz(d(3.0) * look),),
+          'head': (Rz(d(9.0) * look) @ Rx(d(4.0) * look) @ Ry(d(1.5) * osc(w, 0.9)),)}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 1.3
+        for i, (amp, lag) in enumerate(((3, 0.4), (5, 1.0), (7, 1.6))):
+            fk['ant%d%s' % (i + 1, sfx)] = (Ry(d(amp) * osc(2 * w, lag + o)) @ Rx(d(amp * 0.6) * osc(w, lag + o)),)
+        fk['wing' + sfx] = (Ry(d(2.0) * osc(w, 0.8)) @ Rx(s * d(1.5) * sin(w)),)
+        fk['fcoxa' + sfx] = (Ry(d(2.0) * osc(w, o)),)
+        fk['ffemur' + sfx] = (Ry(d(2.5) * osc(w, o + 0.7)),)
+        fk['ftibia' + sfx] = (Ry(-d(5.0) * (0.5 - 0.5 * cos(2 * w)) * (1 if s > 0 else 0.6)),)
+    return fk, planted, {}
+
+# ------------------------------------------------------------------ burrowed mode clips
+# The game draws opaque ground at z = 0. Burrowed, the body lies SINK lower and a little back, the neck flat forward
+# and the head under the heap; the folded scythes stand out of its front flank knee up, and the antennae out of its top.
+SINK, BACK = 1.0, 0.50
+NECK, HEAD = 39.0, -50.0                 # pitch of neck and head (degrees, nose down)
+E_MODE = (112.0, 48.0, 32.0)             # how far coxa, femur and tibia of a scythe are lifted from rest (degrees)
+ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES, BATTACK_FRAMES = 36, 30, 48, 24
+CLOD_FROM = [MOUND_C + V((0.5 * cos(a), 0.42 * sin(a), 0.25)) for a in (0.8, 2.9, 4.9)]
+
+def burrowed(u, churn=0.0, w=0.0, lift=0.0, yaw=0.0, pitch=0.0, fwd=0.0, arms=None, head=0.0, ant=None):
+    """The pose between the rest pose (u = 0) and the burrowed pose (u = 1). churn (0..1) makes the legs dig with
+    phase w; lift, fwd, yaw and pitch (degrees) move the body on top. arms = {side: (coxa, femur, tibia)} are
+    extra lifts of the scythe segments in degrees (world pitch, positive up), head an extra head pitch (nose down),
+    ant = fn(side, joint) -> extra rotation of an antenna joint."""
+    d = radians
+    fk = {'body': (Rz(d(yaw)) @ Ry(d(pitch)), (fwd - BACK * u, 0, lift - SINK * u)),
+          'abd1': (Ry(-d(27.0 * u)) @ Rz(d(5.0 * churn * sin(w))),),
+          'abd2': (Ry(-d(10.0 * u)) @ Rz(d(7.0 * churn * sin(w - 0.8))),),
+          'neck': (Ry(d(NECK * u)),),
+          'head': (Ry(d(HEAD * u + head)),)}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        ec, ef, et = (E_MODE[i] * u + (arms[s][i] if arms else 0.0) for i in range(3))
+        fk['fcoxa' + sfx] = (Rz(s * d(7.0 * u)) @ Ry(-d(ec + NECK * u)),)
+        fk['ffemur' + sfx] = (Ry(-d(ef - ec)),)
+        fk['ftibia' + sfx] = (Ry(-d(et - ef)),)
+        fk['wing' + sfx] = (Ry(-d(48.0 * u)) @ Rx(s * d(4.0 * churn * sin(2 * w))),)
+        for i in range(3):
+            extra = ant(s, i) if ant else Matrix.Identity(4)
+            fk['ant%d%s' % (i + 1, sfx)] = (Ry(-d((14.0, 6.0, 0.0)[i] * u)) @ extra,)
+
+    def foot(lg):
+        ph = w + 2 * pi * lg['ph']
+        out = lg['A0'] - lg['H0']
+        out = V((out.x, out.y, 0)).normalized()
+        off = out * 0.12 * u + V((0, 0, -(1.3 if lg['bones'][0][0] == 'h' else 1.0) * u)) + churn * V((0.10 * sin(ph), 0, 0.09 * max(0.0, cos(ph)) * (1 - u)))
+        return off, 0.0
+    return fk, foot, {}
+
+def earth(fk, scales, grow, height=None):
+    """Keys the heap: grow 0 hides it, 0..1 spreads it from 40 % to its full footprint; height is its relative
+    height (default: grow)."""
+    fk['mound'] = (Matrix.Identity(4), (0, 0, 0))
+    if grow <= 0:
+        scales['mound'] = HIDE
+    else:
+        r = 0.4 + 0.6 * min(grow, 1.0) + max(grow - 1.0, 0.0)
+        scales['mound'] = (r, max(0.02, grow if height is None else height), r)
+
+def no_clods(fk, scales, f):
+    for nm in CLODS:
+        clod_pose(fk, scales, nm, f, -99, 1, CLOD_FROM[0])
+
+def burrowed_enter(f):
+    """From the rest pose: the mantis rears a little, digs with churning legs and a shake and sinks while the
+    scythes swing up and fold knee-high; the heap grows around it and three clods fly up. Ends in the mode pose."""
+    u = curve([(4, 0, 's'), (28, 1, 's')], f)
+    churn = curve([(0, 0, 's'), (5, 1, 's'), (22, 1, 's'), (31, 0, 's')], f)
+    lift = curve([(0, 0, 's'), (4, 0.06, 's'), (12, 0, 's')], f)
+    fk, foot, scales = burrowed(u, churn, 2 * pi * f / 6, lift, yaw=4.0 * churn * sin(2 * pi * f / 5),
+                                pitch=curve([(0, 0, 's'), (4, -4, 's'), (14, 3, 's'), (30, 0, 's')], f))
+    earth(fk, scales, curve([(3, 0, 's'), (26, 1, 'o')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 6 + 5.5 * i, 9, CLOD_FROM[i], apex=0.75 + 0.12 * (i % 2))
+    return fk, foot, scales
+
+def burrowed_idle(f):
+    """Loop in the mode pose: the heap breathes, the scythe knees rise and sink slowly and the antennae feel around."""
+    d, w = radians, 2 * pi * f / BIDLE_FRAMES
+    twitch = curve([(0, 0, 's'), (20, 0, 's'), (23, 1, 's'), (27, -0.6, 's'), (31, 0, 's'), (BIDLE_FRAMES, 0, 's')], f)
+    arms = {s: (1.5 * osc(w, o), 3.0 * osc(w, o + 0.5), 4.0 * osc(w, o + 1.1) + 5.0 * twitch * (s > 0)) for s, o in ((1, 0.0), (-1, 1.2))}
+    fk, foot, scales = burrowed(1.0, lift=0.012 * sin(w), arms=arms,
+                                ant=lambda s, i: Ry(d((4, 7, 10)[i]) * osc(2 * w, 0.6 * i + (0 if s > 0 else 1.4)))
+                                @ Rx(d((5, 8, 10)[i]) * osc(w, 0.5 * i + (0 if s > 0 else 2.0))))
+    earth(fk, scales, 1.0, 1.0 + 0.03 * sin(w))
+    no_clods(fk, scales, f)
+    return fk, foot, scales
+
+BA_HIT = 8.0
+
+def burrowed_attack(f):
+    """From and to the mode pose: the heap heaves as the body pushes up, the scythes open high over it and slash
+    down into the ground ahead (hit at 8, the right one 1.5 frames later), then fold back; two clods jump."""
+    def bc(keys, lag=0.0):   # the lag runs out over the last six frames, so every part ends exactly in the mode pose
+        return curve([(0, 0, 's')] + keys + [(BATTACK_FRAMES, 0, 's')], f - lag * min(1.0, (BATTACK_FRAMES - f) / 6))
+    arms = {s: (bc([(4, 10, 's'), (BA_HIT, -25, 'i'), (12, -22, 'o')], lag), bc([(4, 25, 's'), (BA_HIT, -45, 'i'), (12, -40, 'o')], lag),
+                bc([(4, 75, 's'), (BA_HIT, 35, 'i'), (12, 30, 'o')], lag)) for s, lag in ((1, 0.0), (-1, 1.5))}
+    fk, foot, scales = burrowed(1.0, lift=bc([(4, 0.05, 's'), (BA_HIT, 0.17, 'i'), (12, 0.12, 'o')]),
+                                fwd=bc([(4, -0.04, 's'), (BA_HIT, 0.12, 'i'), (12, 0.09, 'o')]),
+                                pitch=bc([(4, -3, 's'), (BA_HIT, 4, 'i'), (12, 3, 'o')]), arms=arms,
+                                head=bc([(4, -12, 's'), (BA_HIT, 6, 'i'), (13, 0, 'o')]),
+                                ant=lambda s, i: Ry(radians((8, 14, 20)[i] * bc([(5, -1, 's'), (BA_HIT + 2, 1.3, 'i'), (15, -0.4, 's')], i))))
+    for s, sfx, lag in ((1, '.L', 0.0), (-1, '.R', 1.5)):
+        scales['ftibia' + sfx] = 1 + bc([(5.5, 0.0, 's'), (BA_HIT - 0.5, 0.25, 'i'), (10.5, 0.0, 'o')], lag)
+    earth(fk, scales, 1.0 + bc([(BA_HIT, 0.04, 'i'), (12, 0.02, 'o')]), 1.0 + bc([(4, 0.08, 's'), (BA_HIT, 0.22, 'i'), (13, 0.05, 'o')]))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, BA_HIT - 1 + 1.5 * i if i < 2 else -99, 8, CLOD_FROM[i], apex=0.4)
+    return fk, foot, scales
+
+def burrowed_leave(f):
+    """From the mode pose: the heap heaves and bursts, the mantis pushes itself up with churning legs while the
+    scythes swing down, shakes the earth off as it spreads flat and vanishes, and settles into the rest pose."""
+    u = curve([(3, 1, 's'), (18, 0, 's')], f)
+    churn = curve([(1, 0, 's'), (5, 1, 's'), (15, 1, 's'), (22, 0, 's')], f)
+    shake = curve([(8, 0, 's'), (13, 1, 's'), (19, 1, 's'), (26, 0, 's')], f)
+    lift = curve([(0, 0, 's'), (3, 0.06, 's'), (18, 0.08, 's'), (24, -0.02, 's'), (LEAVE_FRAMES, 0, 's')], f)
+    fk, foot, scales = burrowed(u, churn, 2 * pi * f / 6, lift, yaw=5.0 * shake * sin(2 * pi * f / 4),
+                                pitch=curve([(0, 0, 's'), (8, -4, 's'), (20, 2, 's'), (LEAVE_FRAMES, 0, 's')], f))
+    g = curve([(0, 1, 's'), (3, 1.06, 's'), (17, 1.18, 's')], f)
+    earth(fk, scales, g if f < 18 else 0.0, curve([(0, 1, 's'), (3, 1.25, 's'), (17, 0.03, 's')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 2 + 2.0 * i, 9, CLOD_FROM[i], apex=0.9 - 0.12 * (i % 2))
+    return fk, foot, scales
+
+FXC = (0.12, 1.0, 0.18)
+FX = dict(clip='Attack', color=FXC,
+          trails=[dict(bone='ftibia.L', window=(7.0, 14.5)), dict(bone='ftibia.R', window=(9.0, 16.5))])
+BFX = dict(clip='BurrowedAttack', color=FXC,
+           trails=[dict(bone='ftibia.L', window=(5.0, 12.0)), dict(bone='ftibia.R', window=(6.5, 13.5))])
+
 UNIT = dict(
     slug='razor_mantis',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/razor_mantis_idle.png',
     describe='a giant green praying mantis with scythe forelegs',
     paint_style='glossy green chitin plates with yellow-green highlights, brown joints and spines, leaf-veined wing cases, glowing lime spots.',
     build=build,
+    materials=MATERIALS + EARTH_MATS,
+    frame=((0.065, 0, 1.10), 2.93),   # the bounds before the heap was added, so every picture keeps its framing
     limb_bones=('mfemur', 'mtibia', 'mtarsus', 'hfemur', 'htibia', 'htarsus', 'fcoxa', 'ffemur', 'ftibia'),
     legs=legs,
-    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=(0.12, 1.0, 0.18),
-            trails=[dict(bone='ftibia.L', window=(7.0, 14.5)), dict(bone='ftibia.R', window=(9.0, 16.5))]),
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(walk), loop=True, travel=STRIDE / DUTY),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+           'BurrowedEnter': dict(frames=ENTER_FRAMES, pose=burrowed_enter),
+           'BurrowedIdle': dict(frames=BIDLE_FRAMES, pose=burrowed_idle, loop=True),
+           'BurrowedAttack': dict(frames=BATTACK_FRAMES, pose=burrowed_attack),
+           'BurrowedLeave': dict(frames=LEAVE_FRAMES, pose=burrowed_leave)},
+    fx=[FX, BFX],
 )
 run(UNIT, __file__)

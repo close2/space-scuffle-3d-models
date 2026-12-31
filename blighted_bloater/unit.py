@@ -4,6 +4,7 @@ Run: ../kit/unit.sh blighted_bloater stills clip=Walk clip=Attack"""
 import sys, os, random
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 
 # ------------------------------------------------------------------ materials and colours
@@ -601,6 +602,60 @@ def build(b):
     b.vert = kit_vert
     for s in (1, -1):
         build_leg(b, s)
+    if mode_geometry():
+        build_burrow(b)
+
+# ------------------------------------------------------------------ burrowed mode: the earth
+EARTH = (9, 10, 11)
+MOUND_C, MOUND_R, MOUND_H = V((-0.05, 0, 0)), (1.65, 1.50), 0.56
+# the earth bones are named to sort after 'pelvis': the glTF exporter orders the root's children by name, and bones
+# sorting before it would renumber every old joint
+CLODS = ['soilclod1', 'soilclod2', 'soilclod3']
+
+def heap(b, name, c, rx, ry, h, mats, seed=1, lumps=9, k=1.0):
+    """A rough heap of loose earth on its own bone `name` (head 0.04 below the ground point c): a jagged dome of
+    radii rx (along X), ry and height h, in patches of the three earth colours, with
+    half-sunk clumps on it. World units; k rescales for a Builder that scales its vertices. mats = material
+    indices (earth, light, dark). 162 + 17 per clump vertices."""
+    import random
+    rng = random.Random(seed)
+    c = V(c)
+    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
+    prof = [(0.0, 1.00), (0.12, 0.95), (0.30, 0.86), (0.50, 0.74), (0.68, 0.58), (0.83, 0.40), (0.94, 0.22), (1.0, 0.07)]
+    ph = [rng.uniform(0, 6.28) for _ in range(4)]
+
+    def noise(t, th, q):
+        x = sin(th * 12.9898 + t * 78.233 + q + ph[3]) * 43758.5453
+        return x - int(x) if x >= 0 else x - int(x) + 1
+
+    def lump(t, th):   # broad lobes plus a jag at every vertex
+        return 1 + (0.08 * sin(2 * th + ph[0]) + 0.08 * sin(3 * th + ph[1] + 4 * t) + 0.07 * sin(5 * th + ph[2] - 7 * t)
+                    + 0.22 * (noise(t, th, 0.0) - 0.5) * (0.35 + t))
+
+    def patch(t, th):
+        x = noise(round(t * 9) / 9, round(th * 3.2) / 3.2, 1.7)
+        return mats[1] if x > 0.88 else mats[2] if x < 0.06 else mats[0]
+    b.tube([(c + V((0, 0, -0.03 + (h + 0.03) * t))) * k for t, _ in prof], [(ry * r * k, rx * r * k) for _, r in prof],
+           name, (0.3, 0.2, 0.1), n=20, up=(1, 0, 0), mat=patch, mod=lump, capk=0.03)
+
+    def height(r):
+        for (t0, r0), (t1, r1) in zip(prof, prof[1:]):
+            if r1 <= r <= r0:
+                return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
+        return h
+    for i in range(lumps):
+        a = 2 * pi * (i * 0.382 + rng.uniform(-0.06, 0.06))
+        r = (0.35, 0.62, 0.85, 1.0)[i % 4] + rng.uniform(-0.07, 0.07)
+        s = rng.uniform(0.08, 0.15) * (rx + ry) / 2.4 * (0.75 if r > 0.9 else 1.0)
+        p = c + V((rx * r * cos(a), ry * r * sin(a), height(min(r, 1.0)) + s * 0.2))
+        ax = V((cos(a + rng.uniform(0.5, 2.5)), sin(a + 1.0), rng.uniform(-0.4, 0.4))).normalized()
+        b.blob(p * k, ax * s * 1.25 * k, s * k, s * 0.7 * k, name, (0.4, 0.3, 0.2), n=5, k=3, mat=mats[2 if i % 3 == 2 else 1], e=2.8)
+
+def build_burrow(b):
+    """The heap the bloater lies in and three clods it throws up, on bones of their own (hidden outside the mode)."""
+    with extras(b):
+        heap(b, 'soil', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=9)
+        clods(b, CLODS, MOUND_C, 1.3, 0.10, EARTH[:2])
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES, BURST = 32, 24, 12
@@ -790,18 +845,176 @@ def red_bloom(path):
 
 unitkit.bloom = red_bloom
 
+# ------------------------------------------------------------------ Idle (default state)
+IDLE_FRAMES = 48
+
+def belly_scales(scales, w, amp=1.0):
+    """The belly breathes and its pustules pulse one after the other; zero at w = 0 and at every whole cycle."""
+    scales['belly'] = 1 + 0.03 * amp * sin(w)
+    for i in range(NLOBE):
+        scales['pust%d' % i] = 1 + 0.07 * amp * osc(2 * w, i * 1.7)
+
+def hang(fk, w, amp=1.0):
+    """Cleaver, chains and hook sway; zero at w = 0."""
+    d = radians
+    fk['cleaver'] = (Ry(d(2.5 * amp) * osc(w, 0.8)),)
+    fk['chainr'] = (Ry(d(5.0 * amp) * osc(w, 0.6)) @ Rx(d(3.0 * amp) * osc(w, 1.4)),)
+    fk['chain1'] = (Ry(d(5.0 * amp) * osc(w, 0.9)) @ Rx(d(3.0 * amp) * osc(w, 1.7)),)
+    fk['chain2'] = (Ry(d(6.0 * amp) * osc(w, 1.5)),)
+    fk['hook'] = (Ry(d(7.0 * amp) * osc(w, 2.1)),)
+
+def idle(f):
+    """Loop that starts and ends exactly in the rest pose: heavy breathing (chest up, belly out), the pustules
+    pulse, the head turns to one side and back with a slack jaw, arms, cleaver and chain sway."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    look = curve([(0, 0, 's'), (8, 0, 's'), (17, 1, 's'), (29, 1, 's'), (39, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {'pelvis': (Rx(d(0.8) * sin(w)), (0, 0, -0.012 * (1 - cos(w)))),
+          'chest': (Ry(-d(1.5) * (1 - cos(w)) / 2) @ Rz(d(2.0) * look),),
+          'head': (Rz(d(13.0) * look) @ Ry(d(2.0) * osc(w, 0.9)),),
+          'jaw': (Ry(d(5.0) * (1 - cos(w)) / 2 + d(5.0) * look),),
+          'belly': (Ry(d(1.5) * osc(w, 0.8)) @ Rx(d(1.0) * sin(w)), (0, 0, -0.012 * (1 - cos(w)))),
+          'cloth_f': (Ry(d(2.5) * osc(w, 1.2)),),
+          'cloth_b': (Ry(d(2.5) * osc(w, 1.7)),)}
+    scales = {}
+    belly_scales(scales, w)
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 1.2
+        fk['uarm' + sfx] = (Ry(d(2.5) * osc(w, o)) @ Rx(s * d(1.5) * (1 - cos(w)) / 2),)
+        fk['farm' + sfx] = (Ry(d(2.5) * osc(w, o + 0.7)),)
+    hang(fk, w)
+    return fk, planted, scales
+
+# ------------------------------------------------------------------ burrowed mode clips
+# The game draws opaque ground at z = 0. Burrowed, the bloater has dropped onto its back in a hollow: the pelvis is
+# SINK lower and tipped back, the chest and the head folded further back and down, the arms along the body under
+# the earth. Only the belly stands out of the heap, as a pale stitched dome.
+SINK, AHEAD = 1.55, 0.40
+TIP, FOLD, NOD = 50.0, 75.0, 40.0      # pelvis back, chest further back, head further back (degrees)
+ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES, BATTACK_FRAMES = 36, 30, 48, 24
+CLOD_FROM = [MOUND_C + V((0.95 * cos(a), 0.9 * sin(a), 0.25)) for a in (0.6, 2.4, 4.7)]
+
+def burrowed(u, churn=0.0, w=0.0, lift=0.0, roll=0.0, pitch=0.0, jaw=0.0, sway=0.0):
+    """The pose between the rest pose (u = 0) and the burrowed pose (u = 1). churn (0..1) makes the arms flail
+    and the feet kick with phase w; lift, roll and pitch (degrees) move the body on top; jaw opens the mouth;
+    sway is the phase of the hanging cleaver and chains."""
+    d = radians
+    fk = {'pelvis': (Rx(d(roll)) @ Ry(-d(TIP * u - pitch)), (AHEAD * u, 0, lift - SINK * u)),
+          'chest': (Ry(-d(FOLD * u)) @ Rz(d(4.0 * churn * sin(w))),),
+          'head': (Ry(-d(NOD * u)),),
+          'jaw': (Ry(d(jaw)),),
+          'belly': (Ry(d(8.0 * u)) @ Rx(-d(0.6 * roll)), (0, 0, 0)),
+          'cloth_f': (Ry(d(30.0 * u)),),
+          'cloth_b': (Ry(-d(20.0 * u)),)}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else pi
+        fk['uarm' + sfx] = (Ry(d(75.0 * u + 30.0 * churn * (1 - u) * sin(w + o))) @ Rx(-s * d(10.0 * u - 14.0 * churn * (1 - u))),)
+        fk['farm' + sfx] = (Ry(-d(18.0 * churn * (1 - u) * (0.5 + 0.5 * sin(w + o + 0.8)))),)
+    hang(fk, sway, amp=2.0 * churn)
+
+    def foot(lg):
+        ph = w + (0 if lg['s'] > 0 else pi)
+        off = V((AHEAD * u + 0.25 * u, 0, -1.15 * u)) + churn * V((0.08 * sin(ph), 0, 0.07 * max(0.0, cos(ph)) * (1 - u)))
+        return off, 0.0
+    return fk, foot, {}
+
+def earth(fk, scales, grow, height=None):
+    """Keys the heap: grow 0 hides it, 0..1 spreads it from 40 % to its full footprint; height is its relative
+    height (default: grow)."""
+    fk['soil'] = (Matrix.Identity(4), (0, 0, 0))
+    if grow <= 0:
+        scales['soil'] = HIDE
+    else:
+        r = 0.4 + 0.6 * min(grow, 1.0) + max(grow - 1.0, 0.0)
+        scales['soil'] = (r, max(0.02, grow if height is None else height), r)
+
+def no_clods(fk, scales, f):
+    for nm in CLODS:
+        clod_pose(fk, scales, nm, f, -99, 1, CLOD_FROM[0])
+
+
+def no_clods(fk, scales, f):
+    for nm in CLODS:
+        clod_pose(fk, scales, nm, f, -99, 1, CLOD_FROM[0])
+
+def burrowed_enter(f):
+    """From the rest pose: the bloater stamps, throws its arms out, drops backward into the ground and sinks,
+    belly up, while the heap grows around it and three clods fly up; it ends in the mode pose."""
+    u = curve([(5, 0, 'i'), (27, 1, 's')], f)
+    churn = curve([(0, 0, 's'), (5, 1, 's'), (20, 1, 's'), (30, 0, 's')], f)
+    fk, foot, scales = burrowed(u, churn, 2 * pi * f / 8, lift=curve([(0, 0, 's'), (4, -0.06, 's'), (10, 0, 's')], f),
+                                roll=3.5 * churn * sin(2 * pi * f / 8), pitch=curve([(0, 0, 's'), (5, 6, 's'), (14, 0, 's')], f),
+                                jaw=curve([(0, 0, 's'), (8, 22, 's'), (24, 10, 's'), (33, 0, 's')], f), sway=2 * pi * f / 12)
+    belly_scales(scales, 2 * pi * f / 12, amp=1.5 * churn)
+    earth(fk, scales, curve([(4, 0, 's'), (27, 1, 'o')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 8 + 5.0 * i, 9, CLOD_FROM[i], apex=0.85 + 0.12 * (i % 2))
+    return fk, foot, scales
+
+def burrowed_idle(f):
+    """Loop in the mode pose: the belly breathes in the heap, rocks a little and its pustules pulse."""
+    w = 2 * pi * f / BIDLE_FRAMES
+    fk, foot, scales = burrowed(1.0, lift=0.015 * sin(w), roll=1.0 * osc(w, 0.9))
+    belly_scales(scales, w, amp=1.3)
+    earth(fk, scales, 1.0, 1.0 + 0.03 * sin(w))
+    no_clods(fk, scales, f)
+    return fk, foot, scales
+
+def burrowed_attack(f):
+    """Plague Burst from the heap, from and to the mode pose: the buried body pushes up, the belly swells and
+    trembles (as in Attack), bursts at frame 12 and sags, and the body settles back; two clods jump at the burst."""
+    c = lambda keys: curve([(0, 0, 's')] + keys + [(BATTACK_FRAMES, 0, 's')], f)
+    tremble = sin(f * 2.6) * ss(3, 9, f) * ss(BURST + 1, BURST, f)
+    fk, foot, scales = burrowed(1.0, lift=c([(7, 0.10, 's'), (BURST, 0.15, 's'), (BURST + 2.5, -0.05, 'i'), (BURST + 7, 0.01, 's')]),
+                                roll=1.5 * tremble, pitch=c([(7, 3, 's'), (BURST, 4, 's'), (BURST + 2.5, -2, 'i'), (BURST + 7, 0, 's')]))
+    scales['belly'] = 1 + c([(9, 0.05, 's'), (BURST, 0.14, 'i'), (BURST + 1.5, -0.14, 'i'), (BURST + 5, -0.08, 's')])
+    earth(fk, scales, 1.0 + c([(BURST, 0.03, 's'), (BURST + 3, 0.05, 'o')]), 1.0 + c([(7, 0.12, 's'), (BURST, 0.18, 's'), (BURST + 2.5, -0.06, 'i'), (BURST + 7, 0.02, 's')]))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, BURST + 0.5 * i if i < 2 else -99, 8, CLOD_FROM[i], apex=0.6)
+    return fk, foot, scales
+
+UNIFORM['BurrowedAttack'] = swell      # the same swelling and collapse of the belly as in Attack
+
+def burrowed_leave(f):
+    """From the mode pose: the heap heaves and bursts, the bloater rocks forward and heaves itself upright with
+    flailing arms, shakes as the soil spreads flat and vanishes, and settles into the rest pose."""
+    u = curve([(3, 1, 's'), (20, 0, 'o')], f)
+    churn = curve([(1, 0, 's'), (6, 1, 's'), (16, 1, 's'), (24, 0, 's')], f)
+    shake = curve([(12, 0, 's'), (17, 1, 's'), (21, 1, 's'), (27, 0, 's')], f)
+    fk, foot, scales = burrowed(u, churn, 2 * pi * f / 8, lift=curve([(0, 0, 's'), (3, 0.06, 's'), (20, 0.04, 's'), (25, -0.03, 's'), (LEAVE_FRAMES, 0, 's')], f),
+                                roll=4.0 * shake * sin(2 * pi * f / 5), pitch=curve([(0, 0, 's'), (20, 0, 's'), (24, 5, 's'), (LEAVE_FRAMES, 0, 's')], f),
+                                jaw=curve([(0, 0, 's'), (8, 20, 's'), (22, 8, 's'), (LEAVE_FRAMES, 0, 's')], f), sway=2 * pi * f / 10)
+    belly_scales(scales, 2 * pi * f / 10, amp=1.5 * max(churn, shake))
+    g = curve([(0, 1, 's'), (3, 1.05, 's'), (18, 1.12, 's')], f)
+    earth(fk, scales, g if f < 19 else 0.0, curve([(0, 1, 's'), (3, 1.25, 's'), (18, 0.03, 's')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 2 + 2.0 * i, 9, CLOD_FROM[i], apex=0.95 - 0.12 * (i % 2))
+    return fk, foot, scales
+
+BURST_C = V((0.25, 0, 0.45))          # middle of the buried belly at the burst
+
+def buried(seg):
+    return lambda frame: tuple(p + BURST_C - FXC for p in seg(frame))
+
+FX = dict(clip='Attack', color=FXCOL, trails=trails())
+BFX = dict(clip='BurrowedAttack', color=FXCOL, trails=[dict(t, seg=buried(t['seg'])) for t in trails()])
+
 UNIT = dict(
     slug='blighted_bloater',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/blighted_bloater_idle.png',
     describe='one squat hugely fat stitched undead brute with pale grey-pink skin, a huge round belly covered in glowing red pustules, a small stitched bald head in an iron half-helmet with red eyes sunk between the shoulders, bone spikes on its bare right shoulder, a spiked iron pauldron with bone horns over a ragged cloth on its left shoulder, big iron bracers with a bat emblem, a heavy spiked rusty iron club in its right hand and a chain with a large barbed iron hook in its left hand',
     paint_style='pale grey-pink dead flesh crossed with dark iron staple stitches and red veins, glowing red-orange pustules on belly and shoulder, ivory bone spikes, rusty dark iron armour with dark red leather straps, ragged dark loincloth.',
-    materials=MATS,
+    materials=MATS + EARTH_MATS,
     build=build,
     limb_bones=('uarm', 'farm', 'hand', 'cleaver', 'chain', 'hook', 'pauldron'),
     frame=((0.12, 0.0, 1.46), 3.0),
     legs=legs,
-    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=FXCOL, trails=trails()),
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(walk), loop=True, travel=STRIDE / DUTY),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+           'BurrowedEnter': dict(frames=ENTER_FRAMES, pose=burrowed_enter),
+           'BurrowedIdle': dict(frames=BIDLE_FRAMES, pose=burrowed_idle, loop=True),
+           'BurrowedAttack': dict(frames=BATTACK_FRAMES, pose=burrowed_attack),
+           'BurrowedLeave': dict(frames=LEAVE_FRAMES, pose=burrowed_leave)},
+    fx=[FX, BFX],
 )
 run(UNIT, __file__)

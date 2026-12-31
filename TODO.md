@@ -233,3 +233,8 @@ Leftovers of the trial, for the improvement round:
   use mode clips or mode geometry.
 - Undecided: no `Cast` for Blink, Shadow Stride, Lunge and Explode; worker load pictures (`-minerals`, `-gas`) are
   not in the list.
+- Old `Attack` clips that end slightly off the rest pose (a lagged limb; `glbcheck.py` FAIL, left unchanged):
+  `stag_behemoth` (tail3 0.003), `razor_mantis` (right foreleg 0.008), `crypt_stalker` (hand.R 0.021),
+  `volatile_tick` (ant2 0.002). Fix in the units round.
+- Burrowed leftovers: `razor_mantis` abdomen tip shows behind the heap; `crypt_stalker` a whole forearm lies on the
+  heap (artwork: hands only) and its heap exceeds the old bounds; heaps look tiled up close.
