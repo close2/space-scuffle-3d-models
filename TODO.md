@@ -220,3 +220,16 @@ Order (the list's section 5):
 6. `fx_muzzle` bones on the remaining units whose weapon has a `travel` effect (33 in all) and on units that cast.
 
 Every unit reworked from now on gets its `fx_muzzle` bones in the same pass.
+
+## 5. Missing animations (stage 2, started 2026-12-31)
+
+The list is `kit/CLIPS.md` (187 new clips: `Idle`, `Cast`, mode clips), the builders' brief `kit/BRIEF_CLIPS.md`,
+the checker `kit/glbcheck.py`. Batch 0 (`burrow_scorpion`) is done; batches 1 to 12 follow the table in `CLIPS.md`.
+
+Leftovers of the trial, for the improvement round:
+- The mound is flatter and smoother than the artwork's rough heap.
+- `BurrowedLeave`: the earth spreads flat and pops out. `BurrowedAttack`: without the effect it is a twitching mound.
+- The game's `tools/unit_models/reduce.py` keeps only what `Walk` and `Attack` show; it must change before it can
+  use mode clips or mode geometry.
+- Undecided: no `Cast` for Blink, Shadow Stride, Lunge and Explode; worker load pictures (`-minerals`, `-gas`) are
+  not in the list.

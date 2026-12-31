@@ -1064,8 +1064,12 @@ def run(unit, file):
     for name, c in unit.get('clips', {}).items():
         rig.bake(name, c['frames'], c['pose'], loop=c.get('loop', False), travel=c.get('travel', 0.0))
     fx = None
+    fxs = unit.get('fx') or []
+    more = fxs[1:] if isinstance(fxs, list) else []   # a list: one effect per clip (mode attacks); the first is handled as before
+    unit = dict(unit, fx=fxs[0] if fxs else None) if isinstance(fxs, list) else unit
     if unit.get('fx') and unit['fx']['clip'] in CLIPS:
         fx = build_fx(arm, unit['fx'])
+    more = [(s['clip'], build_fx(arm, s)) for s in more if s['clip'] in CLIPS]
     first = next(iter(CLIPS), None)
     if first:
         play(arm, first)
@@ -1079,6 +1083,9 @@ def run(unit, file):
         glow = fx is not None and unit['fx']['clip'] == name and 'nofx' not in ARGS
         if fx is not None:
             fx.hide_render = not glow
+        for mclip, mfx in more:
+            mfx.hide_render = not (mclip == name and 'nofx' not in ARGS)
+            glow = glow or not mfx.hide_render
         grow = 1.0 if c['loop'] else 1.18   # room for lunges and effects
         for view, d, fr in (('game', GAME_VIEW, game), ('side', (0, -1, 0.12), side)):
             aim(cam, d, target=fr['target'], scale=fr['scale'] * grow)
@@ -1100,6 +1107,8 @@ def run(unit, file):
             strip(pick, os.path.join(OUT, 'strip_%s_%s.jpg' % (name, view)))
         if fx is not None:
             fx.hide_render = True
+        for mclip, mfx in more:
+            mfx.hide_render = True
     if 'glb' in ARGS:
         if first:
             play(arm, first)

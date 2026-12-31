@@ -100,3 +100,7 @@ fills about two thirds of the still; wing tips may leave the picture.
 **Every clip keys every animated bone.** A bone that a clip does not key keeps the value the previously played
 clip left, in renders and in the `.glb`. If `Attack` launches a part (drone, larva, shard), make `Walk` return
 that bone to rest explicitly, and the other way round.
+
+**More clips (Idle, Cast, mode clips such as BurrowedEnter):** `CLIPS.md` is the list, `BRIEF_CLIPS.md` the brief,
+`clipkit.py` the helpers (mode geometry, hidden bones), `glbcheck.py` and `above.py` the checks. `UNIT['fx']` may be
+a list of effects, one per clip.

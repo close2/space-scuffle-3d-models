@@ -17,7 +17,7 @@ clips and a glowing strike effect; the buildings are under `buildings/` (see bel
 | Sylvan Swarm | Acid-Burst Beetle Cocoon | `baneling_cocoon/` | Idle, Hatch | yes |
 | Sylvan Swarm | Spore Matriarch Cocoon | `brood_lord_cocoon/` | Idle, Hatch | yes |
 | Sylvan Swarm | Brood Mite | `brood_mite/` | Walk, Attack | yes |
-| Sylvan Swarm | Subterranean Ambush Scorpion | `burrow_scorpion/` | Walk, Attack | yes |
+| Sylvan Swarm | Subterranean Ambush Scorpion | `burrow_scorpion/` | Walk, Attack, Idle, BurrowedEnter, BurrowedIdle, BurrowedAttack, BurrowedLeave | yes |
 | Sylvan Swarm | Grove Larva | `grove_larva/` | Walk, Idle | yes |
 | Sylvan Swarm | Grove Larva Egg | `grove_larva_egg/` | Idle, Hatch | yes |
 | Sylvan Swarm | Hive Matron | `hive_matron/` | Walk, Attack | yes |

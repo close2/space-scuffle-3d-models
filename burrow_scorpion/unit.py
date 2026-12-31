@@ -5,6 +5,7 @@ clip offsets, strides and the strike effect are in world units (design * SC)."""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 
 SC = 0.75
 _vert = Builder.vert
@@ -16,8 +17,9 @@ def bn(name, head, tail, parent, s=1):
 # ------------------------------------------------------------------ palette and materials
 BRZ = L(0.70, 0.44, 0.22); BRZ_L = L(0.86, 0.62, 0.32); PAT = L(0.36, 0.50, 0.38); PAT_L = L(0.50, 0.66, 0.50)
 DKB = L(0.30, 0.19, 0.10); JNT = L(0.66, 0.38, 0.16); CLAW = L(0.34, 0.17, 0.11); CRK = L(1.0, 0.52, 0.08)
-MATS = MATERIALS + [dict(name='Crack', color=CRK, emit=1.1, rough=0.4)]
+MATS = MATERIALS + [dict(name='Crack', color=CRK, emit=1.1, rough=0.4)] + EARTH_MATS
 CRACK = 6
+EARTH = (7, 8, 9)
 
 def plate(t, th, co):
     """Weathered bronze with a teal patina in the middle of each plate, lighter toward the top."""
@@ -289,6 +291,18 @@ def build(b):
     for s in (1, -1):
         for kind in '1234':
             build_leg(b, s, kind)
+    if mode_geometry():
+        build_burrow(b)
+
+# ------------------------------------------------------------------ burrowed mode: the earth (world units)
+MOUND_C, MOUND_R, MOUND_H = V((0.12, 0, 0)), (1.25, 1.05), 0.33
+CLODS = ['clod1', 'clod2', 'clod3', 'clod4']
+
+def build_burrow(b):
+    """The mound the scorpion lies in and four clods it throws up, on bones of their own (hidden outside the mode)."""
+    with extras(b):
+        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, k=1 / SC)
+        clods(b, CLODS, MOUND_C, 1.0, 0.085, EARTH[:2], k=1 / SC)
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 20, 24
@@ -379,12 +393,12 @@ def attack(f):
 FXC = (0.12, 1.0, 0.18)
 NSPIKE, SPIKE_DX, SPIKE_T0, SPIKE_DT, SPIKE_SWEEP = 6, 0.18, F_HIT + 1.5, 1.0, 1.5
 
-def spike(i, plane):
+def spike(i, plane, x0=None, t0=SPIKE_T0):
     """A spike bursting from the ground as a ribbon: the outer point runs up one flank to the apex and down the
     other while the inner point crosses the base, so the ribbon between them fills a pointed blade."""
-    x = HIT.x + 0.15 + SPIKE_DX * i
+    x = (HIT.x + 0.15 if x0 is None else x0) + SPIKE_DX * i
     h, wd = 0.50 + 0.07 * i, 0.30 + 0.02 * i
-    f0 = SPIKE_T0 + SPIKE_DT * i
+    f0 = t0 + SPIKE_DT * i
     ax = V((0.6, 0.8, 0)) if plane == 0 else V((0.8, -0.6, 0))
     side = 0.07 if i % 2 == 0 else -0.07
 
@@ -422,6 +436,130 @@ def green_bloom(path):
 import unitkit
 unitkit.bloom = green_bloom
 
+# ------------------------------------------------------------------ Idle (default state)
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Breathing loop that starts and ends exactly in the rest pose: the body rises a little, the tail sways as a
+    slow wave, the pincers open and close once."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    fk = {'body': (Ry(d(0.7) * sin(w)), (0, 0, 0.012 * sin(w)))}
+    for i in range(5):
+        fk[TAILB[i]] = (Rz(d(1.6) * osc(w, 0.5 * i + 0.3)) @ Ry(d(1.2) * osc(w, 0.6 * i + 0.9)),)
+    fk['sting'] = (Ry(d(4.0) * osc(2 * w, 1.0)),)
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.8
+        fk['parm' + sfx] = (Rz(s * d(2.2) * osc(w, o)),)
+        fk['pfore' + sfx] = (Rz(s * d(1.5) * osc(w, o + 0.7)),)
+        fk['phand' + sfx] = (Ry(d(1.5) * osc(w, o + 1.2)),)
+        fk['pfing' + sfx] = (Rz(s * d(7.0) * (0.5 - 0.5 * cos(w + (0 if s > 0 else 0)))),)
+    return fk, planted, {}
+
+# ------------------------------------------------------------------ burrowed mode clips
+# The game draws opaque ground at z = 0. Burrowed, the body lies SINK lower, nose down, so that legs, pincers and
+# head are below the ground and only the back plates and the tail stand out of the mound.
+SINK, NOSE = 0.45, 6.0
+ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES, BATTACK_FRAMES = 36, 30, 48, 24
+CLOD_FROM = [MOUND_C + V((0.45 * cos(a), 0.40 * sin(a), 0.10)) for a in (0.9, 2.4, 3.9, 5.5)]
+
+def burrowed(u, churn=0.0, w=0.0, lift=0.0, yaw=0.0, pitch=0.0, fwd=0.0, curl=0.0):
+    """The pose between the rest pose (u = 0) and the burrowed pose (u = 1). churn (0..1) makes legs and pincers
+    dig with phase w; lift, fwd, yaw (degrees) and pitch (degrees) move the body on top; curl (degrees) bends
+    each tail segment forward."""
+    d = radians
+    fk = {'body': (Rz(d(yaw)) @ Ry(d(NOSE * u + pitch)), (fwd, 0, lift - SINK * u))}
+    for i, nm in enumerate(TAILB):
+        fk[nm] = (Ry(d((5.0 * u if 0 < i < 4 else -NOSE * u if i == 0 else 0.0) + curl)),)
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else pi
+        dig = churn * sin(w + o)
+        fk['parm' + sfx] = (Rz(-s * d(22 * u + 14 * dig)) @ Ry(d(10 * u + 8 * churn * cos(w + o))),)
+        fk['pfore' + sfx] = (Rz(-s * d(10 * u + 8 * dig)),)
+        fk['phand' + sfx] = (Ry(d(6 * u)),)
+        fk['pfing' + sfx] = (Rz(s * d(10 * churn * (0.5 + 0.5 * sin(2 * w + o)))),)
+
+    def foot(lg):
+        ph = w + 2 * pi * lg['ph']
+        pull = (lg['H0'] - lg['A0']) * 0.35 * u   # the feet fold in under the body
+        off = V((pull.x, pull.y, -0.80 * u)) + churn * V((0.11 * sin(ph), 0, 0.10 * max(0.0, cos(ph)) * (1 - u)))
+        return off, 0.0
+    return fk, foot, {}
+
+def earth(fk, scales, grow, height=None):
+    """Keys the mound: grow 0 hides it, 0..1 spreads it from 40 % to its full footprint; height is its relative
+    height (default: grow)."""
+    fk['mound'] = (Matrix.Identity(4), (0, 0, 0))
+    if grow <= 0:
+        scales['mound'] = HIDE
+    else:
+        r = 0.4 + 0.6 * min(grow, 1.0) + max(grow - 1.0, 0.0)
+        scales['mound'] = (r, max(0.02, grow if height is None else height), r)
+
+def burrowed_enter(f):
+    """From the rest pose: the scorpion braces, digs with legs and pincers and sinks, shaking, while the mound
+    grows and four clods fly up; it ends in the burrowed pose and holds."""
+    u = curve([(4, 0, 's'), (28, 1, 's')], f)
+    churn = curve([(0, 0, 's'), (5, 1, 's'), (22, 1, 's'), (31, 0, 's')], f)
+    lift = curve([(0, 0, 's'), (4, 0.05, 's'), (12, 0, 's')], f)
+    fk, foot, scales = burrowed(u, churn, 2 * pi * f / 6, lift, yaw=4.5 * churn * sin(2 * pi * f / 5),
+                                curl=curve([(0, 0, 's'), (5, -4, 's'), (20, 2, 's'), (32, 0, 's')], f))
+    earth(fk, scales, curve([(3, 0, 's'), (26, 1, 'o')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 5 + 4.5 * i, 9, CLOD_FROM[i], apex=0.55 + 0.1 * (i % 2))
+    return fk, foot, scales
+
+def burrowed_idle(f):
+    """Loop in the burrowed pose: the back heaves slowly under the earth and the tail tip sways."""
+    w = 2 * pi * f / BIDLE_FRAMES
+    fk, foot, scales = burrowed(1.0, lift=0.012 * sin(w), pitch=0.5 * sin(w))
+    d = radians
+    for i in range(1, 5):
+        fk[TAILB[i]] = (fk[TAILB[i]][0] @ Rz(d(1.4) * osc(w, 0.5 * i)) @ Ry(d(1.0) * osc(w, 0.6 * i + 0.8)),)
+    fk['sting'] = (Ry(d(5.0) * osc(2 * w, 1.0)),)
+    earth(fk, scales, 1.0, 1.0 + 0.03 * sin(w))
+    for nm in CLODS:
+        clod_pose(fk, scales, nm, f, -99, 1, CLOD_FROM[0])
+    return fk, foot, scales
+
+BA_HIT = 7.0
+
+def bc(keys, f):
+    return curve([(0, 0, 's')] + keys + [(BATTACK_FRAMES, 0, 's')], f)
+
+def burrowed_attack(f):
+    """From and to the burrowed pose: the buried body crouches, then jolts forward and up so that the mound
+    heaves and two clods jump, and the tail whips forward; the spines that burst from the ground ahead are the
+    strike effect."""
+    fk, foot, scales = burrowed(1.0, lift=bc([(4, -0.03, 's'), (BA_HIT, 0.09, 'i'), (11, 0.05, 'o')], f),
+                                fwd=bc([(4, -0.05, 's'), (BA_HIT, 0.09, 'i'), (11, 0.05, 'o')], f),
+                                pitch=bc([(4, -3, 's'), (BA_HIT, 5, 'i'), (11, 3, 'o')], f),
+                                curl=bc([(4, -6, 's'), (BA_HIT + 0.5, 11, 'i'), (11, 8, 'o'), (17, -2, 's')], f))
+    earth(fk, scales, 1.0 + bc([(BA_HIT, 0.05, 'i'), (11, 0.02, 'o')], f), 1.0 + bc([(4, -0.06, 's'), (BA_HIT, 0.28, 'i'), (12, 0.06, 'o')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, BA_HIT - 0.5 + i if i in (0, 3) else -99, 8, CLOD_FROM[i], apex=0.32)
+    return fk, foot, scales
+
+def burrowed_leave(f):
+    """From the burrowed pose: the mound heaves and bursts, the scorpion pushes itself up with churning legs,
+    shakes the earth off while the soil spreads flat and vanishes, and settles exactly into the rest pose."""
+    u = curve([(3, 1, 's'), (17, 0, 's')], f)
+    churn = curve([(1, 0, 's'), (5, 1, 's'), (15, 1, 's'), (22, 0, 's')], f)
+    shake = curve([(8, 0, 's'), (13, 1, 's'), (19, 1, 's'), (26, 0, 's')], f)
+    lift = curve([(0, 0, 's'), (3, 0.05, 's'), (17, 0.08, 's'), (24, -0.015, 's'), (LEAVE_FRAMES, 0, 's')], f)
+    fk, foot, scales = burrowed(u, churn, 2 * pi * f / 6, lift, yaw=5.0 * shake * sin(2 * pi * f / 4),
+                                curl=curve([(0, 0, 's'), (10, 5, 's'), (20, -3, 's'), (LEAVE_FRAMES, 0, 's')], f))
+    g = curve([(0, 1, 's'), (3, 1.08, 's'), (16, 1.2, 's')], f)
+    earth(fk, scales, g if f < 17 else 0.0, curve([(0, 1, 's'), (3, 1.3, 's'), (16, 0.03, 's')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 2 + 1.5 * i, 9, CLOD_FROM[i], apex=0.7 - 0.1 * (i % 2))
+    return fk, foot, scales
+
+BFX = dict(clip='BurrowedAttack', color=FXC,
+           trails=[dict(seg=lambda f: (V((1.35 + SPIKE_DX * NSPIKE * max(0.0, min(1.0, (f - BA_HIT - 1) / (SPIKE_DT * NSPIKE))), -0.075, 0.015)),
+                                       V((1.35 + SPIKE_DX * NSPIKE * max(0.0, min(1.0, (f - BA_HIT - 1) / (SPIKE_DT * NSPIKE))), 0.075, 0.015))),
+                        window=(BA_HIT + 1.0, BA_HIT + 1.0 + SPIKE_DT * NSPIKE), reach=1.0, fade=6.0, sparks=0.05)]
+           + [spike(i, p, x0=1.50, t0=BA_HIT + 1.5) for i in range(NSPIKE) for p in (0, 1)])
+
 UNIT = dict(
     slug='burrow_scorpion',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/burrow_scorpion_idle.png',
@@ -429,10 +567,16 @@ UNIT = dict(
     paint_style='weathered bronze-brown chitin plates with teal-green patina, orange glowing cracks between the back plates, glowing lime-green spots and slime drips, dark brown claws.',
     build=build,
     materials=MATS,
+    frame=((0.42, 0, 0.905), 3.28),   # the bounds before the mound was added, so every picture keeps its framing
     limb_bones=('l1', 'l2', 'l3', 'l4', 'parm', 'pfore', 'phand', 'pfing'),
     legs=legs,
-    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=FX,
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(walk), loop=True, travel=STRIDE / DUTY),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+           'BurrowedEnter': dict(frames=ENTER_FRAMES, pose=burrowed_enter),
+           'BurrowedIdle': dict(frames=BIDLE_FRAMES, pose=burrowed_idle, loop=True),
+           'BurrowedAttack': dict(frames=BATTACK_FRAMES, pose=burrowed_attack),
+           'BurrowedLeave': dict(frames=LEAVE_FRAMES, pose=burrowed_leave)},
+    fx=[FX, BFX],
 )
 run(UNIT, __file__)
