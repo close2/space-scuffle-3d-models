@@ -4,6 +4,8 @@ Run: ../kit/unit.sh necro_acolyte stills clip=Walk"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
+import unitkit
 
 # ------------------------------------------------------------------ colours and materials
 PUR = L(0.30, 0.20, 0.36); PUR_L = L(0.45, 0.29, 0.50); PUR_D = L(0.17, 0.11, 0.22); PUR_VD = L(0.07, 0.04, 0.09)
@@ -25,8 +27,9 @@ MATS = [
     dict(name='Wood', rough=0.75, coat=0.05),
     dict(name='Void', color=(0.0015, 0.001, 0.002), rough=1.0, coat=0.0),
     dict(name='Book', rough=0.7, coat=0.1, paint=False),   # only on the left hip: the mirrored side view would paint it wrong
-]
+] + EARTH_MATS
 CLOTH, MBONE, GLOWM, IRONM, LEATH, WOODM, VOIDM, BOOKM = range(8)
+EARTH = (8, 9, 10)
 
 def rnd(i):
     return (sin(i * 12.9898 + 4.1) * 43758.5453) % 1.0
@@ -424,6 +427,109 @@ def build(b):
         build_boot(b, s)
     build_staff(b)
     b.side = 1
+    if mode_geometry():
+        with extras(b):
+            heap(b, MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, peak=MOUND_PEAK, seed=31, clod=0.08)
+
+# ------------------------------------------------------------------ burrowed mode: the earth (world units)
+HEAP_PROF = [(0.0, 1.00), (0.22, 0.93), (0.50, 0.72), (0.78, 0.44), (1.0, 0.16)]
+
+def heap(b, c, rx, ry, h, mats, peak=(0.0, 0.0), seed=1, k=1.0, parent='root', clod=0.10):
+    """A rough heap of loose earth around the ground point c: radii rx (along X), ry, height h, its top shifted
+    by `peak`. The lobed main heap with nine big and six small clumps sits on the bone 'zmound', two flank humps
+    and three pebbles on 'zmound2' (so that a wave can run through the heap), three loose clods of size `clod` on
+    the bones CLODS, resting on the rim. The clumps take the three earth materials at random. World units; k
+    rescales for a Builder that scales its vertices. 396 vertices. Bone heads are 0.04 below the ground: a
+    hidden part is out of sight; in bone space the height is the second scale value."""
+    import random
+    rng = random.Random(seed)
+    c, pk = V(c), V((peak[0], peak[1], 0))
+    earth, light, dark = mats
+    for nm in ('zmound', 'zmound2'):
+        bone(nm, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), parent)
+    m, n = len(HEAP_PROF), 14
+    p1, p2, p3 = (rng.uniform(0, 6.28) for _ in range(3))
+    thp = atan2(pk.x, pk.y)
+    jit = [[rng.uniform(-1, 1) for _ in range(n)] for _ in range(m)]
+
+    def lump(t, th):
+        i, j = round(t * (m - 1)), round(th * n / (2 * pi)) % n
+        lean = min(0.6, pk.length * t / ((rx + ry) / 2 * HEAP_PROF[i][1])) * cos(th - thp)   # the rings lean toward the peak
+        return (1 + 0.11 * sin(2 * th + p1) + 0.09 * sin(3 * th + p2 + 2 * t) + 0.06 * sin(5 * th + p3 - 3 * t) + 0.13 * jit[i][j]) * (1 + lean)
+    b.tube([(c + V((0, 0, -0.14 + (h + 0.14) * t))) * k for t, _ in HEAP_PROF], [(ry * r * k, rx * r * k) for _, r in HEAP_PROF],
+           'zmound', (0.3, 0.2, 0.1), n=n, up=(1, 0, 0), capk=0.5, caps=(False, True),
+           mat=earth, mod=lump)
+
+    def surf(r):   # height and centre shift of the heap at relative radius r
+        for (t0, r0), (t1, r1) in zip(HEAP_PROF, HEAP_PROF[1:]):
+            if r1 <= r <= r0:
+                t = t0 + (t1 - t0) * (r0 - r) / (r0 - r1)
+                return h * t, pk * t
+        return h, pk
+    R = (rx + ry) / 2
+
+    def chunk(name, p, s, n=5, kk=3, mat=None):
+        ax = V((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.4, 0.4))).normalized()
+        b.blob(p * k, ax * s * 1.25 * k, s * k, s * rng.uniform(0.65, 0.9) * k, name, (0.4, 0.3, 0.2), n=n, k=kk,
+               mat=rng.choice((earth, light, light, dark)) if mat is None else mat, e=3.4)
+    a0 = rng.uniform(0, 6.28)
+    for i in range(2):      # flank humps: they break the round footprint
+        a = a0 + pi * i + rng.uniform(-0.5, 0.5)
+        s = R * rng.uniform(0.30, 0.38)
+        p = c + V((rx * 0.72 * cos(a), ry * 0.72 * sin(a), h * 0.2))
+        b.blob(p * k, V((-sin(a), cos(a), 0)) * s * 1.2 * k, s * 0.9 * k, h * rng.uniform(0.50, 0.62) * k, 'zmound2', (0.3, 0.2, 0.1),
+               up=(0, 0, 1), n=8, k=3, mat=earth if i else dark, e=2.4)
+    for i in range(15):     # clumps on the heap: nine big ones, six small ones between them
+        big = i < 9
+        a = 2 * pi * (i + rng.uniform(-0.35, 0.35)) / (9 if big else 6) + (0.0 if big else 0.4)
+        r = rng.uniform(0.25, 0.88) if big else rng.uniform(0.10, 0.70)
+        z, sh = surf(r)
+        s = R * (rng.uniform(0.11, 0.20) * (0.7 + 0.5 * r) if big else rng.uniform(0.065, 0.095))
+        chunk('zmound', c + sh + V((rx * r * cos(a), ry * r * sin(a), z + s * 0.2)), s, *((5, 3) if big else (4, 2)))
+    for i in range(3):      # pebbles beside it
+        a = rng.uniform(0, 2 * pi)
+        s = R * rng.uniform(0.045, 0.07)
+        chunk('zmound2', c + V((rx * 1.10 * cos(a), ry * 1.10 * sin(a), s * 0.3)), s, 4, 2)
+    for i, nm in enumerate(CLODS):
+        a = 2 * pi * (i + rng.uniform(-0.2, 0.2)) / len(CLODS) + 0.9
+        p = c + V((rx * 1.05 * cos(a), ry * 1.05 * sin(a), -0.04))
+        bone(nm, p, p + V((0, 0, 0.2)), parent)
+        chunk(nm, p, clod * rng.uniform(0.8, 1.2), 4, 2, mat=(earth, light, dark)[i % 3])
+
+def earth(fk, scales, grow, height=None, wave=0.0, tilt=None):
+    """Keys the heap: grow 0 hides it, 0..1 spreads it from 40 % to its full footprint; height is its relative
+    height (default: grow); wave swells the flank humps against the main heap; tilt is a rotation of the heap."""
+    for nm, sg in (('zmound', 1.0), ('zmound2', -1.0)):
+        fk[nm] = (tilt if tilt is not None and nm == 'zmound' else Matrix.Identity(4), (0, 0, 0))
+        if grow <= 0:
+            scales[nm] = HIDE
+        else:
+            r = 0.4 + 0.6 * min(grow, 1.0) + max(grow - 1.0, 0.0)
+            hh = max(0.02, grow if height is None else height)
+            scales[nm] = (r * (1 + 0.5 * sg * wave), hh * (1 + sg * wave), r * (1 + 0.5 * sg * wave))
+
+def fling(fk, scales, name, f, launch, flight, p0, p1=None, apex=0.5, spin=5.0):
+    """Keys the clod bone `name` for frame f: in the air from `launch` for `flight` frames on its way from p0 to
+    p1 (default: its resting place), shrinking to nothing as it lands; hidden before and after."""
+    u = (f - launch) / flight
+    head = unitkit.BONES[name][0]
+    if 0.0 <= u < 1.0:
+        kk = max(HIDE[0], min(1.0, u / 0.12, (1.0 - u) / 0.18))
+        fk[name] = (Matrix.Rotation(spin * u, 4, 'X') @ Matrix.Rotation(0.7 * spin * u, 4, 'Y'),
+                    toss(p0, head if p1 is None else p1, apex, u) - head)
+        scales[name] = (kk, kk, kk)
+    else:
+        fk[name] = (Matrix.Identity(4), (0, 0, 0))
+        scales[name] = HIDE
+
+def no_clods(fk, scales):
+    for nm in CLODS:
+        fling(fk, scales, nm, 0, -99, 1, (0, 0, 0))
+
+MOUND_C, MOUND_R, MOUND_H, MOUND_PEAK = V((0.18, 0.20, 0)), (0.78, 1.02), 0.52, (-0.06, 0.10)
+# The exporter orders sibling joints by name, and this rig has old joints directly under the root (feet, staff):
+# the earth bones are named to sort after them (z...), so the old joints keep their numbers.
+CLODS = ['zclod1', 'zclod2', 'zclod3']
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 28, 24
@@ -584,6 +690,176 @@ def red_bloom(path):
 import unitkit
 unitkit.bloom = red_bloom
 
+# ------------------------------------------------------------------ Idle (default state)
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Loop that starts and ends exactly in the rest pose: the acolyte breathes under the robe, the hood turns
+    slowly as if listening, the free hand curls, the staff tilts a little and the skull's wings beat twice."""
+    w = 2 * pi * f / IDLE_FRAMES
+    fk = {
+        'body': (Ry(D(0.8) * sin(w)), (0, 0, -0.012 * (0.5 - 0.5 * cos(w)))),
+        'chest': (Ry(D(-1.2) * sin(w)) @ Rz(D(1.5) * osc(w, 0.7)),),
+        'head': (Rz(D(7.0) * sin(w)) @ Ry(D(2.0) * osc(2 * w, 0.6)),),
+        'hood_tip': (Ry(D(5) * osc(w, 1.4)),),
+        'hem_f': (Ry(D(2.5) * osc(w, 1.0)),),
+        'hem_b': (Ry(D(2.5) * osc(w, 1.8)),),
+        'book': (Rx(D(3) * osc(w, 1.2)),),
+        'uarm.R': (Ry(D(2.0) * osc(w, 0.5)),),
+        'farm.R': (Ry(D(-4.0) * (0.5 - 0.5 * cos(w))),),
+        'hand.R': (Ry(D(-12) * (0.5 - 0.5 * cos(2 * w))),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        fk['hem' + sfx] = (Rx(D(2.5) * osc(w, 0.9)),)
+        fk['pwing' + sfx] = (Rx(s * D(5) * osc(w, 1.1)),)
+        fk['swing' + sfx] = (Rx(s * D(14) * (0.5 - 0.5 * cos(2 * w)) ** 2),)
+    fk['staff'], arm = staff_pose((0.012 * sin(w), 0, 0.012 * (0.5 - 0.5 * cos(w))), D(1.5) * sin(w), D(1.0) * osc(w, 0.8))
+    return fk, (lambda lg: arm), {}
+
+# ------------------------------------------------------------------ Cast: Neural Parasite
+CAST_FRAMES = 30
+C_WIND, C_REL, C_HOLD = 8.0, 11.0, 19.0
+CAST_GRIP = (0.02, -0.10, 0.42)       # where the hand holds the staff while the spell is out
+
+def cc(keys, f, lag=0.0):
+    return curve([(0, 0, 's')] + keys + [(CAST_FRAMES, 0, 's')], f - lag)
+
+def cast(f):
+    """Neural Parasite: the acolyte hunches and draws the staff down and in, the free hand at its chest (frames
+    0-8), then throws the staff straight up over its head and the free arm out to the side, the hood tipped back
+    and the skull's wings spread (11); it holds while the tendril leaves the skull, and returns to the rest pose
+    at 30. Unlike the Attack nothing is thrust forward."""
+    k3 = lambda a, b, c: [(C_WIND, a, 's'), (C_REL, b, 'i'), (C_HOLD, c, 'o')]
+    fk = {
+        'body': (Ry(D(cc(k3(9, -7, -6), f))), (cc(k3(0.03, -0.05, -0.04), f), 0, cc(k3(-0.06, 0.03, 0.02), f))),
+        'chest': (Ry(D(cc(k3(6, -8, -7), f))) @ Rz(D(cc(k3(-6, 6, 5), f))),),
+        'head': (Ry(D(cc(k3(12, -20, -17), f))),),
+        'hood_tip': (Ry(D(cc([(C_WIND, -8, 's'), (C_REL + 1, 20, 'i'), (17, -7, 's'), (23, 3, 's')], f))),),
+        'hem_f': (Ry(D(cc([(C_WIND, 7, 's'), (12, -12, 'i'), (18, 5, 's'), (24, -2, 's')], f))),),
+        'hem_b': (Ry(D(cc([(C_WIND, 6, 's'), (12.5, -9, 'i'), (19, 5, 's'), (25, -2, 's')], f))),),
+        'book': (Rx(D(cc([(C_WIND, 6, 's'), (12, -12, 'i'), (18, 5, 's'), (24, -2, 's')], f))),),
+        'uarm.R': (Rx(D(cc(k3(8, -98, -92), f))) @ Ry(D(cc(k3(-38, 6, 4), f))),),
+        'farm.R': (Ry(D(cc(k3(-70, -14, -18), f))),),
+        'hand.R': (Ry(D(cc(k3(-25, -40, -34), f))),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        fk['hem' + sfx] = (Rx(-s * D(cc([(C_WIND, -5, 's'), (12, 12, 'i'), (18, -4, 's'), (24, 2, 's')], f))),)
+        fk['pwing' + sfx] = (Rx(s * D(cc([(C_WIND, -20, 's'), (C_REL, 26, 'i'), (16, 14, 's'), (C_HOLD, 18, 's')], f))),)
+        fk['swing' + sfx] = (Rx(s * D(cc([(C_WIND, -24, 's'), (C_REL, 34, 'i'), (14, 20, 's'), (16.5, 34, 's'), (C_HOLD, 24, 's')], f))),)
+    g = CAST_GRIP
+    grip = (cc(k3(-0.10, g[0], g[0]), f), cc(k3(-0.14, g[1], g[1]), f), cc(k3(-0.16, g[2], g[2] - 0.02), f))
+    fk['staff'], arm = staff_pose(grip, D(cc(k3(14, -5, -4), f)), D(cc(k3(8, -4, -3), f)))
+    scales = {'skull': 1 + cc([(C_WIND, -0.06, 's'), (C_REL, 0.32, 'i'), (14, 0.12, 'o'), (C_HOLD, 0.14, 's'), (24, 0, 's')], f)}
+    return fk, (lambda lg: arm), scales
+
+CASTC = (1.0, 0.06, 0.40)
+PARA_FROM, PARA_TO = SKC + V(CAST_GRIP), V((2.05, 0.10, 0.75))
+CR = C_REL + 1
+
+def parasite(u):
+    return PARA_FROM.lerp(PARA_TO, u) + V((0, 0.10 * sin(7 * u) * (1 - u), 0.30 * sin(pi * u) + 0.07 * sin(9 * u + 1) * (1 - u)))
+
+CASTFX = dict(clip='Cast', color=CASTC,
+              trails=[flare(CR - 1.0, CR + 1.5, 0.50), flare(CR + 4.5, CR + 7.0, 0.34, ax=V((0, 1, 0))),
+                      tendril(parasite, lambda u: 0.065 * (1 - 0.45 * u), CR + 0.5, CR + 6.5, Z, sparks=0.06),
+                      tendril(parasite, lambda u: 0.065 * (1 - 0.45 * u), CR + 0.5, CR + 6.5, V((0, 1, 0)))])
+
+# ------------------------------------------------------------------ burrowed mode clips
+# The game draws opaque ground at z = 0. Burrowed, the acolyte stands SINK deeper in the ground with the shoulder
+# plates drawn down, the staff STAFF_SINK deeper and closer to it, so that only the hood and the staff's winged
+# skull stand out of the heap.
+SINK, STAFF_SINK = 1.44, 1.27
+ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES, BWALK_FRAMES = 36, 30, 48, 28
+BTRAVEL = 0.34
+CLOD_FROM = [MOUND_C + V((0.35 * cos(a), 0.45 * sin(a), 0.12)) for a in (0.3, 2.5, 4.4)]
+
+def burrowed(u, churn=0.0, w=0.0, lift=0.0, yaw=0.0, pitch=0.0, roll=0.0, nod=0.0, turn=0.0, tilt=0.0, sroll=0.0, slift=0.0, flap=0.0):
+    """The pose between the rest pose (u = 0) and the burrowed pose (u = 1). churn (0..1) makes the feet tread and
+    the robe flap with phase w; lift, and yaw, pitch, roll (degrees) move the body on top; nod and turn (degrees)
+    move the hood; tilt and sroll (degrees) lean the staff, slift raises it, flap (degrees) beats the skull's wings."""
+    v = u * u * (3 - 2 * u)
+    fk = {
+        'body': (Rz(D(yaw)) @ Rx(D(roll)) @ Ry(D(pitch)), (0, 0, lift - SINK * u)),
+        'head': (Rz(D(turn)) @ Ry(D(8 * v + nod)),),
+        'hood_tip': (Ry(D(10 * churn * sin(w - 1.0))),),
+        'hem_f': (Ry(D(-14 * churn * (0.5 + 0.5 * sin(w)))),),
+        'hem_b': (Ry(D(14 * churn * (0.5 + 0.5 * sin(w + 1.0)))),),
+        'uarm.R': (Rx(D(10 * v)) @ Ry(D(12 * churn * sin(w))),),
+        'farm.R': (Ry(D(-10 * churn * (0.5 + 0.5 * sin(w + 0.6)))),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        fk['hem' + sfx] = (Rx(-s * D(10 * churn * (0.5 + 0.5 * sin(w + 0.5)))),)
+        fk['pauld' + sfx] = (Rx(s * D(12 * v)), (0, -s * 0.10 * v, -0.30 * v))
+        fk['pwing' + sfx] = (Rx(-s * D(65 * v)),)
+        fk['swing' + sfx] = (Rx(s * D(flap)),)
+        ph = w + (0 if s > 0 else pi)
+        fk['foot' + sfx] = (Ry(D(8) * churn * max(0.0, cos(ph)) * (1 - u)),
+                            V((0.04 * churn * sin(ph), 0, -SINK * u + 0.07 * churn * max(0.0, cos(ph)) * (1 - u))))
+    fk['staff'], arm = staff_pose((-0.06 * v, -0.20 * v, slift - STAFF_SINK * u), D(tilt), D(sroll - 5 * v))
+    return fk, (lambda lg: arm), {}
+
+def burrowed_enter(f):
+    """From the rest pose: the acolyte hunches, lifts the staff and stamps it down, then treads and twists itself
+    into the ground while the heap spreads and rises and three clods fly up; the staff sinks with it. It ends in
+    the burrowed pose and holds."""
+    u = curve([(6, 0, 's'), (30, 1, 's')], f)
+    churn = curve([(2, 0, 's'), (7, 1, 's'), (24, 1, 's'), (32, 0, 's')], f)
+    fk, foot, scales = burrowed(u, churn, 2 * pi * f / 6, yaw=8.0 * churn * sin(2 * pi * f / 6),
+                                roll=2.5 * churn * sin(2 * pi * f / 6 + 1.2),
+                                lift=curve([(0, 0, 's'), (5, -0.07, 's'), (14, -0.03, 's'), (30, 0, 's')], f),
+                                pitch=curve([(0, 0, 's'), (5, 9, 's'), (20, 4, 's'), (32, 0, 's')], f),
+                                nod=curve([(0, 0, 's'), (5, 8, 's'), (20, -4, 's'), (33, 0, 's')], f),
+                                slift=curve([(0, 0, 's'), (3.5, 0.16, 's'), (6, 0, 'i'), (36, 0, 's')], f),
+                                tilt=curve([(0, 0, 's'), (4, -5, 's'), (12, 4, 's'), (31, 0, 's')], f),
+                                flap=curve([(0, 0, 's'), (4, 25, 's'), (8, -10, 's'), (14, 0, 's')], f))
+    earth(fk, scales, curve([(5, 0, 's'), (28, 1, 'o')], f), curve([(5, 0, 's'), (20, 0.7, 's'), (28, 1.08, 's'), (34, 1, 's')], f))
+    for i, nm in enumerate(CLODS):
+        fling(fk, scales, nm, f, 8 + 6 * i, 10, CLOD_FROM[i], apex=0.7 + 0.12 * (i % 2))
+    return fk, foot, scales
+
+def burrowed_idle(f):
+    """Loop in the burrowed pose: the hood turns slowly from side to side and rises with a breath, the staff's
+    skull beats its wings twice."""
+    w = 2 * pi * f / BIDLE_FRAMES
+    fk, foot, scales = burrowed(1.0, lift=0.014 * sin(w), turn=10.0 * sin(w), nod=1.5 * osc(2 * w, 0.6),
+                                sroll=1.5 * osc(w, 0.9), flap=16 * (0.5 - 0.5 * cos(2 * w)) ** 2)
+    earth(fk, scales, 1.0, 1.0 + 0.025 * sin(w))
+    no_clods(fk, scales)
+    return fk, foot, scales
+
+def burrowed_walk(f):
+    """A moving heap: the earth swells and rocks as a low wave runs through it, the hood bobs and sways with it,
+    the staff's skull leans back and forth like a pole being pushed along, and clods tumble off the front."""
+    w = 2 * pi * f / BWALK_FRAMES
+    fk, foot, scales = burrowed(1.0, lift=0.03 * sin(2 * w), roll=3.5 * sin(w), pitch=2.0 * sin(2 * w + 0.8), yaw=4.0 * sin(w + 0.5),
+                                turn=-4.0 * sin(w + 0.5), nod=2.5 * sin(2 * w - 0.6), tilt=5.0 * sin(2 * w - 0.9),
+                                sroll=3.0 * sin(w - 0.4), slift=0.03 * sin(2 * w - 1.5), flap=10 * sin(2 * w - 2.0))
+    earth(fk, scales, 1.0, 1.0 + 0.07 * sin(2 * w + 0.5), wave=0.07 * sin(2 * w - 1.2),
+          tilt=Ry(radians(1.5) * sin(2 * w)) @ Rx(radians(1.2) * sin(w)))
+    for i, nm in enumerate(CLODS):
+        a = (0.7, -0.8, 0.0)[i]
+        p0 = MOUND_C + V((0.45 * cos(a), 0.62 * sin(a), 0.27))
+        fling(fk, scales, nm, f, 1 + 8 * i, 9, p0, p0 + V((-0.42 - BTRAVEL * 9 / BWALK_FRAMES, 0.5 * sin(a), -0.29)), apex=0.16, spin=4.0)
+    return fk, foot, scales
+
+def burrowed_leave(f):
+    """From the burrowed pose: the heap heaves and bursts, the acolyte climbs out on its staff with treading feet,
+    twisting the earth off, while the soil spreads flat and vanishes; it settles exactly into the rest pose."""
+    u = curve([(3, 1, 's'), (19, 0, 's')], f)
+    churn = curve([(1, 0, 's'), (5, 1, 's'), (17, 1, 's'), (24, 0, 's')], f)
+    shake = curve([(10, 0, 's'), (15, 1, 's'), (21, 1, 's'), (27, 0, 's')], f)
+    fk, foot, scales = burrowed(u, churn, 2 * pi * f / 6, yaw=7.0 * shake * sin(2 * pi * f / 5),
+                                lift=curve([(0, 0, 's'), (3, 0.05, 's'), (19, 0.0, 's'), (23, -0.05, 's'), (LEAVE_FRAMES, 0, 's')], f),
+                                pitch=curve([(0, 0, 's'), (8, -5, 's'), (21, 6, 's'), (LEAVE_FRAMES, 0, 's')], f),
+                                nod=curve([(0, 0, 's'), (8, -10, 's'), (21, 5, 's'), (LEAVE_FRAMES, 0, 's')], f),
+                                tilt=curve([(0, 0, 's'), (10, 5, 's'), (20, -3, 's'), (LEAVE_FRAMES, 0, 's')], f),
+                                flap=curve([(0, 0, 's'), (5, 28, 's'), (10, -8, 's'), (15, 22, 's'), (22, 0, 's')], f))
+    g = curve([(0, 1, 's'), (3, 1.08, 's'), (18, 1.2, 's')], f)
+    earth(fk, scales, g if f < 19 else 0.0, curve([(0, 1, 's'), (3, 1.3, 's'), (18, 0.03, 's')], f))
+    for i, nm in enumerate(CLODS):
+        fling(fk, scales, nm, f, 2 + 2 * i, 10, CLOD_FROM[i], apex=0.85 - 0.12 * (i % 2))
+    return fk, foot, scales
+
 UNIT = dict(
     slug='necro_acolyte',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/necro_acolyte_idle.png',
@@ -593,8 +869,15 @@ UNIT = dict(
     build=build,
     limb_bones=('uarm', 'farm', 'hand', 'staff', 'skull', 'swing'),
     legs=legs,
-    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=FX,
+    frame=((0.17, 0.265, 1.305), 2.65),   # the bounds before the heap was added, so every picture keeps its framing
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(walk), loop=True, travel=TRAVEL),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+           'Cast': dict(frames=CAST_FRAMES, pose=hidden(cast)),
+           'BurrowedEnter': dict(frames=ENTER_FRAMES, pose=burrowed_enter),
+           'BurrowedIdle': dict(frames=BIDLE_FRAMES, pose=burrowed_idle, loop=True),
+           'BurrowedWalk': dict(frames=BWALK_FRAMES, pose=burrowed_walk, loop=True, travel=BTRAVEL),
+           'BurrowedLeave': dict(frames=LEAVE_FRAMES, pose=burrowed_leave)},
+    fx=[FX, CASTFX],
 )
 run(UNIT, __file__)

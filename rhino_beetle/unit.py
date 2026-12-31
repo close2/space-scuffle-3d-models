@@ -2,6 +2,8 @@
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
+import unitkit
 from math import degrees
 
 # ------------------------------------------------------------------ palette and materials
@@ -15,8 +17,9 @@ MATS = MATERIALS + [
     dict(name='AmberGlow', color=AMB, emit=0.9, rough=0.2),       # amber gems
     dict(name='Metal', rough=0.42, metallic=0.4, coat=0.2),      # the cannons
     dict(name='HornSmooth', rough=0.3, coat=0.7),                 # the two big horns
-]
+] + EARTH_MATS
 SACM, AMBERM, METAL, HORNS = 6, 7, 8, 9
+EARTH = (10, 11, 12)
 
 def sgnpow(v, p):
     return copysign(abs(v) ** p, v)
@@ -354,6 +357,107 @@ def build(b):
         build_cannon(b, s)
         for kind in '123':
             build_leg(b, s, kind)
+    if mode_geometry():
+        with extras(b):
+            heap(b, MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, peak=MOUND_PEAK, seed=5, clod=0.13)
+
+# ------------------------------------------------------------------ burrowed mode: the earth (world units)
+HEAP_PROF = [(0.0, 1.00), (0.22, 0.93), (0.50, 0.72), (0.78, 0.44), (1.0, 0.16)]
+
+def heap(b, c, rx, ry, h, mats, peak=(0.0, 0.0), seed=1, k=1.0, parent='root', clod=0.10):
+    """A rough heap of loose earth around the ground point c: radii rx (along X), ry, height h, its top shifted
+    by `peak`. The lobed main heap with nine big and six small clumps sits on the bone 'mound', two flank humps
+    and three pebbles on 'mound2' (so that a wave can run through the heap), three loose clods of size `clod` on
+    the bones CLODS, resting on the rim. The clumps take the three earth materials at random. World units; k
+    rescales for a Builder that scales its vertices. 396 vertices. Bone heads are 0.04 below the ground: a
+    hidden part is out of sight; in bone space the height is the second scale value."""
+    import random
+    rng = random.Random(seed)
+    c, pk = V(c), V((peak[0], peak[1], 0))
+    earth, light, dark = mats
+    for nm in ('mound', 'mound2'):
+        bone(nm, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), parent)
+    m, n = len(HEAP_PROF), 14
+    p1, p2, p3 = (rng.uniform(0, 6.28) for _ in range(3))
+    thp = atan2(pk.x, pk.y)
+    jit = [[rng.uniform(-1, 1) for _ in range(n)] for _ in range(m)]
+
+    def lump(t, th):
+        i, j = round(t * (m - 1)), round(th * n / (2 * pi)) % n
+        lean = min(0.6, pk.length * t / ((rx + ry) / 2 * HEAP_PROF[i][1])) * cos(th - thp)   # the rings lean toward the peak
+        return (1 + 0.11 * sin(2 * th + p1) + 0.09 * sin(3 * th + p2 + 2 * t) + 0.06 * sin(5 * th + p3 - 3 * t) + 0.13 * jit[i][j]) * (1 + lean)
+    b.tube([(c + V((0, 0, -0.14 + (h + 0.14) * t))) * k for t, _ in HEAP_PROF], [(ry * r * k, rx * r * k) for _, r in HEAP_PROF],
+           'mound', (0.3, 0.2, 0.1), n=n, up=(1, 0, 0), capk=0.5, caps=(False, True),
+           mat=earth, mod=lump)
+
+    def surf(r):   # height and centre shift of the heap at relative radius r
+        for (t0, r0), (t1, r1) in zip(HEAP_PROF, HEAP_PROF[1:]):
+            if r1 <= r <= r0:
+                t = t0 + (t1 - t0) * (r0 - r) / (r0 - r1)
+                return h * t, pk * t
+        return h, pk
+    R = (rx + ry) / 2
+
+    def chunk(name, p, s, n=5, kk=3, mat=None):
+        ax = V((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.4, 0.4))).normalized()
+        b.blob(p * k, ax * s * 1.25 * k, s * k, s * rng.uniform(0.65, 0.9) * k, name, (0.4, 0.3, 0.2), n=n, k=kk,
+               mat=rng.choice((earth, light, light, dark)) if mat is None else mat, e=3.4)
+    a0 = rng.uniform(0, 6.28)
+    for i in range(2):      # flank humps: they break the round footprint
+        a = a0 + pi * i + rng.uniform(-0.5, 0.5)
+        s = R * rng.uniform(0.30, 0.38)
+        p = c + V((rx * 0.72 * cos(a), ry * 0.72 * sin(a), h * 0.2))
+        b.blob(p * k, V((-sin(a), cos(a), 0)) * s * 1.2 * k, s * 0.9 * k, h * rng.uniform(0.50, 0.62) * k, 'mound2', (0.3, 0.2, 0.1),
+               up=(0, 0, 1), n=8, k=3, mat=earth if i else dark, e=2.4)
+    for i in range(15):     # clumps on the heap: nine big ones, six small ones between them
+        big = i < 9
+        a = 2 * pi * (i + rng.uniform(-0.35, 0.35)) / (9 if big else 6) + (0.0 if big else 0.4)
+        r = rng.uniform(0.25, 0.88) if big else rng.uniform(0.10, 0.70)
+        z, sh = surf(r)
+        s = R * (rng.uniform(0.11, 0.20) * (0.7 + 0.5 * r) if big else rng.uniform(0.065, 0.095))
+        chunk('mound', c + sh + V((rx * r * cos(a), ry * r * sin(a), z + s * 0.2)), s, *((5, 3) if big else (4, 2)))
+    for i in range(3):      # pebbles beside it
+        a = rng.uniform(0, 2 * pi)
+        s = R * rng.uniform(0.045, 0.07)
+        chunk('mound2', c + V((rx * 1.10 * cos(a), ry * 1.10 * sin(a), s * 0.3)), s, 4, 2)
+    for i, nm in enumerate(CLODS):
+        a = 2 * pi * (i + rng.uniform(-0.2, 0.2)) / len(CLODS) + 0.9
+        p = c + V((rx * 1.05 * cos(a), ry * 1.05 * sin(a), -0.04))
+        bone(nm, p, p + V((0, 0, 0.2)), parent)
+        chunk(nm, p, clod * rng.uniform(0.8, 1.2), 4, 2, mat=(earth, light, dark)[i % 3])
+
+def earth(fk, scales, grow, height=None, wave=0.0, tilt=None):
+    """Keys the heap: grow 0 hides it, 0..1 spreads it from 40 % to its full footprint; height is its relative
+    height (default: grow); wave swells the flank humps against the main heap; tilt is a rotation of the heap."""
+    for nm, sg in (('mound', 1.0), ('mound2', -1.0)):
+        fk[nm] = (tilt if tilt is not None and nm == 'mound' else Matrix.Identity(4), (0, 0, 0))
+        if grow <= 0:
+            scales[nm] = HIDE
+        else:
+            r = 0.4 + 0.6 * min(grow, 1.0) + max(grow - 1.0, 0.0)
+            hh = max(0.02, grow if height is None else height)
+            scales[nm] = (r * (1 + 0.5 * sg * wave), hh * (1 + sg * wave), r * (1 + 0.5 * sg * wave))
+
+def fling(fk, scales, name, f, launch, flight, p0, p1=None, apex=0.5, spin=5.0):
+    """Keys the clod bone `name` for frame f: in the air from `launch` for `flight` frames on its way from p0 to
+    p1 (default: its resting place), shrinking to nothing as it lands; hidden before and after."""
+    u = (f - launch) / flight
+    head = unitkit.BONES[name][0]
+    if 0.0 <= u < 1.0:
+        kk = max(HIDE[0], min(1.0, u / 0.12, (1.0 - u) / 0.18))
+        fk[name] = (Matrix.Rotation(spin * u, 4, 'X') @ Matrix.Rotation(0.7 * spin * u, 4, 'Y'),
+                    toss(p0, head if p1 is None else p1, apex, u) - head)
+        scales[name] = (kk, kk, kk)
+    else:
+        fk[name] = (Matrix.Identity(4), (0, 0, 0))
+        scales[name] = HIDE
+
+def no_clods(fk, scales):
+    for nm in CLODS:
+        fling(fk, scales, nm, 0, -99, 1, (0, 0, 0))
+
+MOUND_C, MOUND_R, MOUND_H, MOUND_PEAK = V((-0.06, 0, 0)), (1.74, 1.42), 0.76, (0.45, 0.06)
+CLODS = ['clod1', 'clod2', 'clod3']
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 24, 24
@@ -468,6 +572,144 @@ def fx_trails():
             out.append(dict(seg=glob(ang, half, lead), window=(t0 - 6, t0 + 9), reach=1.0, sparks=0, fade=1.4, color=(0.55, 1.0, 0.25)))
     return out
 
+# ------------------------------------------------------------------ Idle (default state)
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Breathing loop that starts and ends exactly in the rest pose: the body rises and the acid sac swells, the
+    head and horn sway slowly, the antennae feel about and the jaws open once."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    fk = {'body': (Ry(d(0.6) * sin(w)), (0, 0, 0.014 * sin(w))),
+          'abd': (Ry(d(1.2) * osc(w, 0.8)),),
+          'head': (Rz(d(2.2) * sin(w)) @ Ry(d(1.6) * osc(w, 1.1)),)}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 1.3
+        fk['ant' + sfx] = (Ry(d(9) * osc(2 * w, o)) @ Rz(s * d(6) * osc(w, o + 0.6)),)
+        fk['mand' + sfx] = (Rz(s * d(9) * (0.5 - 0.5 * cos(w)) ** 2),)
+        fk['cannon' + sfx] = (Ry(d(1.2) * osc(w, 1.6 + o)),)
+    return fk, planted, {'abd': 1 - 0.025 * sin(w)}
+
+# ------------------------------------------------------------------ burrowed mode clips
+# The game draws opaque ground at z = 0. Burrowed, the body lies SINK lower and nose down, the head tipped back,
+# so that only the rear of the back with the acid sac and the tips of the horns stand out of the heap.
+SINK, NOSE, HEAD_UP = 1.00, 7.0, 32.0
+ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES, BWALK_FRAMES, BATTACK_FRAMES = 36, 30, 48, 24, 24
+BTRAVEL = 0.40
+CLOD_FROM = [MOUND_C + V((0.6 * cos(a), 0.5 * sin(a), 0.15)) for a in (0.8, 2.9, 4.9)]
+
+def burrowed(u, churn=0.0, w=0.0, lift=0.0, yaw=0.0, pitch=0.0, fwd=0.0, roll=0.0, head=0.0, hyaw=0.0, jaw=0.0):
+    """The pose between the rest pose (u = 0) and the burrowed pose (u = 1). churn (0..1) makes the legs dig with
+    phase w; lift, fwd, and yaw, pitch, roll (degrees) move the body on top; head (degrees, positive = horn
+    forward and down) and hyaw turn the head, jaw (degrees) opens the mandibles."""
+    d = radians
+    fk = {'body': (Rz(d(yaw)) @ Rx(d(roll)) @ Ry(d(NOSE * u + pitch)), (fwd, 0, lift - SINK * u)),
+          'abd': (Ry(d(-8.0 * u)),),
+          'head': (Rz(d(hyaw)) @ Ry(d(head - HEAD_UP * u)),)}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else pi
+        fk['ant' + sfx] = (Ry(d(30 * u + 12 * churn * sin(w + o))),)
+        fk['mand' + sfx] = (Rz(s * d(jaw + 12 * churn * (0.5 + 0.5 * sin(2 * w + o)))),)
+        # the cannons draw in against the flanks once they are under the earth
+        fk['cannon' + sfx] = (Ry(d(10 * u)), (0, -s * 0.22 * u * u, -0.30 * u * u))
+
+    def foot(lg):
+        ph = w + 2 * pi * lg['ph']
+        pull = (lg['H0'] - lg['A0']) * 0.40 * u   # the feet fold in under the body
+        off = V((pull.x, pull.y, -1.0 * u)) + churn * V((0.14 * sin(ph), 0, 0.14 * max(0.0, cos(ph)) * (1 - u)))
+        return off, 0.0
+    return fk, foot, {}
+
+def burrowed_enter(f):
+    """From the rest pose: the beetle rears a little, digs with churning legs and sinks nose first, shaking, while
+    the heap spreads and rises and three clods fly up; it ends in the burrowed pose and holds."""
+    u = curve([(4, 0, 's'), (29, 1, 's')], f)
+    churn = curve([(0, 0, 's'), (5, 1, 's'), (23, 1, 's'), (32, 0, 's')], f)
+    lift = curve([(0, 0, 's'), (4, 0.07, 's'), (12, 0, 's')], f)
+    fk, foot, scales = burrowed(u, churn, 2 * pi * f / 6, lift, yaw=3.5 * churn * sin(2 * pi * f / 5),
+                                roll=2.0 * churn * sin(2 * pi * f / 5 + 1.3),
+                                pitch=curve([(0, 0, 's'), (4, -4, 's'), (13, 3, 's'), (30, 0, 's')], f),
+                                head=curve([(0, 0, 's'), (4, -8, 's'), (14, 6, 's'), (31, 0, 's')], f))
+    earth(fk, scales, curve([(3, 0, 's'), (27, 1, 'o')], f), curve([(3, 0, 's'), (20, 0.75, 's'), (27, 1.08, 's'), (33, 1, 's')], f))
+    for i, nm in enumerate(CLODS):
+        fling(fk, scales, nm, f, 6 + 6 * i, 10, CLOD_FROM[i], apex=0.8 + 0.15 * (i % 2))
+    return fk, foot, scales
+
+def burrowed_idle(f):
+    """Loop in the burrowed pose: the back heaves slowly under the earth, the sac pulses and the horn stirs."""
+    w = 2 * pi * f / BIDLE_FRAMES
+    fk, foot, scales = burrowed(1.0, lift=0.016 * sin(w), pitch=0.6 * sin(w), hyaw=2.5 * osc(w, 0.9), head=1.5 * osc(2 * w, 0.4))
+    scales['abd'] = 1 - 0.03 * sin(w)
+    earth(fk, scales, 1.0, 1.0 + 0.025 * sin(w))
+    no_clods(fk, scales)
+    return fk, foot, scales
+
+def burrowed_walk(f):
+    """A moving heap: the earth swells and rocks as a low wave runs through it, the back and the horn roll with
+    it, and clods tumble off the front and are left behind."""
+    w = 2 * pi * f / BWALK_FRAMES
+    fk, foot, scales = burrowed(1.0, lift=0.03 * sin(2 * w), pitch=1.8 * sin(2 * w + 0.9), roll=2.2 * sin(w), yaw=1.5 * sin(w + 0.7),
+                                hyaw=3.0 * sin(w - 0.8), head=3.0 * sin(2 * w - 0.5))
+    earth(fk, scales, 1.0, 1.0 + 0.07 * sin(2 * w + 0.5), wave=0.07 * sin(2 * w - 1.2),
+          tilt=Ry(radians(1.5) * sin(2 * w)) @ Rx(radians(1.2) * sin(w)))
+    for i, nm in enumerate(CLODS):
+        a = (0.5, -0.6, 0.1)[i]
+        p0 = MOUND_C + V((1.0 * cos(a), 0.9 * sin(a), 0.45))
+        fling(fk, scales, nm, f, 1 + 7 * i, 8, p0, p0 + V((-0.75 - BTRAVEL * 8 / BWALK_FRAMES, 0.9 * sin(a), -0.47)), apex=0.22, spin=4.0)
+    return fk, foot, scales
+
+BA_HIT = 8.0
+
+def bc(keys, f):
+    return curve([(0, 0, 's')] + keys + [(BATTACK_FRAMES, 0, 's')], f)
+
+def burrowed_attack(f):
+    """From and to the burrowed pose: the buried beetle draws back, then heaves up and forward so that the heap
+    bursts open at the front, the horn hooks forward and down and acid sprays from under it; two clods jump."""
+    fk, foot, scales = burrowed(1.0, lift=bc([(5, -0.04, 's'), (BA_HIT, 0.24, 'i'), (12, 0.14, 'o')], f),
+                                fwd=bc([(5, -0.10, 's'), (BA_HIT, 0.24, 'i'), (12, 0.14, 'o')], f),
+                                pitch=bc([(5, 2, 's'), (BA_HIT, -7, 'i'), (12, -4, 'o')], f),
+                                head=bc([(5, -10, 's'), (BA_HIT + 0.5, 30, 'i'), (12, 22, 'o'), (18, -3, 's')], f),
+                                jaw=bc([(BA_HIT, 35, 'i'), (13, 25, 's')], f))
+    scales['abd'] = 1 + bc([(5, -0.08, 's'), (BA_HIT + 1, 0.08, 'i'), (13, -0.03, 'o'), (18, 0.015, 's')], f)
+    earth(fk, scales, 1.0 + bc([(BA_HIT, 0.05, 'i'), (12, 0.02, 'o')], f), 1.0 + bc([(5, -0.05, 's'), (BA_HIT, 0.22, 'i'), (13, 0.05, 'o')], f),
+          tilt=Ry(radians(bc([(BA_HIT, -3.0, 'i'), (13, -1.0, 'o')], f))))
+    for i, nm in enumerate(CLODS):
+        p0 = MOUND_C + V((1.2, 0.5 - 0.5 * i, 0.3))
+        fling(fk, scales, nm, f, BA_HIT - 1 + i if i != 1 else -99, 9, p0, p0 + V((0.75, 0.9 - 0.9 * i, -0.34)), apex=0.5)
+    return fk, foot, scales
+
+def burrowed_leave(f):
+    """From the burrowed pose: the heap heaves and bursts, the beetle pushes itself up with churning legs, shakes
+    the earth off while the soil spreads flat and vanishes, and settles exactly into the rest pose."""
+    u = curve([(3, 1, 's'), (18, 0, 's')], f)
+    churn = curve([(1, 0, 's'), (5, 1, 's'), (16, 1, 's'), (23, 0, 's')], f)
+    shake = curve([(9, 0, 's'), (14, 1, 's'), (20, 1, 's'), (27, 0, 's')], f)
+    lift = curve([(0, 0, 's'), (3, 0.06, 's'), (18, 0.09, 's'), (25, -0.02, 's'), (LEAVE_FRAMES, 0, 's')], f)
+    fk, foot, scales = burrowed(u, churn, 2 * pi * f / 6, lift, yaw=3.5 * shake * sin(2 * pi * f / 4),
+                                roll=2.5 * shake * sin(2 * pi * f / 4 + 1.2),
+                                pitch=curve([(0, 0, 's'), (6, -5, 's'), (18, -3, 's'), (25, 1.5, 's'), (LEAVE_FRAMES, 0, 's')], f),
+                                head=curve([(0, 0, 's'), (8, -8, 's'), (20, 5, 's'), (LEAVE_FRAMES, 0, 's')], f))
+    g = curve([(0, 1, 's'), (3, 1.08, 's'), (17, 1.2, 's')], f)
+    earth(fk, scales, g if f < 18 else 0.0, curve([(0, 1, 's'), (3, 1.3, 's'), (17, 0.03, 's')], f))
+    for i, nm in enumerate(CLODS):
+        fling(fk, scales, nm, f, 2 + 2 * i, 10, CLOD_FROM[i], apex=1.0 - 0.15 * (i % 2))
+    return fk, foot, scales
+
+def spray(across, half, t0):
+    """The acid that bursts out of the heap under the horn: a cone opening forward and up over three frames."""
+    p0, dr = MOUND_C + V((1.45, 0, 0.40)), V((1, 0, 0.22)).normalized()
+
+    def seg(fr):
+        u = max(0.0, min(1.0, (fr - t0) / 3.0))
+        a = (V(across) - dr * V(across).dot(dr)).normalized() * half * (0.25 + 1.1 * sin(pi * min(u * 1.1, 1.0)))
+        p = p0 + dr * (0.05 + 1.15 * u)
+        return p - a, p + a
+    return seg
+
+BFX = dict(clip='BurrowedAttack', color=(0.20, 1.0, 0.10),
+           trails=[dict(seg=spray(ac, 0.46, BA_HIT + 1.5), window=(BA_HIT, BA_HIT + 4.5), reach=1.0, fade=5.5,
+                        sparks=0.035 if ac[2] else 0.05, spark_size=1.6) for ac in ((0, 0, 1), (0, 1, 0))])
+
 UNIT = dict(
     slug='rhino_beetle',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/rhino_beetle_idle.png',
@@ -477,8 +719,15 @@ UNIT = dict(
     materials=MATS,
     limb_bones=('l1', 'l2', 'l3', 'cannon'),
     legs=legs,
-    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=(0.20, 1.0, 0.10), trails=fx_trails()),
+    frame=((0.25, 0, 1.12), 3.66),   # the bounds before the heap was added, so every picture keeps its framing
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(walk), loop=True, travel=STRIDE / DUTY),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+           'BurrowedEnter': dict(frames=ENTER_FRAMES, pose=burrowed_enter),
+           'BurrowedIdle': dict(frames=BIDLE_FRAMES, pose=burrowed_idle, loop=True),
+           'BurrowedWalk': dict(frames=BWALK_FRAMES, pose=burrowed_walk, loop=True, travel=BTRAVEL),
+           'BurrowedAttack': dict(frames=BATTACK_FRAMES, pose=burrowed_attack),
+           'BurrowedLeave': dict(frames=LEAVE_FRAMES, pose=burrowed_leave)},
+    fx=[dict(clip='Attack', color=(0.20, 1.0, 0.10), trails=fx_trails()), BFX],
 )
 run(UNIT, __file__)

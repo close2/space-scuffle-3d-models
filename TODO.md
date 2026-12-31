@@ -238,3 +238,6 @@ Leftovers of the trial, for the improvement round:
   `volatile_tick` (ant2 0.002). Fix in the units round.
 - Burrowed leftovers: `razor_mantis` abdomen tip shows behind the heap; `crypt_stalker` a whole forearm lies on the
   heap (artwork: hands only) and its heap exceeds the old bounds; heaps look tiled up close.
+- Batch 1 leftovers: heaps read as boulders on the small units (`bone_juggernaut`, `necro_acolyte`); `BurrowedWalk`
+  shows little motion in the strips; `rhino_beetle` rear third exposed; `mycelium_shaman` Cast tendril thin;
+  `necro_acolyte` a clump covers the hood's opening and its videos predate a bone rename (names only).
