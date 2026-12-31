@@ -9,6 +9,7 @@ It flies: no legs, everything is FK."""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import degrees, floor
 
@@ -463,6 +464,128 @@ def violet_bloom(path):
 
 unitkit.bloom = violet_bloom
 
+
+# ------------------------------------------------------------------ Idle and Surveillance Mode (the mode clips)
+IDLE_FRAMES, ENTER_FRAMES, SIDLE_FRAMES, LEAVE_FRAMES = 48, 36, 48, 30
+MODE_LEAN, MODE_RISE = 4.0, 0.06      # degrees nose down and metres up in the locked stance
+SIDES = ((1, '.L'), (-1, '.R'))
+
+def orb(Rh, off, vane=lambda order: 0.0, clamp=0.0, horn=0.0, nozzle=0.0, core=0.0, iris=0.0, gear=0.0, lens=1.0,
+        gem=lambda i: 1.0, halo=None, horn_sway=lambda s: Rx(0), nozzle_sway=lambda i: Rx(0)):
+    """Keys every animated bone of the orb. Rh, off: the body's rotation and offset. vane(order), clamp, horn and
+    nozzle are 0 (folded, rest) .. 1 (surveillance stance); core, iris and gear are turns in radians; lens and
+    gem(i) are scales; halo is an extra rotation of the halo in the body's frame (only with folded vanes)."""
+    d = radians
+    Mh = Rx(0) if halo is None else halo
+    fk = {'body': (Rh, off),
+          'core': (about(Rh, Rz(core)),),
+          'iris': (about(Rh, Rx(iris)),),
+          'gear': (about(Rh, Rx(gear)),),
+          'halo': (about(Rh, Mh),),
+          'flame': (Rx(0), (0, 0, 0))}
+    Rv = Rh @ Mh
+    for name, s, ang, order, tax, tilt in VANES:
+        o = vane(order)
+        fk[name] = (about(Rv, axis_rot(tilt * o, tax) @ axis_rot(s * ang * o, UPH)),)
+    for name, ax in CLAMP_OPEN.items():
+        fk[name] = (about(Rh, axis_rot(d(30.0) * clamp, ax)),)
+    for i, (name, az, s) in enumerate(NOZZLES):
+        fk[name] = (Ry(d(-9.0) * nozzle) @ nozzle_sway(i),)
+    for s, sfx in SIDES:
+        fk['horn' + sfx] = (about(Rh, Rx(d(-13.0) * s * horn) @ horn_sway(s)),)
+    scales = {'lens': lens, 'flame': 1.0}
+    for i, g in enumerate(GEMS):
+        scales[g] = gem(i)
+    return fk, planted, scales
+
+def mode(u, vane=None, clamp=None, lens=None, lean=0.0, rise=0.0, yaw=0.0, back=0.0, **kw):
+    """The pose between the rest pose (u = 0) and the surveillance stance (u = 1): the orb a little higher and nose
+    down, the twelve sensor vanes fanned out of the halo, the four clamps lifted off the geared ring, the horns
+    splayed, the nozzles swung forward, the iris turned six leaves open, the lens and the crystals swollen.
+    lean (degrees), rise, back (metres) and yaw (degrees) are added motion; vane, clamp and lens override u."""
+    d = radians
+    Rh = Rz(d(yaw)) @ Ry(d(MODE_LEAN * u + lean))
+    kw.setdefault('gem', lambda i: 1 + 0.25 * u)
+    return orb(Rh, (-back, 0, MODE_RISE * u + rise), vane=vane or (lambda order: u), clamp=u if clamp is None else clamp,
+               horn=u, nozzle=u, iris=pi * u + kw.pop('iris', 0.0), gear=-2 * pi * 9 / NTEETH * u + kw.pop('gear', 0.0),
+               lens=1 + 0.18 * u if lens is None else lens, **kw)
+
+def idle(f):
+    """Hovering loop from and to the rest pose: a slow bob and tilt, the halo and the horns swaying after it, the
+    crystal turning once, the crystals pulsing one after the other, the nozzles trimming, and one small gesture:
+    the iris turns a leaf and back while the lens swells (frames 14-30), as if the eye refocused."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    focus = curve([(0, 0, 's'), (14, 0, 's'), (19, 1, 's'), (25, 1, 's'), (30, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    Rh = Rx(d(1.6) * sin(w)) @ Ry(d(2.2) * osc(w, 0.7)) @ Rz(d(2.0) * osc(w, 1.9))
+    return orb(Rh, (0, 0, 0.04 * sin(w)), core=w, iris=2 * pi / NIRIS * focus, gear=-2 * pi * 2 / NTEETH * focus,
+               lens=1 + 0.05 * (1 - cos(2 * w)) / 2 + 0.14 * focus,
+               gem=lambda i: 1 + 0.18 * osc(2 * w, 2 * pi * i / len(GEMS)) * (1 if i else 1),
+               halo=Rx(d(2.4) * osc(w, 0.9)) @ Ry(d(1.6) * osc(w, 1.6)),
+               horn_sway=lambda s: Ry(d(3.0) * osc(w, 1.2)) @ Rx(d(2.0) * s * osc(2 * w, 0.6 + s)),
+               nozzle_sway=lambda i: Ry(d(3.0) * osc(w, 2.1 * i)) @ Rx(d(2.0) * osc(2 * w, 1.3 * i)))
+
+def surveillance_enter(f):
+    """Rest pose to the stance: the orb draws back and dips (0-5), surges up and forward (5-12) while the vanes
+    snap out of the halo one after the other with a little overshoot (6-20), the clamps lift off the geared ring
+    with a click (17-23), the iris opens and the lens flares (16-27), and the orb locks with a small bounce."""
+    N = ENTER_FRAMES
+    u = curve([(0, 0, 's'), (5, -0.12, 's'), (13, 1.12, 'o'), (20, 0.96, 's'), (27, 1.02, 's'), (N, 1, 's')], f)
+    lean = curve([(0, 0, 's'), (5, -4.5, 's'), (12, 3.0, 'o'), (20, 0, 's'), (24, 1.2, 's'), (N, 0, 's')], f)
+    back = curve([(0, 0, 's'), (5, 0.06, 's'), (12, -0.03, 'o'), (22, 0, 's'), (N, 0, 's')], f)
+
+    def vane(order):
+        s = 6.0 + 0.9 * order
+        return curve([(0, 0, 's'), (s - 2, -0.05, 's'), (s + 4, 1.10, 'o'), (s + 6.5, 1, 's'), (N, 1, 's')], f)
+    clamp = curve([(0, 0, 's'), (15, 0, 's'), (17, -0.12, 's'), (21, 1.15, 'o'), (24, 1, 's'), (N, 1, 's')], f)
+    turn = curve([(0, 0, 's'), (10, 0, 's'), (26, 1, 's'), (N, 1, 's')], f)
+    glow = curve([(0, 0, 's'), (16, 0.1, 's'), (23, 1.9, 'o'), (30, 1, 's'), (N, 1, 's')], f)
+    fk, foot, scales = mode(u, vane=vane, clamp=clamp, lens=1 + 0.18 * glow, lean=lean, back=back,
+                            gem=lambda i: 1 + 0.25 * curve([(0, 0, 's'), (12 + i, 0, 's'), (18 + i, 1.6, 'o'), (26 + i, 1, 's'), (N, 1, 's')], f))
+    Rh = fk['body'][0]
+    fk['iris'] = (about(Rh, Rx(pi * turn)),)
+    fk['gear'] = (about(Rh, Rx(-2 * pi * 9 / NTEETH * turn)),)
+    return fk, foot, scales
+
+def surveillance_idle(f):
+    """The locked stance, watching: the orb barely bobs, sweeps its gaze slowly left and right, the vanes ripple
+    round the halo like feelers, the iris works a leaf to and fro, the lens and the crystals pulse, the crystal
+    inside turns once."""
+    w = 2 * pi * f / SIDLE_FRAMES
+    return mode(1.0, vane=lambda order: 1 + 0.07 * osc(2 * w, 2 * pi * order / 6.0), lean=1.0 * osc(w, 0.8),
+                rise=0.018 * sin(w), yaw=6.0 * sin(w), core=w, iris=2 * pi / NIRIS * sin(w), gear=-2 * pi * 2 / NTEETH * sin(w),
+                lens=1.18 + 0.07 * (1 - cos(2 * w)) / 2, gem=lambda i: 1.25 + 0.16 * osc(2 * w, 2 * pi * i / len(GEMS)),
+                clamp=1 + 0.06 * osc(2 * w, 1.0))
+
+def surveillance_leave(f):
+    """The stance back to the rest pose: the vanes flare once and fold into the halo in reverse order (0-15), the
+    clamps snap down onto the ring (13-18), the iris closes and the lens dims, the orb sinks back, nods and settles."""
+    N = LEAVE_FRAMES
+    u = curve([(0, 1, 's'), (4, 1.10, 's'), (16, -0.10, 's'), (23, 0.04, 's'), (N, 0, 's')], f)
+    lean = curve([(0, 0, 's'), (4, -2.0, 's'), (16, 3.0, 's'), (23, -0.8, 's'), (N, 0, 's')], f)
+
+    def vane(order):
+        s = 3.0 + 0.8 * (5 - order)
+        return curve([(0, 1, 's'), (s, 1.07, 's'), (s + 5, -0.05, 'i'), (s + 7.5, 0, 's'), (N, 0, 's')], f)
+    clamp = curve([(0, 1, 's'), (11, 1.1, 's'), (15, -0.10, 'i'), (18, 0, 's'), (N, 0, 's')], f)
+    turn = curve([(0, 1, 's'), (3, 1, 's'), (18, 0, 's'), (N, 0, 's')], f)
+    glow = curve([(0, 1, 's'), (4, 1.4, 's'), (16, 0, 's'), (N, 0, 's')], f)
+    fk, foot, scales = mode(u, vane=vane, clamp=clamp, lens=1 + 0.18 * glow, lean=lean, gem=lambda i: 1 + 0.25 * glow)
+    Rh = fk['body'][0]
+    fk['iris'] = (about(Rh, Rx(pi * turn)),)
+    fk['gear'] = (about(Rh, Rx(-2 * pi * 9 / NTEETH * turn)),)
+    return fk, foot, scales
+
+def enter_trails():
+    """Glints swept by the vane tips as they snap out. The names and orders are those build_halo_side gives the
+    vanes (VANES is still empty when UNIT is put together). Scene frame = pose frame + 1."""
+    out = []
+    for s, sfx in SIDES:
+        for ci, (cn, azc) in enumerate(CLUSTERS):
+            for j in (0, 1, 2):
+                t0 = 7.0 + 0.9 * (3 * ci + j)
+                out.append(dict(bone='vane.%s%d%s' % (cn, j, sfx), window=(t0, t0 + 6.0), reach=0.42, fade=3.5, sparks=0.06, spark_size=0.8))
+    return out
+
 UNIT = dict(
     slug='stealth_eye_orb',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/stealth_eye_orb_idle.png',
@@ -472,7 +595,12 @@ UNIT = dict(
     materials=MATS,
     legs=[],
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=4.0),
-           'Attack': dict(frames=SURV_FRAMES, pose=surveil)},
-    fx=dict(clip='Attack', color=VIOLET, trails=fx_trails()),
+           'Attack': dict(frames=SURV_FRAMES, pose=surveil),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
+           'SurveillanceEnter': dict(frames=ENTER_FRAMES, pose=surveillance_enter),
+           'SurveillanceIdle': dict(frames=SIDLE_FRAMES, pose=surveillance_idle, loop=True),
+           'SurveillanceLeave': dict(frames=LEAVE_FRAMES, pose=surveillance_leave)},
+    fx=[dict(clip='Attack', color=VIOLET, trails=fx_trails()),
+        dict(clip='SurveillanceEnter', color=VIOLET, trails=enter_trails())],
 )
 run(UNIT, __file__)

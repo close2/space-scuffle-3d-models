@@ -8,6 +8,7 @@ small guns under the nose. It flies: no legs, everything is FK."""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import hypot, degrees
 
@@ -413,6 +414,127 @@ def stage():
     return cam
 unitkit.stage = stage
 
+
+# ------------------------------------------------------------------ Idle and Cast (Graviton Beam)
+IDLE_FRAMES, CAST_FRAMES = 48, 32
+G_ON, G_OFF = 10, 25             # the graviton beam holds its target between these pose frames
+GRAV = V((1.5, 0.0, 0.03))       # the ground point under the lifted target
+SIDES = ((1, '.L'), (-1, '.R'))
+
+def idle(f):
+    """Hovering loop from and to the rest pose: a slow bob, a small conical wobble, the band turning once round
+    (eight sectors), the dome counter-swaying, the emitter swinging idly on its ball joint, crystals and lamps
+    pulsing in a wave, the thruster flames flickering."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    Rh = Rx(d(1.6) * sin(w)) @ Ry(d(1.6) * osc(w, pi / 2))
+    fk = {'hull': (Rh, (0, 0, 0.05 * sin(w))),
+          'dome': (about(Rh, Rz(d(2.0) * sin(w))),),
+          'ring': (about(Rh, Rz(w)),),
+          'emitter': (Ry(d(5.0) * osc(w, 1.2)) @ Rx(d(4.0) * sin(w)),)}
+    scales = {'crystal': 1 + 0.10 * (1 - cos(2 * w)) / 2, 'lens': 1 + 0.15 * osc(2 * w, 1.0)}
+    for i in range(NSEC):
+        scales['gem.%d' % i] = 1 + 0.18 * osc(2 * w, 2 * pi * i / NSEC)
+        scales['lamp.%d' % i] = 1 + 0.22 * osc(3 * w, pi * i)
+    for s, sfx in SIDES:
+        o = 0.0 if s > 0 else 1.7
+        fk['flame' + sfx] = (Ry(d(3.0) * osc(2 * w, o)),)
+        fk['gun' + sfx] = (Ry(d(1.5) * osc(w, 0.9 + o)),)
+        scales['flame' + sfx] = 1 + 0.10 * sin(4 * w) + 0.06 * osc(6 * w, 2 * o)
+    return fk, planted, scales
+
+def grav_state(f):
+    """Cast pose at frame f: hull rotation and offset, emitter rotation (absolute), nozzle tip, the lifted point, on."""
+    d, N = radians, CAST_FRAMES
+    lift = curve([(0, 0, 's'), (4, -0.30, 's'), (G_ON, 1, 'o'), (G_OFF, 1, 's'), (G_OFF + 4, -0.08, 's'), (N, 0, 's')], f)
+    on = curve([(G_ON - 0.5, 0, 's'), (G_ON + 0.5, 1, 's'), (G_OFF - 0.5, 1, 's'), (G_OFF + 0.5, 0, 's')], f)
+    heave = on * sin(2 * pi * (f - G_ON) / (G_OFF - G_ON))
+    Rh = Ry(d(-7.0 * lift + 0.5 * on * sin(f * 1.9))) @ Rx(d(1.5) * heave)
+    off = V((-0.06 * lift, 0, 0.17 * lift - 0.05 * on * sin(pi * min(1.0, max(0.0, (f - G_ON) / 6.0)))))
+    E = HH + off + Rh.to_3x3() @ (E0 - HH)
+    h = curve([(G_ON, 0.10, 's'), (G_ON + 7, 1.15, 'o'), (G_OFF - 3, 1.05, 's'), (G_OFF + 0.5, 0.10, 'i')], f)
+    T = GRAV + Z * h
+    v = T - E
+    aim = curve([(0, 0, 's'), (2, 0, 's'), (G_ON - 1.5, 1, 's'), (G_OFF + 1, 1, 's'), (N, 0, 's')], f)
+    Re = Ry(-atan2(v.x, -v.z) * aim)
+    M = E + Re.to_3x3() @ V((0, 0, -NOZ))
+    return Rh, off, Re, M, T, on
+
+def cast(f):
+    """Graviton Beam: the saucer dips (0-4), then rises with its nose up while the band spins up and the emitter
+    swings forward (4-10); at 10 the beam catches the target ahead and hauls it up off the ground, the saucer
+    sagging under the weight and heaving, crystal and lamps flaring and the emitter following the target upward
+    (10-25); it lets go and settles into the rest pose at 32 (the band has turned once round). The attack dips the
+    nose and burns the ground; this rears up and lifts."""
+    d, N = radians, CAST_FRAMES
+    Rh, off, Re, M, T, on = grav_state(f)
+    c = lambda keys: curve([(0, 0, 's')] + keys + [(N, 0, 's')], f)
+    charge = c([(G_ON - 1, 1, 's'), (G_OFF, 1, 's')])
+    fk = {'hull': (Rh, off),
+          'dome': (about(Rh, Rz(d(-6.0) * c([(G_ON, 1, 's'), (G_OFF, -1, 's')]))),),
+          'ring': (about(Rh, Rz(2 * pi * curve([(0, 0, 's'), (N, 1, 's')], f))),),
+          'emitter': (Re @ Rh.inverted(),)}
+    scales = {'crystal': 1 + 0.32 * charge + 0.10 * on * sin(f * 1.6), 'lens': 1 + 0.45 * charge + 0.2 * on * sin(f * 2.9)}
+    for i in range(NSEC):
+        scales['gem.%d' % i] = 1 + 0.30 * charge * (0.6 + 0.4 * sin(f * 0.9 - 2 * pi * i / NSEC))
+        scales['lamp.%d' % i] = 1 + 0.40 * charge * (0.5 + 0.5 * sin(f * 1.5 - 2 * pi * i / NSEC))
+    for s, sfx in SIDES:
+        fk['flame' + sfx] = (Ry(d(9.0) * charge),)
+        fk['gun' + sfx] = (Ry(d(5.0) * charge),)
+        scales['flame' + sfx] = 1 + 0.45 * charge + 0.12 * on * sin(f * 3.7 + s)
+    return fk, planted, scales
+
+def cast_trails():
+    """The graviton beam: a glow at the nozzle, a thin blue-violet beam to the lifted point, a flat spinning disc
+    and a tilted ring there (the bubble that holds the target), and a wide pale funnel winding up from the ground
+    under it. Scene frame = pose frame + 1."""
+    out = []
+    on, off = G_ON + 1, G_OFF + 1
+
+    def frame(f):
+        _, _, _, M, T, _ = grav_state(f - 1)
+        ax = (T - M).normalized()
+        return M, T, ax, Y, ax.cross(Y)
+
+    def flash(f, R=0.22, ph=0.0):
+        M, T, ax, p, q = frame(f)
+        a = 2 * pi * f / 3.0 + ph
+        grow = min(1.0, max(0.10, (f - 5.0) / (on - 5.0)))
+        return M, M + ax * 0.25 * R + (p * cos(a) + q * sin(a)) * R * grow
+    out.append(dict(seg=flash, window=(6.0, off + 1.0), reach=1.0, fade=3.0, sparks=0.08, spark_size=1.0, color=VBLUE))
+
+    def helix(R, ph, flip):
+        def seg(f):
+            M, T, ax, p, q = frame(f)
+            a = pi * f * 0.7 + ph
+            o = (p * cos(a) + q * sin(a)) * R
+            return (T + o * 1.8, M + ax * 0.03 + o) if flip else (M + ax * 0.03 + o, T + o * 1.8)
+        return seg
+    out.append(dict(seg=helix(0.06, 0.0, True), window=(on, off), reach=1.0, fade=1.7, sparks=0, color=VBLUE))
+    out.append(dict(seg=helix(0.06, pi, False), window=(on, off), reach=1.0, fade=1.7, sparks=0, color=VCORE))
+
+    def disc(R, ph, tilt, turns):
+        def seg(f):
+            _, T, _, _, _ = frame(f)
+            a = 2 * pi * f * turns + ph
+            return T, T + V((cos(a) * R, sin(a) * R * cos(tilt), sin(a) * R * sin(tilt)))
+        return seg
+    out.append(dict(seg=disc(0.42, 0.0, 0.0, 0.40), window=(on, off + 0.5), reach=1.0, fade=2.4, sparks=0.05, spark_size=1.2, color=VBLUE))
+    out.append(dict(seg=disc(0.34, 2.0, 1.1, -0.33), window=(on, off + 0.5), reach=1.0, fade=2.6, sparks=0))
+    out.append(dict(seg=disc(0.18, 4.0, -0.8, 0.45), window=(on, off + 0.5), reach=1.0, fade=2.0, sparks=0, color=VCORE))
+
+    def funnel(ph, R=0.50):
+        def seg(f):
+            _, T, _, _, _ = frame(f)
+            a = 2 * pi * f / 5.0 + ph
+            o = V((cos(a), sin(a), 0)) * R
+            o2 = V((cos(a + 1.2), sin(a + 1.2), 0)) * R * 0.25
+            return GRAV + o, T + o2 - Z * 0.10
+        return seg
+    for i in range(3):
+        out.append(dict(seg=funnel(2 * pi * i / 3), window=(on + 0.5, off), reach=0.45, fade=3.0, sparks=0.04, spark_size=0.9,
+                        color=VCORE if i == 0 else VBLUE))
+    return out
+
 UNIT = dict(
     slug='flying_saucer',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/flying_saucer_idle.png',
@@ -422,7 +544,10 @@ UNIT = dict(
     materials=MATS,
     legs=[],
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=3.0),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=VIOLET, trails=fx_trails()),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
+           'Cast': dict(frames=CAST_FRAMES, pose=cast)},
+    fx=[dict(clip='Attack', color=VIOLET, trails=fx_trails()),
+        dict(clip='Cast', color=VIOLET, trails=cast_trails())],
 )
 run(UNIT, __file__)

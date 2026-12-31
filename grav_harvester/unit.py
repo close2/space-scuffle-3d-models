@@ -7,6 +7,7 @@ the centre line and two blocky emitter guns hanging underneath, pointing forward
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import acos
 
@@ -400,6 +401,105 @@ def violet_bloom(path):
 
 unitkit.bloom = violet_bloom
 
+
+# ------------------------------------------------------------------ Idle and Cast
+IDLE_FRAMES, CAST_FRAMES = 48, 30
+C_ON, C_OFF = 9, 23            # the gathering beams are on between these pose frames
+SWEEP = 0.58                   # how far to each side of the centre line the beams sweep on the ground
+
+def idle(f):
+    """Hovering loop from and to the rest pose: a slow bob and tilt, the gems turning once, the domes breathing,
+    the fins and crests swaying after the ball, the guns hanging loose, and one small gesture: both guns swing
+    out, look about and come back (frames 16-36)."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    look = curve([(0, 0, 's'), (16, 0, 's'), (22, 1, 's'), (29, -0.5, 's'), (36, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {'body': (Ry(d(2.0) * osc(w, 0.6)) @ Rx(d(1.6) * sin(w)) @ Rz(d(1.5) * osc(w, 1.4)), (0, 0, 0.035 * sin(w))),
+          'prow': (Ry(d(1.5) * osc(w, 1.0)),),
+          'crest': (Ry(d(3.0) * osc(w, 1.4)),)}
+    for s, sfx in PARTS:
+        ph = 0.6 * s
+        fk['gem' + sfx] = (Matrix.Rotation(s * w, 4, mirror(SOCK, s)),)
+        fk['lens' + sfx] = (Matrix.Identity(4), mirror(DOME, s) * 0.012 * (1 - cos(2 * w)) / 2)
+        fk['finU' + sfx] = (Ry(d(-3.5) * osc(w, 1.6 + ph)) @ Rz(d(s * 3.0) * osc(w, 2.0 + ph)),)
+        fk['finL' + sfx] = (Ry(d(3.5) * osc(w, 2.2 + ph)) @ Rz(d(s * 3.0) * osc(w, 2.6 + ph)),)
+        fk['vfin' + sfx] = (Ry(d(5.0) * osc(w, 2.4 + ph)),)
+        fk['arm' + sfx] = (Ry(d(3.0) * osc(w, 1.8 + ph)) @ Rz(d(s * 9.0) * look),)
+        fk['gun' + sfx] = (Ry(d(4.0) * osc(w, 2.7 + ph) - d(7.0) * abs(look)),)
+    return fk, planted, {}
+
+def sweep(f):
+    """1 = the gathering beams are far apart on the ground, 0 = they meet on the centre line: one sweep in and out."""
+    return 0.5 + 0.5 * cos(2 * pi * (f - C_ON) / (C_OFF - C_ON))
+
+def cast(f):
+    """Gathering (harvesting, building; repeats while the work lasts): the drone rises and leans over the ground
+    ahead with its fins spread wide and its guns swung apart (0-8), then both beams rake the ground from the
+    sides to the middle and out again while the gems spin and the domes swell (9-23), and it sinks back
+    into the rest pose (23-30). The attack dips and stabs one point; this hovers high and sweeps."""
+    d, N = radians, CAST_FRAMES
+
+    def c(keys, lag=0.0):
+        return curve([(0, 0, 's')] + keys + [(N, 0, 's')], f - lag)
+    up = c([(8, 1, 'o'), (23, 1, 's')])
+    on = curve([(C_ON - 1, 0, 's'), (C_ON, 1, 's'), (C_OFF, 1, 's'), (C_OFF + 1, 0, 's')], f)
+    sw = sweep(min(max(f, C_ON), C_OFF))
+    yaw = c([(4, -8, 's'), (C_ON, AIM_YAW * (1 - sweep(C_ON)), 's')]) if f <= C_ON else \
+        (AIM_YAW * (1 - sw) if f <= C_OFF else curve([(C_OFF, AIM_YAW * (1 - sweep(C_OFF)), 's'), (N, 0, 's')], f))
+    fk = {'body': (Ry(d(8.0 * up + 0.8 * on * sin(f * 2.1))) @ Rx(d(2.5) * on * sin(2 * pi * (f - C_ON) / (C_OFF - C_ON))),
+                   (-0.04 * up, 0, 0.11 * up + 0.012 * on * sin(f * 1.7))),
+          'prow': (Ry(d(-4.0) * up),),
+          'crest': (Ry(d(c([(6, 9, 's'), (23, 7, 's')], 0.5))),)}
+    spin = 2 * pi * curve([(0, 0, 's'), (4, 0.02, 's'), (24, 0.98, 's'), (N, 1, 's')], f)
+    for s, sfx in PARTS:
+        fk['gem' + sfx] = (Matrix.Rotation(-s * spin, 4, mirror(SOCK, s)),)
+        fk['lens' + sfx] = (Matrix.Identity(4), mirror(DOME, s) * (0.03 * up + 0.012 * on * sin(f * 2.4 + s)))
+        op = c([(4, -4, 's'), (9, 15, 'o'), (23, 13, 's'), (27, -3, 's')], 0.6) + 3.0 * on * sin(2 * pi * 2 * (f - C_ON) / (C_OFF - C_ON))
+        fk['finU' + sfx] = (Ry(d(-op)) @ Rz(d(s * op)),)
+        fk['finL' + sfx] = (Ry(d(op)) @ Rz(d(s * op)),)
+        fk['vfin' + sfx] = (Ry(d(c([(4, 8, 's'), (9, -14, 'o'), (23, -12, 's')], 0.8))),)
+        fk['arm' + sfx] = (Rz(d(-s * yaw)),)
+        fk['gun' + sfx] = (Ry(d(c([(4, -10, 's'), (9, 9, 's'), (23, 9, 's')]))),)
+    return fk, planted, {}
+
+def cast_trails():
+    """Per gun a soft beam down to its sweeping ground point with a flat flare there, and pale strands that wind
+    up from the ground between the beams to the drone's belly: what it gathers. Scene frame = pose frame + 1."""
+    out = []
+    on, off = C_ON + 1, C_OFF + 1
+
+    def ground(f, s):
+        return V((1.0, s * SWEEP * sweep(f - 1), 0.03))
+    for s in (1, -1):
+        def helix(R, ph, flip, s=s):
+            def seg(f):
+                m, G = muzzle(s), ground(f, s)
+                ax = (G - m).normalized()
+                p = ax.cross(Z).normalized()
+                a = pi * f * 0.6 + ph
+                o = (p * cos(a) + ax.cross(p) * sin(a)) * R
+                return (G + o * 1.6, m + ax * 0.02 + o) if flip else (m + ax * 0.02 + o, G + o * 1.6)
+            return seg
+        out.append(dict(seg=helix(0.06, 0.0, True), window=(on, off), reach=1.0, fade=1.7, sparks=0))
+        out.append(dict(seg=helix(0.06, pi, False), window=(on, off), reach=1.0, fade=1.7, sparks=0))
+
+        def flare(f, s=s, R=0.20):
+            G = ground(f, s)
+            a = 2 * pi * f / 1.5 + s
+            return G, G + V((cos(a) * R, sin(a) * R, 0.04))
+        out.append(dict(seg=flare, window=(on, off + 1.0), reach=1.0, fade=2.2, sparks=0.08, spark_size=0.9))
+
+    def strand(ph, R=0.16):
+        def seg(f):
+            a = 2 * pi * f / 6.0 + ph
+            u = ((f - on) / 7.0 + ph / (2 * pi)) % 1.0          # each strand climbs, again and again
+            lo, hi = 0.05 + 0.55 * u, 0.25 + 0.60 * u
+            return (V((0.85 + R * (1 - u) * cos(a), R * (1 - u) * sin(a), lo)),
+                    V((0.80 - 0.25 * u + R * (1 - u) * cos(a + 0.9), R * (1 - u) * sin(a + 0.9), hi)))
+        return seg
+    for i in range(3):
+        out.append(dict(seg=strand(2 * pi * i / 3), window=(on + 1, off + 1), reach=0.5, fade=3.0, sparks=0.03, spark_size=0.8, color=VCORE))
+    return out
+
 UNIT = dict(
     slug=SLUG,
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/grav_harvester_idle.png',
@@ -410,7 +510,10 @@ UNIT = dict(
     limb_bones=('arm', 'gun'),
     legs=[],
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=2.6),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=VIOLET, trails=fx_trails()),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
+           'Cast': dict(frames=CAST_FRAMES, pose=cast)},
+    fx=[dict(clip='Attack', color=VIOLET, trails=fx_trails()),
+        dict(clip='Cast', color=VIOLET, trails=cast_trails())],
 )
 run(UNIT, __file__)

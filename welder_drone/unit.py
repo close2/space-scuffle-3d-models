@@ -4,6 +4,7 @@ Run: ../kit/unit.sh welder_drone stills clip=Walk clip=Attack"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 
 BLUE = L(0.22, 0.36, 0.63); BLUE_L = L(0.34, 0.49, 0.74); BLUE_D = L(0.14, 0.22, 0.42)
@@ -424,6 +425,98 @@ def cyan_bloom(path):
 
 unitkit.bloom = cyan_bloom
 
+
+# ------------------------------------------------------------------ Idle and Cast
+IDLE_FRAMES, CAST_FRAMES = 48, 30
+W_ON, W_OFF = 9, 22            # the arc burns between these pose frames
+SIDES = ((1, '.L', 0.0), (-1, '.R', 1.9))
+
+def idle(f):
+    """Hovering loop from and to the rest pose: a slow bob and roll, the eye scanning left and right, the arms
+    and the base swaying after the hull, the jets trimming with their spinners turning twice, and one small
+    gesture: the clamp opens, snaps shut and opens again (frames 16-36)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    grip = curve([(0, 0, 's'), (16, 0, 's'), (21, 1, 's'), (25, -0.6, 's'), (30, 0.5, 's'), (36, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    Rb = Ry(d(1.6) * osc(w, 0.6)) @ Rx(d(1.6) * sin(w))
+    fk = {'body': (Rb, (0, 0, 0.035 * sin(w))),
+          'eye': (Rz(d(6) * sin(w)),),
+          'base': (Ry(d(2.0) * osc(w, 1.2)),)}
+    for s, sfx, ph in SIDES:
+        Rp = Ry(d(2.5) * osc(w, 0.7 + ph)) @ Rx(s * d(1.5) * osc(w, 0.5))
+        fk['pod' + sfx] = (Rp,)
+        fk['fan' + sfx] = (about((Rp @ Rb).to_3x3() @ side_v(PA, s), s * 2 * pi * 2 * f / IDLE_FRAMES),)
+        Ru = Ry(d(3.0) * osc(w, 1.3 + ph)) @ Rx(s * d(1.5) * osc(w, 0.9))
+        Rf = Ry(d(4.0) * osc(w, 2.0 + ph) - (d(7) * grip if s > 0 else 0.0))
+        fk['pauld' + sfx] = (Ry(d(1.5) * osc(w, 1.0 + ph)),)
+        fk['uarm' + sfx] = (Ru,)
+        fk['farm' + sfx] = (Rf,)
+        fk['skid' + sfx] = (Ry(d(2.5) * osc(w, 2.0 + ph)),)
+        if s > 0:
+            Rc = Ry(d(3) * osc(w, 2.6))
+            fk['clamp'] = (Rc,)
+            fingers(fk, d(16) * grip, Rc @ Rf @ Ru @ Rb)
+        else:
+            fk['torch'] = (Ry(d(3) * osc(w, 2.6 + ph)),)
+    return fk, planted, {}
+
+def cast(f):
+    """Welding (harvesting, building, repairing; repeats while the work lasts): the hull leans down over the spot
+    just ahead and both arms swing in onto it (0-8), the clamp opens and grips the work (3-9), the torch dabs at
+    it with a burning arc in three quick strokes while the hull shudders (9-22), then the clamp lets go and
+    everything drifts back into the rest pose (22-30)."""
+    N = CAST_FRAMES
+
+    def c(keys, lag=0.0):
+        return curve([(0, 0, 's')] + keys + [(N, 0, 's')], f - lag)
+    reach = c([(8, 1, 'o'), (22, 1, 's')])
+    weld = curve([(W_ON - 1, 0, 's'), (W_ON + 1, 1, 's'), (W_OFF - 1, 1, 's'), (W_OFF + 1, 0, 's')], f)
+    a = 2 * pi * 3 * (f - W_ON) / (W_OFF - W_ON)
+    dab, wag = weld * sin(a), weld * (1 - cos(a)) / 2
+    Rb = Ry(d(8) * reach + d(0.7) * dab) @ Rz(d(-3) * reach)
+    fk = {'body': (Rb, (0.08 * reach, 0, -0.05 * reach + 0.008 * dab)),
+          'eye': (Rz(d(-6) * reach + d(3) * dab),),
+          'base': (Ry(d(-6) * reach),)}
+    # torch arm: the forearm swings in, the torch dabs
+    Ru = Ry(d(-8) * reach) @ Rx(d(4) * reach)
+    Rf = Rz(d(34) * reach + d(5) * dab) @ Ry(d(-2) * reach + d(5) * wag)
+    fk['pauld.R'] = (Ry(d(-5) * reach),)
+    fk['uarm.R'] = (Ru,)
+    fk['farm.R'] = (Rf,)
+    turn = 2 * pi * curve([(0, 0, 's'), (6, 0, 's'), (24, 1, 's'), (N, 1, 's')], f)
+    fk['torch'] = (about((Rf @ Ru @ Rb).to_3x3() @ side_v(AD, -1), turn),)
+    # clamp arm: reaches in and holds the work
+    Ru = Ry(d(-12) * reach) @ Rx(d(-4) * reach)
+    Rf = Rz(d(-30) * reach) @ Ry(d(-7) * reach + d(1.0) * dab)
+    fk['pauld.L'] = (Ry(d(-6) * reach),)
+    fk['uarm.L'] = (Ru,)
+    fk['farm.L'] = (Rf,)
+    Rc = Ry(d(4) * reach)
+    fk['clamp'] = (Rc,)
+    fingers(fk, d(c([(5, 20, 's'), (9, -9, 'i'), (22, -9, 's'), (25, 14, 's')])), Rc @ Rf @ Ru @ Rb)
+    for s, sfx, ph in SIDES:
+        Rp = Ry(d(-9) * reach + d(1.5) * dab)
+        fk['pod' + sfx] = (Rp,)
+        fk['fan' + sfx] = (about((Rp @ Rb).to_3x3() @ side_v(PA, s), s * 2 * pi * 3 * f / N),)
+        fk['skid' + sfx] = (Ry(d(-4) * reach),)
+    return fk, planted, {}
+
+def arc_seg(R, ph, turns=0.6):
+    """A flickering arc at the torch tip: a short spoke turning about the torch's axis just past the nozzle."""
+    def seg(fr):
+        pb = bpy.data.objects['welder_droneRig'].pose.bones['torch']
+        dr = (pb.tail - pb.head).normalized()
+        sd = dr.cross(Z).normalized()
+        a = 2 * pi * fr * turns + ph
+        tip = pb.tail + dr * 0.04
+        return tip, tip + dr * 0.10 + (sd * cos(a) + sd.cross(dr) * sin(a)) * R
+    return seg
+
+def cast_trails():
+    """The welding arc: a glow and a shower of sparks at the torch tip while it burns. Scene frame = pose frame + 1."""
+    on, off = W_ON + 1, W_OFF + 1
+    return [dict(seg=arc_seg(0.20, 0.0), window=(on, off), reach=1.0, sparks=0.10, fade=2.2, spark_size=1.1),
+            dict(seg=arc_seg(0.11, 2.0, 0.45), window=(on - 0.5, off + 0.5), reach=1.0, sparks=0.04, fade=2.0, color=(0.75, 1.0, 1.0))]
+
 UNIT = dict(
     slug='welder_drone',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/welder_drone_idle.png',
@@ -434,7 +527,10 @@ UNIT = dict(
     limb_bones=('pauld', 'uarm', 'farm', 'torch', 'clamp', 'fing', 'tip'),
     legs=[],
     clips={'Walk': dict(frames=NF, pose=glide, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=FXC, trails=trails()),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
+           'Cast': dict(frames=CAST_FRAMES, pose=cast)},
+    fx=[dict(clip='Attack', color=FXC, trails=trails()),
+        dict(clip='Cast', color=FXC, trails=cast_trails())],
 )
 run(UNIT, __file__)

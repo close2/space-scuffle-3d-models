@@ -245,3 +245,6 @@ Leftovers of the trial, for the improvement round:
   the heap; `blood_spitter` head largely buried, a shoulder plate shows through; `hive_matron` abdomen sticks out
   beside the heap while sinking, Cast lift modest, old `Attack` ends off rest (talon.R 0.032); `Idle` of
   `thorn_viper` and `blood_spitter` is very subtle.
+- Batch 7 leftovers: `glbcheck.py` fails old `Walk`/`Attack` of `stealth_eye_orb`, `grav_harvester`, `flying_saucer`
+  because symmetric parts end a partial turn round (looks the same; teach the checker symmetry or accept).
+  `grav_harvester` Cast is close to its Attack; `welder_drone` clamp does not grip; orb idles are subtle.
