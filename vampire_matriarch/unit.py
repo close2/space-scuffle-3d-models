@@ -4,7 +4,9 @@ flings Blood Talons. Run: ../kit/unit.sh vampire_matriarch stills clip=Walk clip
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
+import random
 
 # ------------------------------------------------------------------ materials and colours
 GLOWC = L(1.0, 0.07, 0.05)
@@ -17,7 +19,8 @@ MATS = [
     dict(name='Horn', tex='horn', normal=1.0, rough=0.4, coat=0.3, tile=0.35),
     dict(name='Gold', rough=0.35, coat=0.2, metallic=0.8),
     dict(name='Hair', rough=0.45, coat=0.3),
-]
+] + EARTH_MATS
+EARTH = (8, 9, 10)
 SKINM, CLOTHM, GLOWM, MEMBM, ARMM, HORNM, GOLDM, HAIRM = range(8)
 
 SKIN = L(0.80, 0.80, 0.87); SKIN_D = L(0.56, 0.56, 0.68)
@@ -484,6 +487,49 @@ def build(b):
         build_gown(b, s)
         build_wing(b, s)
     build_mace(b)
+    if mode_geometry():
+        build_burrow(b)
+
+# ------------------------------------------------------------------ burrowed mode: the earth
+MOUND_C, MOUND_R, MOUND_H = V((-0.10, 0, 0)), (0.95, 1.10), 0.55
+CLODS = ['soil_clod1', 'soil_clod2', 'soil_clod3', 'soil_clod4']   # named to sort after 'pelvis': the exporter orders joints by name, and old joints must keep their index
+
+def heap(b, name, c, rx, ry, h, mats, chunks=13, seed=1, hole=0.45):
+    """A rough heap of loose earth on its own bone `name` (head 0.04 under the ground point c): a strongly lumped
+    dome of radii rx (along X), ry and height h, and angular chunks of earth piled on it from `hole` (relative
+    radius) outward, so the middle stays free for what stands out of the earth. About 70 + 15 per chunk vertices.
+    In clips scale the bone (x, height, y)."""
+    rng = random.Random(seed)
+    c = V(c)
+    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
+    prof = [(0.0, 1.00), (0.20, 0.88), (0.50, 0.62), (0.80, 0.36), (1.0, 0.12)]
+    ph = [rng.uniform(0, 6.28) for _ in range(4)]
+
+    def lump(t, th):
+        return 1 + (0.13 * sin(3 * th + ph[0]) + 0.10 * sin(5 * th + ph[1] + 4 * t) + 0.07 * sin(8 * th + ph[2])
+                    + 0.05 * sin(13 * th + ph[3] + 9 * t)) * (1 - 0.25 * t)
+    b.tube([c + V((0, 0, -0.03 + (h + 0.03) * t)) for t, _ in prof], [(ry * r, rx * r) for _, r in prof],
+           name, (0.3, 0.2, 0.1), n=14, up=(1, 0, 0), mat=mats[0], mod=lump, capk=0.03)
+
+    def height(r):
+        for (t0, r0), (t1, r1) in zip(prof, prof[1:]):
+            if r1 <= r <= r0:
+                return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
+        return h if r < 0.5 else 0.0
+    for i in range(chunks):
+        a = 2 * pi * (i + rng.uniform(-0.35, 0.35)) / chunks
+        r = rng.uniform(hole, 0.72) if i % 2 else rng.uniform(0.78, 1.02)
+        sz = rng.uniform(0.15, 0.25) * (rx + ry) / 2 * (1.0 if i % 2 else 0.72)
+        p = c + V((rx * r * cos(a), ry * r * sin(a), height(r) + sz * rng.uniform(0.05, 0.4)))
+        ax = V((cos(a + rng.uniform(0.4, 2.2)), sin(a + 1.0), rng.uniform(-0.5, 0.5))).normalized()
+        b.blob(p, ax * sz * 1.2, sz, sz * rng.uniform(0.6, 0.85), name, (0.4, 0.3, 0.2), n=5, k=3,
+               mat=mats[(i * 2 + i // 3) % 3], e=3.2)
+
+def build_burrow(b):
+    """The heap of earth the matriarch lies in and four clods she throws up, on bones of their own."""
+    with extras(b):
+        heap(b, 'soil', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=9)
+        clods(b, CLODS, MOUND_C, 0.90, 0.085, EARTH[:2])
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 32, 24
@@ -616,6 +662,190 @@ def red_bloom(path):
 
 unitkit.bloom = red_bloom
 
+# ------------------------------------------------------------------ Idle (default state)
+IDLE_FRAMES, CAST_FRAMES = 48, 30
+
+def idle(f):
+    """Breathing loop from and to the rest pose: the chest rises, the head turns aside and back, hair and gown
+    sway, the wings open a little and close, the free hand's claws flex. The feet stay planted."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    br = 0.5 - 0.5 * cos(w)
+    fk = {
+        'pelvis': (Rz(d(1.0) * sin(w)), (0, 0, -0.010 * br)),
+        'spine': (Ry(-d(1.2) * br),),
+        'chest': (Ry(-d(1.8) * br),),
+        'neck': (Rz(d(3.0) * osc(w, 0.8)),),
+        'head': (Rz(d(6.0) * osc(w, 1.3)) @ Ry(d(1.5) * osc(2 * w, 0.5)),),
+        'hair1': (Rx(d(2.5) * osc(w, 1.6)) @ Ry(d(2.0) * osc(2 * w, 1.0)),),
+        'hair2': (Rx(d(4.0) * osc(w, 2.3)) @ Ry(d(3.0) * osc(2 * w, 1.8)),),
+        'tab': (Ry(d(2.5) * osc(w, 1.0)),),
+        'gown_b': (Ry(d(2.0) * osc(w, 1.8)),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.9
+        fk['gown_f' + sfx] = (Ry(d(1.5) * osc(w, 0.8 + o)),)
+        fk['gown_s' + sfx] = (Ry(d(1.5) * osc(w, 1.3 + o)) @ Rx(s * d(1.5) * br),)
+        fk['uarm' + sfx] = (Ry(d(2.0) * osc(w, o)),)
+        fk['farm' + sfx] = (Ry(d(3.0) * osc(w, o + 0.7)),)
+        fk['hand' + sfx] = (Ry(d(10.0 if s < 0 else 3.0) * (0.5 - 0.5 * cos(2 * w))),)
+        fk['wing1' + sfx] = (Rz(-s * d(5.0) * br),)
+        fk['wing2' + sfx] = (Rx(s * d(3.0) * osc(w, 0.7)),)
+        fk['wing3' + sfx] = (Rx(s * d(4.0) * osc(w, 1.4)),)
+    return fk, planted, {}
+
+# ------------------------------------------------------------------ Cast: Inject Larva
+REL = 10.5      # pose frame at which the glob leaves the mace
+GLOB_TO, GLOB_FLIGHT = V((1.7, 0.15, 0.2)), 9.0
+MACE_HEAD = MG + MD * 0.70
+
+def cc(keys, f):
+    return curve([(0, 0, 's')] + keys + [(CAST_FRAMES, 0, 's')], f)
+
+def cast(f):
+    """Inject Larva: she leans back and thrusts the mace up and forward over her head while the wings spread wide
+    (frames 0-9), jerks it forward so that a glowing glob is lobbed from its head (release at 10.5), holds, and
+    settles into the rest pose at 30. The clawed right hand, which does the attack, stays low."""
+    d = radians
+    fk = {
+        'pelvis': (Ry(d(cc([(9, -2, 's'), (11.5, 3, 'i'), (16, 1, 'o')], f))), (cc([(9, -0.03, 's'), (11.5, 0.04, 'i'), (16, 0.02, 'o')], f), 0,
+                                                                                cc([(9, -0.02, 's'), (11.5, -0.04, 'i'), (16, -0.02, 'o')], f))),
+        'spine': (Ry(d(cc([(9, -5, 's'), (11.5, 5, 'i'), (16, 2, 'o')], f))),),
+        'chest': (Ry(d(cc([(9, -7, 's'), (11.5, 6, 'i'), (16, 3, 'o')], f))),),
+        'neck': (Ry(d(cc([(9, -8, 's'), (12, -3, 's')], f))),),
+        'head': (Ry(d(cc([(9, -12, 's'), (12, -4, 'i'), (18, 0, 's')], f))),),
+        'hair1': (Ry(d(cc([(9, 8, 's'), (12.5, -10, 'i'), (18, 4, 's')], f))),),
+        'hair2': (Ry(d(cc([(10, 12, 's'), (13.5, -14, 'i'), (19, 5, 's')], f))),),
+        'tab': (Ry(d(cc([(9, -6, 's'), (12.5, 9, 'i'), (18, -3, 's')], f))),),
+        'gown_b': (Ry(d(cc([(9, -4, 's'), (13, 6, 'i'), (19, -2, 's')], f))),),
+        'uarm.L': (Ry(d(cc([(9, -118, 's'), (11.5, -96, 'i'), (17, -100, 'o'), (24, -30, 's')], f))) @ Rx(-d(cc([(9, 10, 's'), (17, 8, 's')], f))),),
+        'farm.L': (Ry(d(cc([(9, -34, 's'), (11.5, 6, 'i'), (17, 0, 'o')], f))),),
+        'hand.L': (Ry(d(cc([(9, -16, 's'), (11.5, 14, 'i'), (17, 4, 'o')], f))),),
+        'uarm.R': (Rx(-d(cc([(9, 16, 's'), (12, 10, 's')], f))) @ Ry(d(cc([(9, 12, 's'), (12, 4, 's')], f))),),
+        'farm.R': (Ry(d(cc([(9, -8, 's'), (12, 4, 's')], f))),),
+        'hand.R': (Ry(d(cc([(9, -12, 's'), (12, 6, 's')], f))),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        fk['gown_f' + sfx] = (Ry(d(cc([(9, -4, 's'), (12.5, 6, 'i'), (18, -2, 's')], f))),)
+        fk['gown_s' + sfx] = (Ry(d(cc([(9.5, -4, 's'), (13, 6, 'i'), (18.5, -2, 's')], f))),)
+        fk['wing1' + sfx] = (Rz(-s * d(cc([(9, 20, 's'), (11.5, 28, 'i'), (17, 16, 'o')], f))) @ Rx(s * d(cc([(9, 6, 's'), (12, 10, 'i'), (18, 3, 's')], f))),)
+        fk['wing2' + sfx] = (Rx(s * d(cc([(9.5, 6, 's'), (12, 10, 'i'), (18, 2, 's')], f))),)
+        fk['wing3' + sfx] = (Rx(s * d(cc([(10, 8, 's'), (12.5, 13, 'i'), (19, -3, 's')], f))),)
+    return fk, planted, {}
+
+_glob = []
+
+def glob(perp_, w):
+    """One blade of the lobbed glob: it leaves the mace's head at the release and flies in an arc to the ground
+    ahead (crossed wide blades are the glob, a narrow long-lived one its trail)."""
+    def seg(fr):
+        if not _glob:     # the first sample is taken at the release: remember where the mace's head is then
+            arm = bpy.data.objects['vampire_matriarchRig']
+            _glob.append(arm.matrix_world @ arm.pose.bones['hand.L'].matrix @ arm.data.bones['hand.L'].matrix_local.inverted() @ MACE_HEAD)
+        u = max(0.0, min(1.0, (fr - (REL + 1)) / GLOB_FLIGHT))
+        p = toss(_glob[0], GLOB_TO, 0.45, u)
+        return p + V((0, perp_[0], perp_[1])) * w, p - V((0, perp_[0], perp_[1])) * w
+    return seg
+
+def cast_trails():
+    f0 = REL + 1
+    out = [dict(bone='hand.L', window=(4.0, f0 + 1.5), reach=0.9, sparks=0.04, fade=5.0)]
+    for a in (0.0, pi / 2):
+        out.append(dict(seg=glob((cos(a), sin(a)), 0.14), window=(f0, f0 + GLOB_FLIGHT), reach=1.0, sparks=0, fade=2.4))
+    out.append(dict(seg=glob((0.7, 0.7), 0.05), window=(f0, f0 + GLOB_FLIGHT), reach=1.0, sparks=0.10, fade=7.0, spark_size=1.3))
+    return out
+
+# ------------------------------------------------------------------ burrowed mode clips
+# The game draws opaque ground at z = 0. Burrowed, the matriarch has sunk straight down by SINK, head bowed: gown,
+# legs, arms, mace and trunk are below the ground and only the crown with the horns and the upper parts of the two
+# wings stand out of the heap, as in the artwork.
+ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES = 36, 30, 48
+SINK = 1.68
+CLOD_FROM = [MOUND_C + V((0.4 * cos(a), 0.45 * sin(a), 0.15)) for a in (0.9, 2.4, 3.9, 5.5)]
+
+def burrowed(u, lift=0.0, pitch=0.0, yaw=0.0, churn=0.0, w=0.0, flare=0.0, head=(0.0, 0.0)):
+    """The pose between the rest pose (u = 0) and the burrowed pose (u = 1). lift moves the body (not above the
+    rest height while u = 0: the legs are nearly straight); pitch and yaw (degrees) turn it; churn (0..1) makes arms,
+    legs and gown work with phase w; flare (degrees) spreads the wings; head = (pitch, yaw) of the head in degrees."""
+    d = radians
+    fk = {
+        'pelvis': (Rz(d(yaw)) @ Ry(d(pitch)), (0, 0, lift - SINK * u)),
+        'spine': (Ry(d(5.0 * u)),),
+        'chest': (Ry(d(5.0 * u)),),
+        'neck': (Ry(d(6.0 * u)),),
+        'head': (Rz(d(head[1])) @ Ry(d(10.0 * u + head[0])),),
+        'hair1': (Ry(d(6.0) * churn * sin(w - 1.0)),),
+        'hair2': (Ry(d(9.0) * churn * sin(w - 1.8)),),
+        'tab': (Ry(d(6.0) * churn * sin(w)),),
+        'gown_b': (Ry(d(5.0) * churn * sin(w - 1.2)),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else pi
+        fk['gown_f' + sfx] = (Ry(d(5.0) * churn * sin(w + o)),)
+        fk['gown_s' + sfx] = (Ry(d(5.0) * churn * sin(w + o - 0.8)),)
+        fk['uarm' + sfx] = (Ry(d(12.0) * churn * sin(w + o)) @ Rx(-s * d(8.0) * churn),)
+        fk['farm' + sfx] = (Ry(d(-14.0) * churn * (0.5 + 0.5 * cos(w + o))),)
+        fk['hand' + sfx] = (Ry(d(8.0) * churn * sin(w + o + 1.0)),)
+        fk['wing1' + sfx] = (Rz(-s * d(flare - 10.0 * u)) @ Ry(-d(10.0 * u)),)
+        fk['wing2' + sfx] = (Rx(s * d(0.4 * flare)),)
+        fk['wing3' + sfx] = (Rx(s * d(0.6 * flare)),)
+
+    def foot(lg):
+        ph = w + 2 * pi * lg['ph']
+        return V((0, 0, max(lift, 0.0) - SINK * u)) + churn * V((0.05 * sin(ph), 0, 0.07 * max(0.0, cos(ph)) * (1 - u))), 0.0
+    return fk, foot, {}
+
+def earth(fk, scales, grow, height=None):
+    """Keys the heap: grow 0 hides it, 0..1 spreads it from 40 % to its full footprint; height is relative."""
+    fk['soil'] = (Matrix.Identity(4), (0, 0, 0))
+    if grow <= 0:
+        scales['soil'] = HIDE
+    else:
+        r = 0.4 + 0.6 * min(grow, 1.0) + max(grow - 1.0, 0.0)
+        scales['soil'] = (r, max(0.02, grow if height is None else height), r)
+
+def burrowed_enter(f):
+    """From the rest pose: she crouches with the wings flared, then sinks into the ground, shaking, her gown and
+    arms churning the earth, while the heap rises around her and clods fly; she ends in the burrowed pose."""
+    u = curve([(5, 0, 's'), (29, 1, 's')], f)
+    churn = curve([(0, 0, 's'), (6, 1, 's'), (24, 1, 's'), (33, 0, 's')], f)
+    brace = curve([(0, 0, 's'), (5, 1, 's'), (13, 0, 's')], f)
+    lift = -0.08 * brace + curve([(26, 0, 's'), (30, -0.04, 's'), (ENTER_FRAMES, 0, 's')], f)
+    sh = sin(2 * pi * f / 5)
+    fk, foot, scales = burrowed(u, lift, pitch=4.0 * brace, yaw=5.0 * churn * sh, churn=churn, w=2 * pi * f / 6,
+                                flare=16.0 * brace + 5.0 * churn * sh * u, head=(-6.0 * brace, -4.0 * churn * sh))
+    earth(fk, scales, curve([(4, 0, 's'), (27, 1, 'o')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 7 + 4.0 * i, 9, CLOD_FROM[i], apex=0.7 + 0.15 * (i % 2))
+    return fk, foot, scales
+
+def burrowed_idle(f):
+    """Loop in the burrowed pose: the buried body heaves slowly, the horned head turns a little and the wings
+    open slightly and fold again."""
+    w = 2 * pi * f / BIDLE_FRAMES
+    fk, foot, scales = burrowed(1.0, lift=0.018 * sin(w), flare=4.0 * (0.5 - 0.5 * cos(2 * w)),
+                                head=(1.5 * osc(2 * w, 0.7), 5.0 * osc(w, 1.0)))
+    earth(fk, scales, 1.0, 1.0 + 0.03 * sin(w))
+    for nm in CLODS:
+        clod_pose(fk, scales, nm, f, -99, 1, CLOD_FROM[0])
+    return fk, foot, scales
+
+def burrowed_leave(f):
+    """From the burrowed pose: the heap heaves and bursts, she rises out of it, shakes the earth off with spread
+    wings while the soil spreads flat and vanishes, and settles in the rest pose."""
+    u = curve([(3, 1, 's'), (18, 0, 's')], f)
+    churn = curve([(1, 0, 's'), (5, 1, 's'), (15, 1, 's'), (23, 0, 's')], f)
+    shake = curve([(9, 0, 's'), (14, 1, 's'), (20, 1, 's'), (27, 0, 's')], f)
+    lift = curve([(0, 0, 's'), (3, 0.06, 's'), (12, 0, 's'), (18, 0, 's'), (23, -0.04, 's'), (LEAVE_FRAMES, 0, 's')], f)
+    sh = sin(2 * pi * f / 4)
+    fk, foot, scales = burrowed(u, lift, yaw=5.0 * shake * sh, churn=churn, w=2 * pi * f / 6,
+                                flare=18.0 * curve([(6, 0, 's'), (16, 1, 's'), (LEAVE_FRAMES, 0, 's')], f) + 4.0 * shake * sh,
+                                head=(-5.0 * shake, -4.0 * shake * sh))
+    g = curve([(0, 1, 's'), (3, 1.06, 's'), (16, 1.15, 's')], f)
+    earth(fk, scales, g if f < 17 else 0.0, curve([(0, 1, 's'), (3, 1.25, 's'), (16, 0.03, 's')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 2 + 1.5 * i, 9, CLOD_FROM[i], apex=0.85 - 0.15 * (i % 2))
+    return fk, foot, scales
+
 UNIT = dict(
     slug='vampire_matriarch',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/vampire_matriarch_idle.png',
@@ -625,8 +855,14 @@ UNIT = dict(
     materials=MATS,
     limb_bones=('uarm', 'farm', 'hand', 'wing'),
     legs=legs,
-    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=FXC, trails=trails()),
+    frame=((-0.27, 0, 1.345), 2.69),   # the bounds before the heap was added, so every picture keeps its framing
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(walk), loop=True, travel=STRIDE / DUTY),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+           'Cast': dict(frames=CAST_FRAMES, pose=hidden(cast)),
+           'BurrowedEnter': dict(frames=ENTER_FRAMES, pose=burrowed_enter),
+           'BurrowedIdle': dict(frames=BIDLE_FRAMES, pose=burrowed_idle, loop=True),
+           'BurrowedLeave': dict(frames=LEAVE_FRAMES, pose=burrowed_leave)},
+    fx=[dict(clip='Attack', color=FXC, trails=trails()), dict(clip='Cast', color=FXC, trails=cast_trails())],
 )
 run(UNIT, __file__)

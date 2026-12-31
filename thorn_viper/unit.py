@@ -10,7 +10,9 @@ The pose is not left-right symmetric, so the paint views are overridden below (n
 import sys, os, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
+import random
 from math import hypot
 
 # ------------------------------------------------------------------ colours and materials
@@ -26,7 +28,8 @@ MATS = [
     dict(name='Leaf', tex='leaf', normal=1.5, rough=0.5, coat=0.15),
     dict(name='Belly', tex='belly', normal=1.2, rough=0.6, coat=0.1),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.3, coat=0.5, tile=0.35),
-]
+] + EARTH_MATS
+EARTH = (6, 7, 8)
 
 # ------------------------------------------------------------------ centreline
 Z3 = V((0, 0, 1))
@@ -435,6 +438,50 @@ def build(b):
         build_hood(b, s)
         build_arm(b, s)
     b.spot(HOOD_PEAK[0][0] + V((0.14, 0, 0.02)), (0.75, 0, 0.6), 0.07, NECK[-1], color=TOX)   # the gem on the cowl
+    if BUILD_EARTH and mode_geometry():
+        build_burrow(b)
+
+# ------------------------------------------------------------------ burrowed mode: the earth
+BUILD_EARTH = True
+MOUND_C, MOUND_R, MOUND_H = V((0.30, -0.10, 0)), (1.25, 1.40), 0.60
+CLODS = ['clod1', 'clod2', 'clod3', 'clod4']
+
+def heap(b, name, c, rx, ry, h, mats, chunks=13, seed=1, hole=0.45):
+    """A rough heap of loose earth on its own bone `name` (head 0.04 under the ground point c): a strongly lumped
+    dome of radii rx (along X), ry and height h, and angular chunks of earth piled on it from `hole` (relative
+    radius) outward, so the middle stays free for what stands out of the earth. About 70 + 15 per chunk vertices.
+    In clips scale the bone (x, height, y)."""
+    rng = random.Random(seed)
+    c = V(c)
+    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
+    prof = [(0.0, 1.00), (0.20, 0.88), (0.50, 0.62), (0.80, 0.36), (1.0, 0.12)]
+    ph = [rng.uniform(0, 6.28) for _ in range(4)]
+
+    def lump(t, th):
+        return 1 + (0.13 * sin(3 * th + ph[0]) + 0.10 * sin(5 * th + ph[1] + 4 * t) + 0.07 * sin(8 * th + ph[2])
+                    + 0.05 * sin(13 * th + ph[3] + 9 * t)) * (1 - 0.25 * t)
+    b.tube([c + V((0, 0, -0.03 + (h + 0.03) * t)) for t, _ in prof], [(ry * r, rx * r) for _, r in prof],
+           name, (0.3, 0.2, 0.1), n=14, up=(1, 0, 0), mat=mats[0], mod=lump, capk=0.03)
+
+    def height(r):
+        for (t0, r0), (t1, r1) in zip(prof, prof[1:]):
+            if r1 <= r <= r0:
+                return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
+        return h if r < 0.5 else 0.0
+    for i in range(chunks):
+        a = 2 * pi * (i + rng.uniform(-0.35, 0.35)) / chunks
+        r = rng.uniform(hole, 0.72) if i % 2 else rng.uniform(0.78, 1.02)
+        sz = rng.uniform(0.15, 0.25) * (rx + ry) / 2 * (1.0 if i % 2 else 0.72)
+        p = c + V((rx * r * cos(a), ry * r * sin(a), height(r) + sz * rng.uniform(0.05, 0.4)))
+        ax = V((cos(a + rng.uniform(0.4, 2.2)), sin(a + 1.0), rng.uniform(-0.5, 0.5))).normalized()
+        b.blob(p, ax * sz * 1.2, sz, sz * rng.uniform(0.6, 0.85), name, (0.4, 0.3, 0.2), n=5, k=3,
+               mat=mats[(i * 2 + i // 3) % 3], e=3.2)
+
+def build_burrow(b):
+    """The heap of earth the viper lies in and four clods it throws up, on bones of their own."""
+    with extras(b):
+        heap(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH)
+        clods(b, CLODS, MOUND_C, 1.15, 0.10, EARTH[:2])
 
 # The kit turns every tube's faces outward with recalc_face_normals, which can pick the wrong side for flat
 # shells such as the hood. Every tube here is closed, so its signed volume says which way it faces.
@@ -674,6 +721,132 @@ unitkit.aim = viper_aim
 unitkit.set_views = viper_views
 unitkit.write_jobs = viper_jobs
 
+# ------------------------------------------------------------------ Idle (default state)
+IDLE_FRAMES = 48
+
+def tip_flick(fk, a, first=NTAIL - 6):
+    """Lifts (a > 0, degrees per bone) the last tail bones about their own sideways axes."""
+    for i in range(first, NTAIL):
+        fk[TAILB[i]] = (Matrix.Rotation(radians(a(i - first)), 4, V((TDIR[i].y, -TDIR[i].x, 0)).normalized()),)
+
+def idle(f):
+    """Breathing loop from and to the rest pose: the reared trunk sways sideways as a slow wave, the hood opens a
+    little and closes, the jaw gapes once, the arms hang and stir and the tail tip curls."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    br = d(0.7) * sin(w)
+    fk = {'body': (Ry(br),), 't1': (Ry(-br),)}
+    for i, n in enumerate(NECK):
+        fk[n] = (Rx(d(1.1) * osc(w, 0.45 * i)) @ Ry(d(0.5) * osc(w, 0.5 * i + 0.8)),)
+    fk['head'] = (Rx(d(-4.0) * osc(w, 2.2)) @ Rz(d(3.0) * osc(w, 1.2)) @ Ry(d(2.0) * osc(2 * w, 0.6)),)
+    fk['jaw'] = (Ry(d(9.0) * curve([(26, 0, 's'), (32, 1, 's'), (36, 1, 's'), (43, 0, 's')], f)),)
+    tip_flick(fk, lambda j: 2.6 * osc(w, 0.5 * j) + 1.2 * osc(2 * w, 0.4 * j + 1.0))
+    scales = {}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.9
+        fk['hood' + sfx] = (Rz(s * d(3.5) * (0.5 - 0.5 * cos(w))),)
+        fk['uarm' + sfx] = (Ry(d(3.5) * osc(w, o)),)
+        fk['farm' + sfx] = (Ry(d(5.0) * osc(w, o + 0.7)),)
+        fk['hand' + sfx] = (Ry(d(7.0) * osc(2 * w, o + 1.3)),)
+    return fk, planted, scales
+
+# ------------------------------------------------------------------ burrowed mode clips
+# The game draws opaque ground at z = 0. Burrowed, the viper has drawn itself down into the earth: the whole animal
+# leans forward by LEAN, sinks by SINK and pulls back under the middle of the heap, so that the ring, the trunk and
+# the arms are below the ground and only the head (chin in the earth) and, behind it, the top of the half-folded
+# hood with its cowl and spines stand out of the heap, as in the artwork.
+ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES = 36, 30, 48
+LEAN, HEAD_UP = 22.0, 12.0
+B_OFF = V((-1.02, -0.10, -1.58))
+HOOD_FOLD, HOOD_NARROW = 14.0, 0.22
+CLOD_FROM = [MOUND_C + V((0.55 * cos(a), 0.50 * sin(a), 0.15)) for a in (0.9, 2.4, 3.9, 5.5)]
+
+def burrowed(u, lift=0.0, pitch=0.0, yaw=0.0, head=(0.0, 0.0), hood=0.0, wrig=0.0, w=0.0, jaw=0.0, sway=0.0):
+    """The pose between the rest pose (u = 0) and the burrowed pose (u = 1). lift raises everything; pitch and yaw
+    (degrees) turn the whole animal about its hub; head = (pitch, yaw) of the head; hood opens the folded hood
+    (degrees); wrig (degrees) makes the ring writhe with phase w; sway (degrees) leans the neck sideways."""
+    d = radians
+    fk = {'body': (Rz(d(yaw)) @ Ry(d(LEAN * u + pitch)), B_OFF * u + V((0, 0, lift)))}
+    for i in range(NTAIL - 1):
+        fk[TAILB[i]] = (Rz(d(wrig) * sin(w - 0.9 * i)),)
+    for i, n in enumerate(NECK):
+        fk[n] = (Rx(d(sway) * sin(w - 0.5 * i)),)
+    fk['head'] = (Rz(d(head[1])) @ Ry(d(-HEAD_UP * u + head[0])),)
+    fk['jaw'] = (Ry(d(-3.0 * u + jaw)),)
+    scales = {}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        fk['hood' + sfx] = (Rz(-s * d(HOOD_FOLD * u - hood)),)
+        k = 1 - HOOD_NARROW * u * (1 - hood / HOOD_FOLD)
+        scales['hood' + sfx] = (1.0, k, 1.0)
+        fk['uarm' + sfx] = (Ry(d(-20.0 * u)),)
+        fk['farm' + sfx] = (Ry(d(-25.0 * u)),)
+        fk['hand' + sfx] = (Ry(d(-10.0 * u)),)
+    return fk, planted, scales
+
+def earth(fk, scales, grow, height=None):
+    """Keys the heap: grow 0 hides it, 0..1 spreads it from 40 % to its full footprint; height is relative."""
+    fk['mound'] = (Matrix.Identity(4), (0, 0, 0))
+    if grow <= 0:
+        scales['mound'] = HIDE
+    else:
+        r = 0.4 + 0.6 * min(grow, 1.0) + max(grow - 1.0, 0.0)
+        scales['mound'] = (r, max(0.02, grow if height is None else height), r)
+
+def burrowed_enter(f):
+    """From the rest pose: the viper rears back with the hood flared, then screws itself down and back into the
+    ground, writhing, while the heap rises around it and clods fly; it ends in the burrowed pose and holds."""
+    u = curve([(6, 0, 's'), (29, 1, 's')], f)
+    churn = curve([(0, 0, 's'), (8, 1, 's'), (24, 1, 's'), (33, 0, 's')], f)
+    back = curve([(0, 0, 's'), (6, 1, 's'), (14, 0, 's')], f)
+    lift = curve([(0, 0, 's'), (5, 0.05, 's'), (14, 0, 's'), (29, -0.04, 's'), (ENTER_FRAMES, 0, 's')], f)
+    sh = sin(2 * pi * f / 6)
+    fk, foot, scales = burrowed(u, lift, pitch=-6.0 * back, yaw=7.0 * churn * sh, head=(5.0 * back, -6.0 * churn * sh),
+                                hood=-9.0 * back + 6.0 * churn * (0.5 + 0.5 * sh) * u,
+                                wrig=3.0 * churn, w=2 * pi * f / 6, sway=2.0 * churn)
+    earth(fk, scales, curve([(5, 0, 's'), (27, 1, 'o')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 8 + 4.0 * i, 9, CLOD_FROM[i], apex=0.75 + 0.15 * (i % 2))
+    return fk, foot, scales
+
+def burrowed_idle(f):
+    """Loop in the burrowed pose: the hood heaves slowly and opens a little, the head turns, the jaw stirs."""
+    w = 2 * pi * f / BIDLE_FRAMES
+    fk, foot, scales = burrowed(1.0, lift=0.02 * sin(w), pitch=0.8 * sin(w), head=(1.5 * osc(2 * w, 0.7), 5.0 * osc(w, 1.0)),
+                                hood=4.0 * (0.5 - 0.5 * cos(2 * w)), jaw=4.0 * (0.5 - 0.5 * cos(w)))
+    earth(fk, scales, 1.0, 1.0 + 0.03 * sin(w))
+    for nm in CLODS:
+        clod_pose(fk, scales, nm, f, -99, 1, CLOD_FROM[0])
+    return fk, foot, scales
+
+def burrowed_leave(f):
+    """From the burrowed pose: the heap heaves and bursts, the viper pushes up and forward out of it, shaking the
+    earth off with the hood spread, while the soil spreads flat and vanishes; it settles in the rest pose."""
+    u = curve([(3, 1, 's'), (20, 0, 's')], f)
+    churn = curve([(1, 0, 's'), (5, 1, 's'), (16, 1, 's'), (24, 0, 's')], f)
+    over = curve([(14, 0, 's'), (21, 1, 's'), (LEAVE_FRAMES, 0, 's')], f)
+    lift = curve([(0, 0, 's'), (4, 0.08, 's'), (18, 0.05, 's'), (LEAVE_FRAMES, 0, 's')], f)
+    sh = sin(2 * pi * f / 5)
+    fk, foot, scales = burrowed(u, lift, pitch=-4.0 * over, yaw=7.0 * churn * sh, head=(4.0 * over, -6.0 * churn * sh),
+                                hood=-9.0 * over + 6.0 * churn * (0.5 + 0.5 * sh) * u,
+                                wrig=3.0 * churn, w=2 * pi * f / 6, sway=2.0 * churn)
+    g = curve([(0, 1, 's'), (3, 1.06, 's'), (17, 1.15, 's')], f)
+    earth(fk, scales, g if f < 18 else 0.0, curve([(0, 1, 's'), (3, 1.25, 's'), (17, 0.03, 's')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 2 + 1.5 * i, 9, CLOD_FROM[i], apex=0.9 - 0.15 * (i % 2))
+    return fk, foot, scales
+
+def rest_keys(pose):
+    """Wraps a default-state clip so that it also keys what only the mode clips change (the hub's place, the hood's
+    width): a clip that leaves them unkeyed would show what the clip played before it left there."""
+    def wrapped(f):
+        fk, foot, scales = pose(f)
+        fk, scales = dict(fk), dict(scales)
+        if len(fk.get('body', ())) < 2:
+            fk['body'] = (fk['body'][0] if 'body' in fk else Matrix.Identity(4), (0, 0, 0))
+        for n in ('hood.L', 'hood.R'):
+            scales.setdefault(n, 1.0)
+        return fk, foot, scales
+    return wrapped
+
 UNIT = dict(
     slug='thorn_viper',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/thorn_viper_idle.png',
@@ -683,8 +856,12 @@ UNIT = dict(
     materials=MATS,
     legs=[],
     frame=((0.15, -0.3, 1.4), 3.5),
-    clips={'Walk': dict(frames=NW, pose=walk, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=NA, pose=attack)},
+    clips={'Walk': dict(frames=NW, pose=hidden(rest_keys(walk)), loop=True, travel=TRAVEL),
+           'Attack': dict(frames=NA, pose=hidden(rest_keys(attack))),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(rest_keys(idle)), loop=True),
+           'BurrowedEnter': dict(frames=ENTER_FRAMES, pose=burrowed_enter),
+           'BurrowedIdle': dict(frames=BIDLE_FRAMES, pose=burrowed_idle, loop=True),
+           'BurrowedLeave': dict(frames=LEAVE_FRAMES, pose=burrowed_leave)},
     fx=dict(clip='Attack', color=FXC, trails=trails()),
 )
 if __name__ == '__main__':

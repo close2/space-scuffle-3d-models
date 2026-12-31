@@ -3,6 +3,8 @@ orange leaf wings and an abdomen covered in amber bio-tumor sacs. Run: ../kit/un
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
+import random
 
 # Coordinates in build() are design units with the hub near z = 0.8; the mesh and the bones are lifted by LIFT
 # (long legs) and scaled by SC, so clip offsets, strides and the strike effect are in world units: Wd(design).
@@ -23,8 +25,9 @@ DG = L(0.09, 0.27, 0.21); MG = L(0.15, 0.42, 0.28); HL = L(0.38, 0.62, 0.36); BR
 JNT = L(0.44, 0.27, 0.11); OLV = L(0.52, 0.50, 0.21); OLV_D = L(0.33, 0.33, 0.13); WEB = L(0.30, 0.22, 0.08)
 LEAF_O = L(0.93, 0.58, 0.15); LEAF_D = L(0.78, 0.36, 0.07); LEAF_Y = L(0.98, 0.74, 0.26)
 AMB = L(0.95, 0.52, 0.05); AMB_D = L(0.72, 0.30, 0.03); AMB_L = L(1.0, 0.85, 0.36)
-MATS = MATERIALS + [dict(name='Amber', rough=0.12, coat=1.0, emit=0.3)]      # the bio-tumor sacs: painted, and glowing
+MATS = MATERIALS + [dict(name='Amber', rough=0.12, coat=1.0, emit=0.3)] + EARTH_MATS     # the bio-tumor sacs: painted, and glowing
 AMBERM = 6
+EARTH = (7, 8, 9)
 Y = V((0, 1, 0))
 
 def plate(t, th, co):
@@ -382,6 +385,56 @@ def build(b):
         build_arm(b, s)
         for kind in '123':
             build_leg(b, s, kind)
+    if mode_geometry():
+        build_burrow(b)
+
+# ------------------------------------------------------------------ burrowed mode: the earth (world units)
+MOUND_C, MOUND_R, MOUND_H = V((0.05, 0, 0)), (1.15, 1.30), 0.62
+CLODS = ['clod1', 'clod2', 'clod3', 'clod4']
+
+def heap(b, name, c, rx, ry, h, mats, chunks=13, seed=1, hole=0.45):
+    """A rough heap of loose earth on its own bone `name` (head 0.04 under the ground point c): a strongly lumped
+    dome of radii rx (along X), ry and height h, and angular chunks of earth piled on it from `hole` (relative
+    radius) outward, so the middle stays free for what stands out of the earth. About 70 + 15 per chunk vertices.
+    In clips scale the bone (x, height, y)."""
+    rng = random.Random(seed)
+    c = V(c)
+    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
+    prof = [(0.0, 1.00), (0.20, 0.88), (0.50, 0.62), (0.80, 0.36), (1.0, 0.12)]
+    ph = [rng.uniform(0, 6.28) for _ in range(4)]
+
+    def lump(t, th):
+        return 1 + (0.13 * sin(3 * th + ph[0]) + 0.10 * sin(5 * th + ph[1] + 4 * t) + 0.07 * sin(8 * th + ph[2])
+                    + 0.05 * sin(13 * th + ph[3] + 9 * t)) * (1 - 0.25 * t)
+    b.tube([c + V((0, 0, -0.03 + (h + 0.03) * t)) for t, _ in prof], [(ry * r, rx * r) for _, r in prof],
+           name, (0.3, 0.2, 0.1), n=14, up=(1, 0, 0), mat=mats[0], mod=lump, capk=0.03)
+
+    def height(r):
+        for (t0, r0), (t1, r1) in zip(prof, prof[1:]):
+            if r1 <= r <= r0:
+                return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
+        return h if r < 0.5 else 0.0
+    for i in range(chunks):
+        a = 2 * pi * (i + rng.uniform(-0.35, 0.35)) / chunks
+        r = rng.uniform(hole, 0.72) if i % 2 else rng.uniform(0.78, 1.02)
+        sz = rng.uniform(0.15, 0.25) * (rx + ry) / 2 * (1.0 if i % 2 else 0.72)
+        p = c + V((rx * r * cos(a), ry * r * sin(a), height(r) + sz * rng.uniform(0.05, 0.4)))
+        ax = V((cos(a + rng.uniform(0.4, 2.2)), sin(a + 1.0), rng.uniform(-0.5, 0.5))).normalized()
+        b.blob(p, ax * sz * 1.2, sz, sz * rng.uniform(0.6, 0.85), name, (0.4, 0.3, 0.2), n=5, k=3,
+               mat=mats[(i * 2 + i // 3) % 3], e=3.2)
+
+def build_burrow(b):
+    """The heap of earth the matron lies in and four clods she throws up, on bones of their own. The Builder and
+    bone() of this unit take design units, so the earth is made with the kit's own (world units)."""
+    global bone
+    mine, vert = bone, Builder.vert
+    bone, Builder.vert = _bone, _vert
+    try:
+        with extras(b):
+            heap(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=7)
+            clods(b, CLODS, MOUND_C, 1.05, 0.10, EARTH[:2])
+    finally:
+        bone, Builder.vert = mine, vert
 
 
 # ------------------------------------------------------------------ clips
@@ -516,6 +569,167 @@ def green_bloom(path):
 import unitkit
 unitkit.bloom = green_bloom
 
+# ------------------------------------------------------------------ Idle (default state)
+IDLE_FRAMES, CAST_FRAMES = 48, 30
+
+def idle(f):
+    """Breathing loop from and to the rest pose: the hub sinks and rises a little on planted feet, the abdomen
+    sways and swells, the head looks aside, the crest fans slowly and the talons flex once."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    br = 0.5 - 0.5 * cos(w)
+    fk = {
+        'body': (Ry(d(0.6) * sin(w)), (0, 0, -0.02 * br)),
+        'abd1': (Rz(d(2.5) * osc(w, 0.7)) @ Ry(d(1.5) * sin(w)),),
+        'abd2': (Rz(d(4.0) * osc(w, 1.4)) @ Ry(d(2.0) * osc(w, 0.8)),),
+        'waist': (Ry(-d(1.5) * br),),
+        'chest': (Ry(-d(1.5) * br) @ Rz(d(1.5) * osc(w, 0.5)),),
+        'head': (Rz(d(6.0) * osc(w, 1.2)) @ Ry(d(2.0) * osc(2 * w, 0.6)),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.9
+        fk['crest1' + sfx] = (Ry(d(2.5) * osc(w, 1.0)) @ Rx(s * d(4.0) * br),)
+        fk['crest2' + sfx] = (Ry(d(3.0) * osc(w, 1.5)) @ Rx(s * d(6.0) * (0.5 - 0.5 * cos(w - 0.6)) - s * d(6.0) * (0.5 - 0.5 * cos(0.6))),)
+        fk['uarm' + sfx] = (Ry(d(3.0) * osc(w, o)),)
+        fk['farm' + sfx] = (Ry(d(3.0) * osc(w, o + 0.8)),)
+        fk['talon' + sfx] = (Ry(d(9.0) * (0.5 - 0.5 * cos(2 * w)) * (1 if s > 0 else 0.6)),)
+    return fk, planted, {'abd2': 1 + 0.03 * sin(w)}
+
+# ------------------------------------------------------------------ Cast: Inject Larva
+REL = 10.5      # pose frame at which the glob leaves the abdomen
+GLOB_TO, GLOB_FLIGHT = V((2.1, 0, 0.25)), 9.0
+
+def cc(keys, f):
+    return curve([(0, 0, 's')] + keys + [(CAST_FRAMES, 0, 's')], f)
+
+def cast(f):
+    """Inject Larva: the matron crouches, spreads her talons wide and swings the swelling abdomen up over her back
+    (frames 0-8), snaps it forward and ducks so that a glowing glob is lobbed over her head (release at 10.5), and settles
+    into the rest pose at 30. The feet stay planted."""
+    d = radians
+    fk = {
+        'body': (Ry(d(cc([(8, 5, 's'), (11, -3, 'i'), (16, -1, 'o')], f))),
+                 (cc([(8, 0.05, 's'), (11, -0.04, 'i'), (16, -0.02, 'o')], f), 0, cc([(8, -0.06, 's'), (11, 0.03, 'i'), (16, 0, 'o')], f))),
+        'abd1': (Ry(d(cc([(8, 20, 's'), (11, 34, 'i'), (15, 27, 'o'), (22, 6, 's')], f))),),
+        'abd2': (Ry(d(cc([(8, 16, 's'), (11.5, 38, 'i'), (15, 28, 'o'), (22, 5, 's')], f))),),
+        'waist': (Ry(d(cc([(8, 8, 's'), (11, -5, 'i'), (16, -2, 'o')], f))),),
+        'chest': (Ry(d(cc([(8, 7, 's'), (11, -5, 'i'), (16, -2, 'o')], f))),),
+        'head': (Ry(d(cc([(8, -6, 's'), (11, 12, 'i'), (17, 5, 'o')], f))),),
+    }
+    scales = {'abd2': 1 + cc([(8, -0.10, 's'), (REL + 0.5, 0.20, 'i'), (15, -0.03, 'o'), (20, 0, 's')], f)}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        fk['crest1' + sfx] = (Ry(d(cc([(8, -5, 's'), (11.5, 10, 'i'), (17, 3, 'o')], f))) @ Rx(s * d(cc([(8, 8, 's'), (12, -6, 'i')], f))),)
+        fk['crest2' + sfx] = (Ry(d(cc([(8, -6, 's'), (12, 12, 'i'), (18, 4, 'o')], f))) @ Rx(s * d(cc([(8, 12, 's'), (12, -8, 'i')], f))),)
+        fk['uarm' + sfx] = (Rz(s * d(cc([(8, 32, 's'), (12, 24, 's'), (20, 6, 's')], f))) @ Ry(d(cc([(8, -8, 's'), (12, 4, 's')], f))),)
+        fk['farm' + sfx] = (Rz(s * d(cc([(8, 14, 's'), (12, 10, 's')], f))),)
+        fk['talon' + sfx] = (Ry(d(cc([(8, -14, 's'), (12, 8, 'i'), (18, 0, 's')], f))),)
+    return fk, planted, scales
+
+_glob = []
+
+def glob(perp_, w):
+    """One blade of the lobbed glob: it leaves the abdomen's tip at the release and flies in an arc to the ground
+    ahead (crossed wide blades are the glob, a narrow long-lived one its trail)."""
+    def seg(fr):
+        if not _glob:     # the first sample is taken at the release: remember where the abdomen's tip is then
+            _glob.append(bpy.data.objects[UNIT['slug'] + 'Rig'].pose.bones['abd2'].tail.copy())
+        u = max(0.0, min(1.0, (fr - (REL + 1)) / GLOB_FLIGHT))
+        p = toss(_glob[0], GLOB_TO, 0.9, u)
+        return p + V((0, perp_[0], perp_[1])) * w, p - V((0, perp_[0], perp_[1])) * w
+    return seg
+
+def cast_trails():
+    f0 = REL + 1
+    out = []
+    for a in (0.0, pi / 2):
+        out.append(dict(seg=glob((cos(a), sin(a)), 0.15), window=(f0, f0 + GLOB_FLIGHT), reach=1.0, sparks=0, fade=2.4))
+    out.append(dict(seg=glob((0.7, 0.7), 0.05), window=(f0, f0 + GLOB_FLIGHT), reach=1.0, sparks=0.10, fade=7.0, spark_size=1.3))
+    return out
+
+# ------------------------------------------------------------------ burrowed mode clips
+# The game draws opaque ground at z = 0. Burrowed, the matron has sunk straight down by SINK on folded legs, the
+# torso bowed forward and the abdomen hanging: legs, abdomen, talons and trunk are below the ground and only the
+# crown of the head and the leaf crest stand out of the heap, as in the artwork.
+ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES = 36, 30, 48
+SINK, BACK = 1.72, -0.20
+CLOD_FROM = [MOUND_C + V((0.5 * cos(a), 0.5 * sin(a), 0.15)) for a in (0.9, 2.4, 3.9, 5.5)]
+
+def burrowed(u, lift=0.0, pitch=0.0, yaw=0.0, churn=0.0, w=0.0, fan=0.0, head=(0.0, 0.0)):
+    """The pose between the rest pose (u = 0) and the burrowed pose (u = 1). lift raises the body; pitch and yaw
+    (degrees) turn it; churn (0..1) makes legs, talons and abdomen dig with phase w; fan (degrees) spreads the
+    crest; head = (pitch, yaw) of the head in degrees."""
+    d = radians
+    fk = {
+        'body': (Rz(d(yaw)) @ Ry(d(pitch)), (BACK * u, 0, lift - SINK * u)),
+        'abd1': (Rz(d(5.0) * churn * sin(w)) @ Ry(-d(10.0 * u)),),
+        'abd2': (Rz(d(7.0) * churn * sin(w - 0.8)) @ Ry(-d(8.0 * u)),),
+        'waist': (Ry(d(8.0 * u)),),
+        'chest': (Ry(d(8.0 * u)),),
+        'head': (Rz(d(head[1])) @ Ry(d(10.0 * u + head[0])),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else pi
+        fk['crest1' + sfx] = (Ry(-d(14.0 * u)) @ Rx(s * d(fan)),)
+        fk['crest2' + sfx] = (Ry(-d(14.0 * u)) @ Rx(s * d(1.4 * fan)),)
+        fk['uarm' + sfx] = (Ry(d(14.0 * churn * sin(w + o))),)
+        fk['farm' + sfx] = (Ry(d(10.0 * churn * cos(w + o))),)
+        fk['talon' + sfx] = (Ry(d(12.0 * churn * sin(w + o + 1.0))),)
+
+    def foot(lg):
+        ph = w + 2 * pi * lg['ph']
+        return V((BACK * u, 0, -SINK * u)) + churn * V((0.10 * sin(ph), 0, 0.12 * max(0.0, cos(ph)) * (1 - u))), 0.0
+    return fk, foot, {}
+
+def earth(fk, scales, grow, height=None):
+    """Keys the heap: grow 0 hides it, 0..1 spreads it from 40 % to its full footprint; height is relative."""
+    fk['mound'] = (Matrix.Identity(4), (0, 0, 0))
+    if grow <= 0:
+        scales['mound'] = HIDE
+    else:
+        r = 0.4 + 0.6 * min(grow, 1.0) + max(grow - 1.0, 0.0)
+        scales['mound'] = (r, max(0.02, grow if height is None else height), r)
+
+def burrowed_enter(f):
+    """From the rest pose: the matron crouches with the crest spread, then digs herself in with churning legs and
+    scraping talons, shaking, and sinks while the heap rises around her and clods fly; ends in the burrowed pose."""
+    u = curve([(5, 0, 's'), (29, 1, 's')], f)
+    churn = curve([(0, 0, 's'), (6, 1, 's'), (24, 1, 's'), (33, 0, 's')], f)
+    brace = curve([(0, 0, 's'), (5, 1, 's'), (13, 0, 's')], f)
+    lift = -0.09 * brace + curve([(26, 0, 's'), (30, -0.04, 's'), (ENTER_FRAMES, 0, 's')], f)
+    sh = sin(2 * pi * f / 5)
+    fk, foot, scales = burrowed(u, lift, pitch=3.0 * brace, yaw=4.0 * churn * sh, churn=churn, w=2 * pi * f / 6,
+                                fan=10.0 * brace + 5.0 * churn * sh * u, head=(-6.0 * brace, -4.0 * churn * sh))
+    earth(fk, scales, curve([(4, 0, 's'), (27, 1, 'o')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 7 + 4.0 * i, 9, CLOD_FROM[i], apex=0.8 + 0.15 * (i % 2))
+    return fk, foot, scales
+
+def burrowed_idle(f):
+    """Loop in the burrowed pose: the buried body heaves slowly, the head turns a little and the leaf crest
+    fans open slightly and closes."""
+    w = 2 * pi * f / BIDLE_FRAMES
+    fk, foot, scales = burrowed(1.0, lift=0.02 * sin(w), fan=5.0 * sin(2 * w), head=(1.5 * osc(2 * w, 0.7), 5.0 * osc(w, 1.0)))
+    earth(fk, scales, 1.0, 1.0 + 0.03 * sin(w))
+    for nm in CLODS:
+        clod_pose(fk, scales, nm, f, -99, 1, CLOD_FROM[0])
+    return fk, foot, scales
+
+def burrowed_leave(f):
+    """From the burrowed pose: the heap heaves and bursts, the matron pushes herself up on churning legs, shakes
+    the earth off with the crest spread while the soil spreads flat and vanishes, and settles in the rest pose."""
+    u = curve([(3, 1, 's'), (18, 0, 's')], f)
+    churn = curve([(1, 0, 's'), (5, 1, 's'), (15, 1, 's'), (23, 0, 's')], f)
+    shake = curve([(9, 0, 's'), (14, 1, 's'), (20, 1, 's'), (27, 0, 's')], f)
+    lift = curve([(0, 0, 's'), (3, 0.06, 's'), (17, 0.08, 's'), (24, -0.03, 's'), (LEAVE_FRAMES, 0, 's')], f)
+    sh = sin(2 * pi * f / 4)
+    fk, foot, scales = burrowed(u, lift, yaw=4.0 * shake * sh, churn=churn, w=2 * pi * f / 6,
+                                fan=10.0 * curve([(6, 0, 's'), (16, 1, 's'), (LEAVE_FRAMES, 0, 's')], f) + 4.0 * shake * sh,
+                                head=(-5.0 * shake, -4.0 * shake * sh))
+    g = curve([(0, 1, 's'), (3, 1.06, 's'), (16, 1.15, 's')], f)
+    earth(fk, scales, g if f < 17 else 0.0, curve([(0, 1, 's'), (3, 1.25, 's'), (16, 0.03, 's')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 2 + 1.5 * i, 9, CLOD_FROM[i], apex=0.95 - 0.15 * (i % 2))
+    return fk, foot, scales
+
 UNIT = dict(
     slug='hive_matron',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/hive_matron_idle.png',
@@ -525,8 +739,14 @@ UNIT = dict(
     materials=MATS,
     limb_bones=('l1', 'l2', 'l3', 'uarm', 'farm', 'talon'),
     legs=legs,
-    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=FXC, trails=trails()),
+    frame=((-0.235, 0, 1.685), 3.39),   # the bounds before the heap was added, so every picture keeps its framing
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(walk), loop=True, travel=STRIDE / DUTY),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+           'Cast': dict(frames=CAST_FRAMES, pose=hidden(cast)),
+           'BurrowedEnter': dict(frames=ENTER_FRAMES, pose=burrowed_enter),
+           'BurrowedIdle': dict(frames=BIDLE_FRAMES, pose=burrowed_idle, loop=True),
+           'BurrowedLeave': dict(frames=LEAVE_FRAMES, pose=burrowed_leave)},
+    fx=[dict(clip='Attack', color=FXC, trails=trails()), dict(clip='Cast', color=FXC, trails=cast_trails())],
 )
 run(UNIT, __file__)

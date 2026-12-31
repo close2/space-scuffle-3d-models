@@ -241,3 +241,7 @@ Leftovers of the trial, for the improvement round:
 - Batch 1 leftovers: heaps read as boulders on the small units (`bone_juggernaut`, `necro_acolyte`); `BurrowedWalk`
   shows little motion in the strips; `rhino_beetle` rear third exposed; `mycelium_shaman` Cast tendril thin;
   `necro_acolyte` a clump covers the hood's opening and its videos predate a bone rename (names only).
+- Batch 4 leftovers: `thorn_viper` sinks straight down (artwork: coiled) and its hood rim touches the ground behind
+  the heap; `blood_spitter` head largely buried, a shoulder plate shows through; `hive_matron` abdomen sticks out
+  beside the heap while sinking, Cast lift modest, old `Attack` ends off rest (talon.R 0.032); `Idle` of
+  `thorn_viper` and `blood_spitter` is very subtle.
