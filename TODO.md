@@ -1,6 +1,8 @@
 # To do
 
-Order: finish 1, then 2, then 3. The map objects start only when the owner says so.
+Order, set by the owner on 2026-12-31: map objects (section 3, built), then the missing animations (section 5), then
+improvement rounds: units (1), buildings (2), map objects (3). A new request for models comes first; the rounds resume
+after it.
 
 ## 1. Units: improvement round (running)
 
@@ -155,24 +157,43 @@ Not in `structures.ron`: its buildings are the Swarm's 19, renamed and described
 | `grave_cairn` | Grave Cairn | 1x1 |
 | `shadow_maw` | Shadow Maw | 3x3 |
 
-## 3. Map objects (not started; after units and buildings, when the owner says so)
+## 3. Map objects (all 21 built, 2026-12-31; brief: `kit/BRIEF_MAPOBJECT.md`)
 
-The request list is `docs/media/map-objects-3d.md` in the game repository (commit `b323c74b2`). It holds the rules
-(scale, axes, no ground plate, materials, triangle budgets) and the reference sprite of each object. Delivery:
-`map_objects/<slug>/<slug>.glb`; variants `<slug>_a.glb`, `<slug>_b.glb`.
+The request list is `docs/media/map-objects-3d.md` in the game repository (a copy with the sprites is in
+`~/scratch/blender-ref/map_objects/`). Delivery: `map_objects/<slug>/<slug>.glb`; variants `<slug>_a.glb`, `<slug>_b.glb`.
+Made with `kit/mapkit.py`: flat faces, an atlas the kit paints itself, no Flow; `kit/mapobject.sh <slug> [variant]`.
+Each overview was compared with its sprite; no file was looked at in the game, which cannot show still models yet.
 
-21 objects, in the list's order:
+**Owner decision of 2026-12-31:** the gas of `gas_geyser` is an effect the game draws, not part of the model. The
+file has an empty node `fx_plume` at the crater floor instead of the list's `plume` node.
 
-1. **Trial:** `mineral_field`, one variant. The owner looks at it in the game before the rest is made.
-2. **Play objects:** `mineral_field` (variants `_a`, `_b`, `_c`), `gas_geyser` (plasma as a node named `plume`),
-   `watchtower` (node `dish`, material `owner`).
-3. **First decorations:** `fungal_tree`, `crystal_pillar`, `rock_small` (3 variants), `boulder_large` (2),
-   `boulder_cluster` (2), `pipe_segment`, `crate_wreck`, `glow_flowers` (2).
-4. **Remaining small decorations:** `debris_plates`, `crystal_shards`, `shrub_dry`, `shrub_teal`, `grass_tuft_a`,
-   `grass_tuft_b`.
-5. **Last** (only on maps not offered at present): `spire_tree`, `ruined_column`, `antenna_mast`, `ruin_wall`.
+| Slug | Files | Leftovers for the improvement round |
+|---|---|---|
+| `mineral_field` | `_a` to `_d` | `_a`'s back row stands upright; rocks are separate blocks, not a closed base; `_d`'s crystals slim |
+| `gas_geyser` | plus `gas_geyser_empty` | ring slightly dome-like, outline an even polygon, some cracks run around the ring |
+| `watchtower` | node `crystal`, material `owner` | crystal looks short from 58 degrees, collar and claws merge, plinth flags straight-edged, half the budget unused; turned 45 degrees |
+| `fungal_tree` | | blisters hard lilac hexagons, roots straight and angular |
+| `crystal_pillar` | | crystals fat and blunt, foot a heap of dark chunks instead of tan slabs |
+| `spire_tree` | | pods faceted blobs, leaves straight, roots spiky |
+| `ruined_column` | | cables fan out like spider legs, stone flat facets, squat |
+| `antenna_mast` | | dish a flat fan with a stepped bite, lattice muddled, cables few and stiff |
+| `ruin_wall` | | frame square, window narrow from the game camera, rubble added |
+| `rock_small` | `_a` to `_c` | six-sided prisms side by side, not rounded stacked slabs |
+| `boulder_large` | `_a`, `_b` | angular, no cracks; `_a` pale in the mid tones |
+| `boulder_cluster` | `_a`, `_b` | boulders overlap little |
+| `pipe_segment` | | slimmer and longer than drawn, few long teeth |
+| `crate_wreck` | | weak: lid nearly shut; a lower box with an upright lid would read better |
+| `debris_plates` | | plates clean rectangles, mid tones light |
+| `glow_flowers` | `_a`, `_b` | petals pointed and angular, little leaf |
+| `shrub_dry` | | few thick branches, no fine twigs |
+| `shrub_teal` | | few large leaves, not a round dense bush |
+| `grass_tuft_a` | | sparse straight blades |
+| `grass_tuft_b` | | weakest: angular hooks on a bare painted mound |
+| `crystal_shards` | | stones large and separate |
 
-No model needed: ground, cliffs, ramps, flat marks on the ground, `base_crest`, creep, fog and effects.
+Kit faults to fix before the round: a concave polygon passed to `m.face` can give a flipped triangle that `MAP CHECK`
+misses (the picture shows it in magenta); the back-face counter takes magenta-coloured faces (`glow_flowers`) for
+back faces; `run` exports one node, so `watchtower` and `gas_geyser` carry their own `to_objects`.
 
 ## 4. Effects
 
