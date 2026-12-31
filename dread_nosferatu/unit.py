@@ -5,6 +5,7 @@ Run: ../kit/unit.sh dread_nosferatu nopaint stills clip=Walk clip=Attack fast"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 import json
 
@@ -695,6 +696,43 @@ def red_bloom(path):
     Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
 
 unitkit.bloom = red_bloom
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Floating in place, from and to the rest pose: two slow wing beats with the outer wing lagging and the body
+    rising on each downstroke, the chest breathing; the head turns aside and back, coat, tabard and cape sway, the
+    legs dangle, and one small gesture: the left hand lifts and its claws curl (frames 16-36)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    b2 = 2 * w
+    br = 0.5 - 0.5 * cos(b2)
+    claw = curve([(0, 0, 's'), (16, 0, 's'), (23, 1, 's'), (28, 0.8, 's'), (36, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'pelvis': (Ry(d(2.5) * osc(w, 0.8)) @ Rx(d(2.5) * sin(w)), (0, 0, 0.05 * sin(w) - 0.06 * osc(b2, 0.35))),
+        'spine': (Ry(-d(2.5) * br),),
+        'chest': (Ry(-d(3.5) * br),),
+        'neck': (Rz(d(6) * sin(w)),),
+        'head': (Rz(d(11) * osc(w, 0.5)) @ Ry(d(3) * osc(b2, 1.4)),),
+        'tab': (Ry(d(8) * osc(b2, 1.2)) @ Rx(d(3) * osc(w, 0.8)),),
+        'coat_b': (Ry(d(8) * osc(b2, 1.8)),),
+        'cape1': (Ry(d(7) * osc(b2, 1.5)) @ Rx(d(3) * osc(w, 1.2)),),
+        'cape2': (Ry(d(11) * osc(b2, 2.3)),),
+        'thigh.L': (Ry(d(5) * osc(b2, 1.0)),), 'shin.L': (Ry(d(7) * osc(b2, 1.6)),), 'foot.L': (Ry(d(6) * osc(b2, 2.2)),),
+        'thigh.R': (Ry(d(5) * osc(b2, 1.5)),), 'shin.R': (Ry(d(7) * osc(b2, 2.1)),), 'foot.R': (Ry(d(6) * osc(b2, 2.7)),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        g = claw if s > 0 else 0.0
+        fk['coat_f' + sfx] = (Ry(d(6) * osc(b2, 1.2)) @ Rx(s * d(4.0) * osc(b2, 1.0)),)
+        fk['coat_s' + sfx] = (Ry(d(7) * osc(b2, 1.6)) @ Rx(s * d(6.0) * osc(b2, 1.4)),)
+        fk['uarm' + sfx] = (Ry(d(4) * osc(b2, 1.0) - d(14) * g) @ Rx(s * d(5 * osc(b2, 0.8))),)
+        fk['farm' + sfx] = (Ry(d(5) * osc(b2, 1.4) - d(28) * g),)
+        fk['hand' + sfx] = (Ry(d(7) * osc(b2, 2.0) - d(26) * g),)
+        fk['wing1' + sfx] = (Rx(s * d(13 * sin(b2))) @ Rz(s * d(4.0 * (cos(b2) - 1))),)
+        fk['wing2' + sfx] = (Rx(s * d(6 * osc(b2, 0.5))),)
+        fk['wing3' + sfx] = (Rx(s * d(9 * osc(b2, 0.7 + pi / 2))),)
+        fk['wing4' + sfx] = (Rx(s * d(13 * osc(b2, 1.2 + pi / 2))),)
+    return fk, planted, {}
+
 
 UNIT = dict(
     slug='dread_nosferatu',
@@ -706,7 +744,8 @@ UNIT = dict(
     limb_bones=('uarm', 'farm', 'hand', 'wing'),
     legs=[],
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=2.4),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     frame=((-0.50, 0.0, 2.38), 2.8),     # the whole unit with its wings, from the game camera
     fx=dict(clip='Attack', color=FXC, trails=trails()),
 )

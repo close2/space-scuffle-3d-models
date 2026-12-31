@@ -8,6 +8,7 @@ slim tail boom with yellow bands, a V of two fins and two stabilisers. It flies:
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import ceil, floor, tan
 
@@ -371,6 +372,31 @@ def walk(f):
         scales['tip' + sfx] = 1 + 0.35 * sin(4 * w + (0 if s > 0 else pi))
     return fk, planted, scales
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hovering in place, from and to the rest pose: a slow bob with roll and a little pitch, the nose yawing to one
+    side and back as if scanning, the nacelles vectoring against the bob with their flames flaring four times, the
+    wings flexing, pods and tail surfaces trimming, louvres, lamps and wing tip lights pulsing."""
+    w = 2 * pi * f / IDLE_FRAMES
+    d = radians
+    Rh = Rz(d(6.0) * sin(w)) @ Rx(d(6.0) * osc(w, 0.6)) @ Ry(d(3.5) * osc(w, 1.6))
+    fk = {'hull': (Rh, (0, 0, 0.15 * sin(w)))}
+    scales = {'noselamp': 1 + 0.45 * sin(2 * w), 'hatchlamp': 1 + 0.45 * sin(4 * w)}
+    for s, sfx in SIDES:
+        o = 0.0 if s > 0 else 1.9
+        fk['wing' + sfx] = (about(Rh, Rx(s * d(2.2) * osc(w, 1.3))),)
+        fk['nac' + sfx] = (about(Rh, Ry(d(6.0) * osc(w, 1.2 - 0.3 * s))),)
+        fk['flame' + sfx] = (about(Rh, Ry(d(5) * osc(2 * w, o))),)
+        fk['pod' + sfx] = (about(Rh, Ry(d(3.0) * osc(w, 1.9)) @ Rz(s * d(1.5) * osc(2 * w, o))), (0, 0, 0))
+        fk['fin' + sfx] = (about(Rh, Rz(s * d(4.0) * osc(2 * w, 0.4))),)
+        fk['stab' + sfx] = (about(Rh, Ry(d(6.0) * osc(w, 2.4))),)
+        scales['flame' + sfx] = 1 + 0.40 * (0.5 - 0.5 * cos(4 * w)) + 0.12 * sin(6 * w) * sin(w + o) ** 2
+        scales['nacglow' + sfx] = 1 + 0.5 * sin(3 * w) * (1 if s > 0 else -1)
+        scales['tip' + sfx] = 1 + 0.4 * sin(4 * w) * s
+    return fk, planted, scales
+
 FIRE = {'.L': (3.0, 8.0, 13.0), '.R': (5.5, 10.5, 15.5)}     # pose frames at which each pod fires a rocket
 RECOIL = 0.20
 
@@ -494,7 +520,8 @@ UNIT = dict(
     legs=[],
     frame=((-0.05, 0, ZC + 0.14), 3.4),
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=4.0),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=ORANGE_FX, trails=fx_trails()),
 )
 run(UNIT, __file__)

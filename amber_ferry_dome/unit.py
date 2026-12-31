@@ -6,6 +6,7 @@ No weapon: the `Attack` clip shows its ability (unloading: the basket drops to t
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import acos, asin, atan2, degrees
 
@@ -487,6 +488,35 @@ def attack(f):
     return fk, planted, {'sac': 1 + c([(9, 0.07, 's'), (12, -0.08, 'i'), (16, 0.02, 's'), (21, -0.01, 's')]),
                          'basket': 1 + c([(9, -0.10, 's'), (12, 0.16, 'i'), (15, 0.06, 's'), (21, 0.10, 's')])}
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hovering loop from and to the rest pose: the body bobs, rolls and breathes, the wings beat slowly twice, the
+    basket swings below like a pendulum with its tendrils curling, the head looks to one side and back while the
+    antennae sway, and one small gesture: the pincers open and snap twice (frames 20-34)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    snap = curve([(0, 0, 's'), (20, 0, 's'), (23, 1, 's'), (26, -0.3, 's'), (29, 1, 's'), (32, -0.3, 's'), (35, 0, 's'),
+                  (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'sac': (Ry(d(3.0) * osc(w, 0.6)) @ Rx(d(3.5) * sin(w)), (0, 0, 0.10 * sin(w))),
+        'head': (Rz(d(11) * sin(w)) @ Ry(d(5) * osc(2 * w, 0.8)),),
+        'basket': (Ry(d(8) * osc(w, 1.3)) @ Rx(d(7) * osc(w, 0.5)),),
+    }
+    for i in range(NPOD):
+        fk['tdr%d' % i] = (Ry(d(16) * osc(2 * w, 1.1 * i)) @ Rx(d(9) * osc(w, 0.9 * i)),)
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.7
+        fk['wingF' + sfx] = (Rx(s * d(17) * sin(2 * w)),)
+        fk['wingF2' + sfx] = (Rx(s * d(12) * osc(2 * w, 1.0)),)
+        fk['wingH' + sfx] = (Rx(s * d(15) * osc(2 * w, 0.8)),)
+        fk['wingH2' + sfx] = (Rx(s * d(10) * osc(2 * w, 1.8)),)
+        fk['mand' + sfx] = (Rz(s * d(16) * snap),)
+        fk['ant1' + sfx] = (Ry(d(9) * osc(w, 1.2 + o)) @ Rz(s * d(6) * osc(2 * w, o)),)
+        fk['ant2' + sfx] = (Ry(d(14) * osc(w, 2.2 + o)),)
+        fk['fleg' + sfx] = (Ry(d(13) * osc(2 * w, 2.0 * o)),)
+    return fk, planted, {'sac': 1 + 0.04 * sin(2 * w), 'basket': 1.0}
+
 # ------------------------------------------------------------------ effect: green light pours from the open basket
 VENT = V((BC.x, 0, 0.40))
 SIDE = V((0.87, 0.5, 0)).normalized()
@@ -550,7 +580,8 @@ UNIT = dict(
     legs=[],
     frame=((0.05, 0, 1.78), 2.75),
     clips={'Walk': dict(frames=WALK_FRAMES, pose=walk, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=FX,
 )
 run(UNIT, __file__)

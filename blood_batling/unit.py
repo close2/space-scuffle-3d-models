@@ -4,6 +4,7 @@ white fangs, a spiked harness with a skull and scalloped crimson wings. It flaps
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 
 # ------------------------------------------------------------------ materials and colours
@@ -419,6 +420,34 @@ def fly(f):
         fk['foot' + sfx] = (Ry(d(14 + 10 * sin(w - 2.0 - o))),)
     return fk, planted, {}
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hovering in place, from and to the rest pose: four wing beats with the body rising on each downstroke and
+    drifting slowly up and down, the joints of the wing following one after the other; the head looks to one side
+    and back, arms and legs dangle and swing, and the ears twitch twice (frames 18-32)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    b4 = 4 * w
+    twitch = curve([(0, 0, 's'), (18, 0, 's'), (21, 1, 's'), (24, -0.3, 's'), (27, 1, 's'), (30, -0.2, 's'), (33, 0, 's'),
+                    (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'body': (Ry(d(4) * osc(w, 0.8) + d(2.5) * osc(b4, 0.9)) @ Rx(d(3) * sin(w)),
+                 (0, 0, 0.07 * sin(w) - 0.06 * osc(b4, 0.35))),
+        'head': (Rz(d(13) * sin(w)) @ Ry(-d(3) * osc(b4, 0.8)),),
+    }
+    flap(fk, 30 * sin(b4), 16 * osc(b4, 0.8), 13 * osc(b4, 1.5), 16 * osc(b4, 2.2), sweep=4 * (cos(b4) - 1),
+         pitch=5 * (cos(b4) - 1))
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.5
+        fk['ear' + sfx] = (Ry(d(6 * osc(b4, 1.7) + 16 * twitch)) @ Rx(s * d(4 * osc(b4, 1.3) + 9 * twitch)),)
+        fk['fang' + sfx] = (Ry(0.0),)
+        fk['uarm' + sfx] = (Ry(d(7 * osc(b4, 1.0 + o) + 6 * osc(w, 1.0))) @ Rx(s * d(4 * osc(b4, 0.6))),)
+        fk['farm' + sfx] = (Ry(d(8 * osc(b4, 1.8 + o))),)
+        fk['thigh' + sfx] = (Ry(d(9 * osc(b4, 1.2 + o) + 6 * osc(w, 1.5))),)
+        fk['foot' + sfx] = (Ry(d(11 * osc(b4, 2.0 + o))),)
+    return fk, planted, {}
+
 BITE = 10.0     # pose frame at which the fangs land
 
 def attack(f):
@@ -478,7 +507,8 @@ UNIT = dict(
     legs=[],
     frame=((0.0, 0.0, 1.72), 2.55),
     clips={'Walk': dict(frames=NF, pose=fly, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=FXC, trails=trails()),
 )
 run(UNIT, __file__)

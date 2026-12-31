@@ -3,6 +3,7 @@ wide ribbed bat wings; it rears and spits Petrifying Spit. Run: ../kit/unit.sh d
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 
 # ------------------------------------------------------------------ materials and colours
@@ -667,6 +668,39 @@ def trails():
         out.append(dict(seg=clot((cos(a + 0.8), sin(a + 0.8)), 0.06), window=(f0 - 2.0, f0 + 7.0), reach=1.0,
                         sparks=0.10 if i == 0 else 0, fade=4.5, spark_size=1.4, color=(0.75, 0.95, 0.72)))
     return out
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hovering in place, from and to the rest pose: three slow wing beats with the body rising on each downstroke
+    and drifting up and down, the wing joints following one after the other; the head turns aside and back with the
+    jaw working, arms, legs and loincloth dangle and swing, and the claws of both hands flex once (frames 18-34)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    b3 = 3 * w
+    grip = curve([(0, 0, 's'), (18, 0, 's'), (24, 1, 's'), (28, 0.8, 's'), (34, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'pelvis': (Ry(d(3 * osc(w, 0.8) + 2.5 * osc(b3, 0.9))) @ Rx(d(2.5) * sin(w)),
+                   (0, 0, 0.06 * sin(w) - 0.07 * osc(b3, 0.35))),
+        'spine': (Ry(d(2.5 * osc(b3, 0.6))),),
+        'chest': (Ry(d(3.0 * osc(b3, 0.3))),),
+        'neck': (Rz(d(7) * sin(w)) @ Ry(d(-2.5 * osc(b3, 0.8))),),
+        'head': (Rz(d(11) * osc(w, 0.5)) @ Ry(d(-2.0 * osc(b3, 1.2))),),
+        'jaw': (Ry(d(9) * (0.5 - 0.5 * cos(2 * w))),),
+        'cloth1': (Ry(d(8 * osc(b3, 1.4))) @ Rx(d(4) * osc(w, 1.0)),),
+        'cloth2': (Ry(d(11 * osc(b3, 2.2))),),
+    }
+    flap(fk, 22 * sin(b3), 13 * osc(b3, 0.9), 11 * osc(b3, 1.6), 13 * osc(b3, 2.3), sweep=3.5 * (cos(b3) - 1),
+         pitch=4 * (cos(b3) - 1))
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.5
+        fk['uarm' + sfx] = (Ry(d(5 * osc(b3, 1.0 + o) + 5 * osc(w, 1.0))) @ Rx(s * d(4 * osc(b3, 0.6))),)
+        fk['farm' + sfx] = (Ry(d(6 * osc(b3, 1.8 + o) - 12 * grip)),)
+        fk['hand' + sfx] = (Ry(d(6 * osc(b3, 2.5 + o) - 22 * grip)),)
+        fk['thigh' + sfx] = (Ry(d(6 * osc(b3, 1.2 + o) + 4 * osc(w, 1.5))),)
+        fk['shin' + sfx] = (Ry(d(8 * osc(b3, 2.0 + o))),)
+        fk['foot' + sfx] = (Ry(d(9 * osc(b3, 2.8 + o))),)
+    return fk, planted, {'neck': 1.0}
+
 
 UNIT = dict(
     slug='dread_gargoyle',
@@ -679,7 +713,8 @@ UNIT = dict(
     legs=[],
     frame=((0.0, 0.0, 1.95), 3.5),     # the body, not the 5 wide wingspan
     clips={'Walk': dict(frames=NF, pose=fly, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=FXC, trails=trails()),
 )
 run(UNIT, __file__)

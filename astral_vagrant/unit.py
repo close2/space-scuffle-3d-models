@@ -6,6 +6,7 @@ from math import exp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import unitkit as K
 from unitkit import *
+from clipkit import *
 
 # ------------------------------------------------------------------ a fifth paint view: the back
 _set_views, _write_jobs = K.set_views, K.write_jobs
@@ -588,6 +589,45 @@ def walk(f):
         return off + V((0, -lg['s'] * 0.05, 0)), sw_      # the walk is narrower than the rest stance
     return fk, foot, {}
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Standing loop from and to the rest pose: the chest rises and the weight shifts to one side, the head turns
+    aside and back, the tabard and the free arm sway, the glaive tips forward and back, the halo bobs while its
+    crescents open and close and the shards drift. One small gesture: the free hand's fingers curl (frames 18-34).
+    The feet stay planted."""
+    w = 2 * pi * f / IDLE_FRAMES
+    br = 0.5 - 0.5 * cos(w)
+    curl = curve([(0, 0, 's'), (18, 0, 's'), (24, 1, 's'), (28, 0.7, 's'), (34, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'pelvis': (Rz(d(5) * sin(w)) @ Rx(d(3) * sin(w)), (0, 0.06 * sin(w), -0.05 * br)),
+        'spine': (Ry(-d(3.5) * br) @ Rx(-d(3) * sin(w)),),
+        'chest': (Ry(-d(5) * br) @ Rz(d(5) * osc(w, 0.6)),),
+        'neck': (Rz(d(5) * osc(w, 0.8)),),
+        'head': (Rz(d(16) * osc(w, 1.3)) @ Ry(d(3.5) * osc(2 * w, 0.5)),),
+        'tabard': (Ry(d(11) * osc(w, 1.4)) @ Rx(d(3) * osc(w, 0.7)),),
+        'shoulder.L': (Ry(d(2) * osc(w, 0.5)),),
+        'shoulder.R': (Ry(-d(2.5) * br),),
+        'uarm.L': (Ry(d(11) * osc(w, 0.9)) @ Rx(-d(7) * br),),
+        'farm.L': (Ry(-d(14) * br - d(22) * curl),),
+        'hand.L': (Ry(-d(10) * curl),),
+        'fingers.L': (Ry(-d(30) * curl),),
+        'uarm.R': (Ry(-d(9) * br) @ Rx(d(5) * osc(w, 0.6)),),
+        'farm.R': (Ry(-d(12) * osc(w, 0.5)),),
+        'glaive': (Ry(d(12) * osc(w, 1.1)) @ Rx(d(3) * osc(w, 1.8)),),
+        'halo': (hturn(Rx(d(5) * sin(w))), (0, 0, 0.10 * osc(2 * w, 0.6))),
+        'shardT': (hturn(Rx(d(14) * sin(w))), HQ @ V((0, 0, 1)) * 0.07 * osc(2 * w, 1.4)),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        for i, (name, a0, a1, _) in enumerate(HALO):
+            am = d((a0 + a1) / 2)
+            out = HQ @ V((0, s * sin(am), cos(am)))
+            fk[name + sfx] = (hturn(Rx(s * d(9) * osc(w, i * 1.6))), out * 0.09 * osc(2 * w, i * 2.1 + s))
+        am = d(SHARDS[1][1])
+        fk['shardS' + sfx] = (hturn(Rx(s * d(16) * osc(w, 1.0))), HQ @ V((0, s * sin(am), cos(am))) * 0.06 * osc(2 * w, 2.5 + s))
+    return fk, planted, {'blade': 1 + 0.06 * (0.5 - 0.5 * cos(2 * w))}
+
 CHARGE, LAUNCH = 7.0, 11.0   # pose frames: the glaive is levelled and drawn back; the energy glaive leaves the blade
 
 def attack(f):
@@ -683,7 +723,8 @@ UNIT = dict(
     limb_bones=('shoulder', 'uarm', 'farm', 'hand', 'fingers', 'glaive', 'blade'),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=FX,
 )
 run(UNIT, __file__)

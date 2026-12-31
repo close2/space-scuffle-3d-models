@@ -2,6 +2,7 @@
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 
 # ------------------------------------------------------------------ colours (kept light: the unit is tiny in game)
 PL = L(0.30, 0.66, 0.46); PL_L = L(0.60, 0.86, 0.62); PL_D = L(0.17, 0.44, 0.33)
@@ -285,6 +286,31 @@ def attack(f):
         scales['sclaw' + sfx] = 1 + c([(7, 0.0, 's'), (9.5, 0.30, 'i'), (12.5, 0.0, 'o')], lag)   # smear on the swing
     return fk, planted, scales
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Standing loop from and to the rest pose: the body breathes and rocks over its planted feet, the head looks to
+    one side and back with the jaws chewing, the rear end wags slowly, the scythes sway, and one small gesture: the
+    left scythe lifts and paws the ground twice (frames 16-36)."""
+    d = radians
+    w = 2 * pi * f / IDLE_FRAMES
+    br = 0.5 - 0.5 * cos(2 * w)
+    paw = curve([(0, 0, 's'), (16, 0, 's'), (21, 1, 's'), (25, 0.25, 's'), (29, 1, 's'), (36, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'body': (Rz(d(7) * sin(w)) @ Rx(d(5) * osc(w, 0.6)) @ Ry(-d(5.0) * br), (0.05 * sin(w), 0, 0.06 * br)),
+        'rear': (Rz(d(15) * osc(w, 0.9)) @ Ry(d(5.0) * osc(2 * w, 1.0)),),
+        'head': (Rz(d(12) * osc(w, 0.5)) @ Ry(d(5.0) * osc(2 * w, 0.8)),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else pi
+        g = paw if s > 0 else 0.0
+        fk['jaw' + sfx] = (Rz(s * d(12) * (0.5 - 0.5 * cos(4 * w))),)
+        fk['sarm' + sfx] = (Ry(d(6.0) * osc(w, o) - d(26) * g) @ Rz(s * d(4.0) * osc(w, o + 0.5)),)
+        fk['sfore' + sfx] = (Ry(d(6.0) * osc(w, o + 0.7) - d(12) * g),)
+        fk['sclaw' + sfx] = (Ry(d(8.0) * osc(w, o + 1.4) - d(16) * g),)
+    return fk, planted, {'sclaw.L': 1.0, 'sclaw.R': 1.0}
+
 
 UNIT = dict(
     slug='brood_mite',
@@ -297,7 +323,8 @@ UNIT = dict(
     limb_bones=('la', 'lb', 'lc', 'sarm', 'sfore', 'sclaw'),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=(0.25, 1.0, 0.12),
             trails=[dict(bone='sclaw.L', window=(8.0, 14.5)), dict(bone='sclaw.R', window=(10.0, 16.5))]),
 )

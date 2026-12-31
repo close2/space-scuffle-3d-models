@@ -4,6 +4,7 @@ No weapon: the `Attack` clip shows its ability (it seeds the ground below: the s
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import acos, atan2, degrees
 
@@ -385,6 +386,36 @@ def attack(f):
             fk['ten%db%s' % (i, sfx)] = (Matrix.Rotation(s * d(0.7 * c(keys, 1.3 + 0.3 * i)), 4, tt),)
     return fk, planted, {'sac': 1 + c([(8, 0.11, 's'), (11, -0.15, 'i'), (15, 0.05, 's'), (20, -0.015, 's')])}
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hovering loop from and to the rest pose: the sac bobs, rolls and breathes, the wings beat slowly twice, the
+    roots hang and sway in a slow wave, the grubs wriggle, the head looks to one side and back with swaying antennae,
+    and one small gesture: the pincers open and snap twice (frames 20-34)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    snap = curve([(0, 0, 's'), (20, 0, 's'), (23, 1, 's'), (26, -0.3, 's'), (29, 1, 's'), (32, -0.3, 's'), (35, 0, 's'),
+                  (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'sac': (Ry(d(4.5) * osc(w, 0.6)) @ Rx(d(6.0) * sin(w)), (0, 0, 0.14 * sin(w))),
+        'head': (Rz(d(16) * sin(w)) @ Ry(d(7) * osc(2 * w, 0.8)),),
+        'grub0': (Ry(d(14) * osc(2 * w, 2.0)) @ Rx(d(8) * osc(w, 1.0)),),
+        'grub1': (Ry(d(14) * osc(2 * w, 3.5)) @ Rx(d(8) * osc(w, 2.6)),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.7
+        fk['wingF' + sfx] = (Rx(s * d(30) * sin(2 * w)),)
+        fk['wingF2' + sfx] = (Rx(s * d(20) * osc(2 * w, 1.0)),)
+        fk['wingH' + sfx] = (Rx(s * d(26) * osc(2 * w, 0.7)),)
+        fk['mand' + sfx] = (Rz(s * d(16) * snap),)
+        fk['ant1' + sfx] = (Ry(d(9) * osc(w, 1.2 + o)) @ Rz(s * d(6) * osc(2 * w, o)),)
+        fk['ant2' + sfx] = (Ry(d(14) * osc(w, 2.2 + o)),)
+        for i in range(len(TEN)):
+            ph = i * 1.3 + o
+            fk['ten%da%s' % (i, sfx)] = (Ry(d(15) * osc(w, ph)) @ Rx(s * d(11) * osc(w, ph + 1.0)),)
+            fk['ten%db%s' % (i, sfx)] = (Ry(d(20) * osc(w, ph + 1.0)),)
+    return fk, planted, {'sac': 1 + 0.06 * sin(2 * w)}
+
 # ------------------------------------------------------------------ effect: spores fall from the vent and spread
 VENT = V((0, 0, 0.96))
 SIDE = V((0.87, 0.5, 0)).normalized()
@@ -443,7 +474,8 @@ UNIT = dict(
     limb_bones=('wingF', 'wingH', 'ten', 'grub', 'ant', 'mand'),
     legs=[],
     clips={'Walk': dict(frames=WALK_FRAMES, pose=walk, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=FX,
 )
 run(UNIT, __file__)
