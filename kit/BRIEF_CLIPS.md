@@ -63,6 +63,8 @@ covers the rest: `mound(b, 'mound', centre, rx, ry, h, EARTH)` and `clods(b, nam
 - `BurrowedWalk`: a moving mound. Keep the mound at full size, let a low wave run through it (scale it a little,
   rock the visible back) and give the clip `travel`; no legs show. `BurrowedCast` (workers): the working motion
   of `Cast`, reduced to what shows above the mound.
+- The glTF export orders sibling bones by name: if `mound`/`clod…` sort before the unit's root bone, the old joints
+  shift and `glbcheck.py` fails. Then name the earth bones so they sort last (`soil`, `soil_clod1`, as the behemoths).
 - `blender -b <slug>/<slug>.blend -P kit/above.py -- BurrowedIdle 0` lists the bones that reach above the ground:
   only the parts the artwork shows may stand higher than the mound.
 

@@ -3,6 +3,7 @@ mandibles. Run: ../kit/unit.sh stag_behemoth stills clip=Walk"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 
 # The model is written in its own design units and shrunk by G on the way into the kit, so that it comes out about
@@ -36,8 +37,9 @@ MATS = MATERIALS + [
     dict(name='SeamGlow', color=ORG_C, emit=0.55, rough=0.4),
     dict(name='Orb', emit=0.4, rough=0.1, coat=1.0),   # the sap orbs: painted, and glowing
     dict(name='Blade', rough=0.32, coat=0.6),
-]
+] + EARTH_MATS
 BARKM, MOSSM, SEAM, ORBM, BLADEM = 6, 7, 8, 9, 10
+EARTH = (11, 12, 13)
 
 def barkcol(seed=0.0, base=None, light=None):
     base = base or BARK
@@ -408,6 +410,55 @@ def build(b):
         build_pauldron(b, s)
         build_leg(b, s, 'f')
         build_leg(b, s, 'h')
+    if mode_geometry():
+        build_burrow(b)
+
+# ------------------------------------------------------------------ burrowed mode: the earth (world units)
+MOUND_C, MOUND_R, MOUND_H = V((0.22, 0, 0)), (1.68, 1.12), 0.85
+CLODS = ['clod1', 'clod2', 'clod3']
+
+def heap(b, name, c, rx, ry, h, mats, seed=1, clumps=14, ring=(0.30, 1.0), k=1.0):
+    """A rough heap of loose earth on its own bone `name` (rougher and higher than the kit's `mound`): a bumpy dome
+    of radii rx (along X), ry and height h around the ground point c with a ragged outline, covered with `clumps`
+    half-sunk clods of three tones between the relative radii `ring`, small ones at the rim. World units; k as in
+    `mound`. 72 + 17 per clump vertices. The bone's head is 0.04 below the ground; in bone space the height is the
+    second value."""
+    import random
+    rng = random.Random(seed)
+    c = V(c)
+    unitkit.bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), "root")
+    earth, light, dark = mats
+    prof = [(0.0, 1.00), (0.30, 0.90), (0.62, 0.70), (0.88, 0.42), (1.0, 0.10)]
+    N = 14
+    ph = [rng.uniform(0, 6.28) for _ in range(2)]
+    jit = [[rng.uniform(-1, 1) for _ in range(N)] for _ in prof]
+
+    def rough(t, th):
+        i, j = min(range(len(prof)), key=lambda q: abs(prof[q][0] - t)), round(th * N / (2 * pi)) % N
+        return 1 + (0.10 * sin(3 * th + ph[0]) + 0.07 * sin(5 * th + ph[1] + 5 * t)) * (1 - 0.4 * t) + 0.10 * jit[i][j]
+
+    b.tube([(c + V((0, 0, -0.03 + (h + 0.03) * t))) * k for t, _ in prof], [(ry * r * k, rx * r * k) for _, r in prof],
+           name, (0.3, 0.2, 0.1), n=N, up=(1, 0, 0), mat=earth, mod=rough, capk=0.03)
+
+    def height(r):   # of the dome at relative radius r
+        for (t0, r0), (t1, r1) in zip(prof, prof[1:]):
+            if r1 <= r <= r0:
+                return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
+        return h if r < 0.5 else 0.0
+    for i in range(clumps):
+        a = 2 * pi * (i * 0.618 + rng.uniform(-0.05, 0.05)) + ph[1]
+        r = ring[0] + (ring[1] - ring[0]) * ((i + 0.6) / clumps) ** 0.6
+        s = rng.uniform(0.85, 1.2) * (0.20 - 0.10 * ss(0.55, 1.0, r)) * (rx + ry) / 3.2
+        p = c + V((rx * r * cos(a), ry * r * sin(a), height(min(r, 1.0)) + s * 0.12))
+        ax = V((cos(a + rng.uniform(0.4, 1.6)), sin(a + 1.0), rng.uniform(-0.35, 0.35))).normalized()
+        b.blob(p * k, ax * s * 1.35 * k, s * k, s * 0.75 * k, name, (0.4, 0.3, 0.2), n=5, k=3,
+               mat=(light, earth, dark, earth, light)[i % 5], e=2.8)
+
+def build_burrow(b):
+    """The heap of earth the behemoth lies under and three clods it throws up, on bones of their own."""
+    with extras(b):
+        heap(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=5, k=1 / G)
+        clods(b, CLODS, MOUND_C, 1.20, 0.11, EARTH[:2], k=1 / G)
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 48, 26
@@ -487,6 +538,129 @@ def trail(sfx):
         return a.lerp(m, 0.55), t.copy()
     return seg
 
+# ------------------------------------------------------------------ Idle (default state)
+IDLE_FRAMES = 48
+SFX = ((1, '.L'), (-1, '.R'))
+
+def idle(f):
+    """Breathing loop from and to the rest pose: the trunk swells and sinks, the head swings slowly from side to
+    side, the jaw works, the blades open and close once and the tail sways."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    fk = {'body': (Ry(d(0.5) * sin(w)), (0, 0, 0.018 * sin(w))),
+          'chest': (Ry(d(-0.8) * sin(w)), (0, 0, 0.012 * sin(w))),
+          'neck': (Rz(d(3.0) * sin(w)) @ Ry(d(1.5) * osc(w, 0.7)),),
+          'head': (Rz(d(4.0) * sin(w)) @ Rx(d(2.0) * osc(w, 0.5)),),
+          'jaw': (Ry(d(6.0) * (0.5 - 0.5 * cos(2 * w))),)}
+    for i, (amp, lag) in enumerate(((3.0, 0.5), (4.5, 1.1), (6.0, 1.7))):
+        fk['tail%d' % (i + 1)] = (Rz(d(amp) * osc(w, lag)) @ Ry(d(amp * 0.4) * osc(w, lag + 0.8)),)
+    for s, sfx in SFX:
+        fk['blade1' + sfx] = (Rz(s * d(5.0) * (0.5 - 0.5 * cos(w))) @ Ry(d(1.5) * osc(w, 0.9)),)
+        fk['blade2' + sfx] = (Rz(s * d(3.0) * (0.5 - 0.5 * cos(w))),)
+        fk['paul' + sfx] = (Ry(d(2.0) * osc(w, 0.4 if s > 0 else 0.9)), (0, 0, 0.008 * sin(w)))
+    return fk, planted, {'blade2.L': 1.0, 'blade2.R': 1.0}
+
+# ------------------------------------------------------------------ burrowed mode clips
+# The game draws opaque ground at z = 0. Burrowed, the trunk lies SINK lower (world units), the feet are pulled in
+# and down and the head is thrown back, so that only the plates of the hump stand out of the heap and the two blade
+# tips out of the ground in front of it.
+SINK, NOSE = 1.35, 3.0
+ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES, BATTACK_FRAMES = 36, 30, 48, 24
+CLOD_FROM = [MOUND_C + V((0.6 * cos(a), 0.5 * sin(a), 0.2)) for a in (1.2, 3.3, 5.2)]
+
+def burrowed(u, churn=0.0, w=0.0, lift=0.0, yaw=0.0, pitch=0.0, roll=0.0, rear=0.0, spread=0.0, stir=0.0):
+    """The pose between the rest pose (u = 0) and the burrowed pose (u = 1). churn (0..1) makes legs, head and
+    blades dig with phase w; lift, yaw, pitch and roll (degrees) move the trunk on top; rear lifts head and blades
+    out of the earth (negative: presses them down), spread opens the blades, stir (degrees) turns them a little."""
+    d = radians
+    fk = {'body': (Rz(d(yaw)) @ Rx(d(roll)) @ Ry(d(NOSE * u + pitch)), (0, 0, lift - SINK * u)),
+          'chest': (Ry(d(-6 * rear)), (0, 0, 0)),
+          'neck': (Ry(d(-18 * u - 9 * rear + 5 * churn * sin(w))),),
+          'head': (Ry(d(-14 * u - 8 * rear + 5 * churn * sin(w + 1.0))),),
+          'jaw': (Ry(d(8 * churn * (0.5 + 0.5 * sin(2 * w)) + 20 * max(rear, 0.0))),)}
+    for i, amp in enumerate((4, 6, 8)):
+        fk['tail%d' % (i + 1)] = (Rz(d(amp * churn * sin(w - 0.7 * (i + 1)))),)
+    for s, sfx in SFX:
+        o = 0.0 if s > 0 else pi
+        fk['blade1' + sfx] = (Rz(s * d(14 * spread + 9 * churn * sin(w + o) + stir)) @ Ry(d(-26 * u - 12 * rear)),)
+        fk['blade2' + sfx] = (Rz(s * d(6 * spread + 0.6 * stir)) @ Ry(d(-8 * u)),)
+        fk['paul' + sfx] = (Ry(d(5 * churn * sin(w + o))), (0, 0, 0))
+
+    def foot(lg):
+        ph = w + 2 * pi * lg['ph']
+        pull = (lg['H0'] - lg['A0']) * 0.35 * u   # the feet fold in under the trunk
+        off = V((pull.x, pull.y, -1.25 * u)) + churn * V((0.16 * sin(ph), 0, 0.16 * max(0.0, cos(ph)) * (1 - u)))
+        return off, 0.0
+    return fk, foot, {'blade2.L': 1.0, 'blade2.R': 1.0}
+
+def earth(fk, scales, grow, height=None):
+    """Keys the heap: grow 0 hides it, 0..1 spreads it from 40 % to its full footprint; height is its relative
+    height (default: grow)."""
+    fk['mound'] = (Matrix.Identity(4), (0, 0, 0))
+    if grow <= 0:
+        scales['mound'] = HIDE
+    else:
+        r = 0.4 + 0.6 * min(grow, 1.0) + max(grow - 1.0, 0.0)
+        scales['mound'] = (r, max(0.02, grow if height is None else height), r)
+
+def burrowed_enter(f):
+    """From the rest pose: the behemoth braces, digs with churning legs and scything blades and sinks, shaking,
+    while the heap grows and three clods fly up; it ends in the burrowed pose and holds."""
+    u = curve([(5, 0, 's'), (29, 1, 's')], f)
+    churn = curve([(0, 0, 's'), (5, 1, 's'), (23, 1, 's'), (31, 0, 's')], f)
+    fk, foot, scales = burrowed(u, churn, 2 * pi * f / 6, curve([(0, 0, 's'), (4, 0.07, 's'), (11, 0, 's')], f),
+                                yaw=3.0 * churn * sin(2 * pi * f / 5), roll=2.5 * churn * sin(2 * pi * f / 7))
+    earth(fk, scales, curve([(3, 0, 's'), (27, 1, 'o')], f), curve([(3, 0, 's'), (25, 1.10, 'o'), (ENTER_FRAMES, 1, 's')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 6 + 6 * i, 9, CLOD_FROM[i], apex=1.0 + 0.2 * (i % 2))
+    return fk, foot, scales
+
+def burrowed_idle(f):
+    """Loop in the burrowed pose: the hump heaves slowly in the heap and the blade tips stir."""
+    w = 2 * pi * f / BIDLE_FRAMES
+    fk, foot, scales = burrowed(1.0, lift=0.02 * sin(w), pitch=0.6 * sin(w), roll=0.5 * osc(w, 0.9), stir=3.0 * osc(2 * w, 0.7),
+                                rear=0.06 * osc(w, 1.2))
+    earth(fk, scales, 1.0, 1.0 + 0.03 * sin(w))
+    for nm in CLODS:
+        clod_pose(fk, scales, nm, f, -99, 1, CLOD_FROM[0])
+    return fk, foot, scales
+
+BA_HIT = 10.5
+
+def bc(keys, f):
+    return curve([(0, 0, 's')] + keys + [(BATTACK_FRAMES, 0, 's')], f)
+
+def burrowed_attack(f):
+    """From and to the burrowed pose: the heap heaves as the buried behemoth throws its head up, the blades rise
+    out of the earth wide open (0-7), snap shut and down across the front (7-10.5), hang, and sink back."""
+    rear = bc([(7, 1.0, 's'), (BA_HIT, -0.35, 'i'), (14, -0.25, 'o')], f)
+    fk, foot, scales = burrowed(1.0, lift=bc([(7, 0.22, 's'), (BA_HIT, 0.05, 'i'), (14, 0.04, 'o')], f),
+                                pitch=bc([(7, -4, 's'), (BA_HIT, 3, 'i'), (14, 2, 'o')], f), rear=rear,
+                                spread=bc([(7, 1.0, 's'), (BA_HIT, -0.8, 'i'), (14, -0.4, 'o')], f))
+    earth(fk, scales, 1.0 + bc([(7, 0.05, 's'), (13, 0.015, 'o')], f), 1.0 + bc([(7, 0.22, 's'), (BA_HIT, 0.02, 'i'), (14, 0.05, 'o')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 5.5 + 1.5 * i if i in (0, 2) else -99, 8, CLOD_FROM[i], apex=0.55)
+    return fk, foot, scales
+
+def burrowed_leave(f):
+    """From the burrowed pose: the heap swells and bursts, the behemoth heaves itself up with churning legs and
+    shakes the earth off while the soil spreads flat and vanishes, and settles exactly into the rest pose."""
+    u = curve([(3, 1, 's'), (18, 0, 's')], f)
+    churn = curve([(1, 0, 's'), (5, 1, 's'), (16, 1, 's'), (23, 0, 's')], f)
+    shake = curve([(9, 0, 's'), (14, 1, 's'), (20, 1, 's'), (27, 0, 's')], f)
+    lift = curve([(0, 0, 's'), (3, 0.06, 's'), (18, 0.09, 's'), (25, -0.03, 's'), (LEAVE_FRAMES, 0, 's')], f)
+    fk, foot, scales = burrowed(u, churn, 2 * pi * f / 6, lift, yaw=3.5 * shake * sin(2 * pi * f / 4),
+                                roll=3.0 * shake * sin(2 * pi * f / 5))
+    g = curve([(0, 1, 's'), (3, 1.08, 's'), (17, 1.2, 's')], f)
+    earth(fk, scales, g if f < 18 else 0.0, curve([(0, 1, 's'), (3, 1.25, 's'), (17, 0.03, 's')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 2 + 2 * i, 9, CLOD_FROM[i], apex=1.1 - 0.2 * (i % 2))
+    return fk, foot, scales
+
+FXC = (0.12, 1.0, 0.18)
+BFX = dict(clip='BurrowedAttack', color=FXC,
+           trails=[dict(seg=trail('.L'), window=(8.5, 13.0), reach=1.0, fade=5.5),
+                   dict(seg=trail('.R'), window=(8.5, 13.0), reach=1.0, fade=5.5)])
+
 
 UNIT = dict(
     slug='stag_behemoth',
@@ -498,10 +672,16 @@ UNIT = dict(
     materials=MATS,
     limb_bones=('fup', 'flo', 'ffoot', 'hup', 'hlo', 'hfoot', 'paul'),
     legs=legs,
-    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=(0.12, 1.0, 0.18),
-            trails=[dict(seg=trail('.L'), window=(10.5, 16.5), reach=1.0, fade=5.5),
-                    dict(seg=trail('.R'), window=(10.0, 16.0), reach=1.0, fade=5.5)]),
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(walk), loop=True, travel=STRIDE / DUTY),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+           'BurrowedEnter': dict(frames=ENTER_FRAMES, pose=burrowed_enter),
+           'BurrowedIdle': dict(frames=BIDLE_FRAMES, pose=burrowed_idle, loop=True),
+           'BurrowedAttack': dict(frames=BATTACK_FRAMES, pose=burrowed_attack),
+           'BurrowedLeave': dict(frames=LEAVE_FRAMES, pose=burrowed_leave)},
+    fx=[dict(clip='Attack', color=(0.12, 1.0, 0.18),
+             trails=[dict(seg=trail('.L'), window=(10.5, 16.5), reach=1.0, fade=5.5),
+                     dict(seg=trail('.R'), window=(10.0, 16.0), reach=1.0, fade=5.5)]),
+        BFX],
 )
 run(UNIT, __file__)
