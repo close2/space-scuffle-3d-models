@@ -312,6 +312,12 @@ Leftovers of the trial, for the improvement round:
 - Batch 10 (Idle): `jet_jumper` raised pistol arm sticks out sideways and reads as aiming; `psi_grey` blade is held forward for about half the loop and reads as a jab; `napalm_wheeler` nearly static in stills; `mothership_carrier` bay doors barely visible; `prismatic_saucer` rings turn four times faster than in Walk. Old clips failing the checker unchanged: `mothership_carrier` Walk (crown), `phase_prism_saucer` Walk (halo, shards, fan), `prismatic_saucer` Walk/Attack (ring, cage, crystal), `psi_grey` Attack (fingers.R, uarm.R).
 - Batch 12 (Idle): `specter_android` subtle next to the long rifle; `spore_matriarch` feeler/claw flick too small; `twin_soul_avatar` Idle resembles its hover Walk; `vampire_bat_fiend` wing sweep large (34°); `void_goliath` dome swell barely visible. Old clip failing the checker unchanged: `twin_soul_avatar` Attack (six shard bones, 0.010 to 0.083).
 
+**Owner decision of 2027-01-01 (this thread):** a unit or building that would need unreasonable effort to get
+right may be replaced by a different kind; the set was chosen without any requirement. No third rework pass on a
+model that still misses its artwork: write down a simpler replacement instead. A swap needs new artwork and a
+catalog change in the game repository, which this work does not touch, so list swap candidates here for the owner.
+Candidates so far: `twin_soul_avatar` (light body and two faces, two passes plus U8), `crypt_stalker` (cowl).
+
 ## 6. Units improvement round (started 2027-01-01; brief for clip fixes: `kit/BRIEF_CLIPFIX.md`)
 
 - U3, done: `jet_jumper` Idle (pistols at the hips), `psi_grey` Idle (blades low) and Attack (ends in rest),
