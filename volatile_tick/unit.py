@@ -283,13 +283,13 @@ def build(b):
 
 # ------------------------------------------------------------------ burrowed mode: the earth
 EARTH = (7, 8, 9)
-MOUND_C, MOUND_R, MOUND_H = V((0.05, 0, 0)), (1.66, 1.60), 0.58
+MOUND_C, MOUND_R, MOUND_H = V((0.05, 0, 0)), (1.615, 1.52), 0.58
 CLODS = ['clod1', 'clod2', 'clod3']
 
 def build_burrow(b):
     """The heap the beetle lies in and three clods it throws up, on bones of their own (hidden outside the mode)."""
     with extras(b):
-        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=7, rough=1.0, lumps=13, pebbles=10)
+        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=7, rough=1.0)
         clods(b, CLODS, MOUND_C, 1.35, 0.10, EARTH, rough=1.0)
 
 # ------------------------------------------------------------------ clips

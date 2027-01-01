@@ -307,7 +307,7 @@ CLODS = ['clod1', 'clod2', 'clod3']
 def build_burrow(b):
     """The heap the mantis lies under and three clods it throws up, on bones of their own (hidden outside the mode)."""
     with extras(b):
-        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=3, rough=1.0, lumps=13, pebbles=10)
+        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=3, rough=1.0)
         clods(b, CLODS, MOUND_C, 1.05, 0.09, EARTH, rough=1.0)
 
 # ------------------------------------------------------------------ clips

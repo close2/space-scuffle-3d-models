@@ -371,3 +371,11 @@ Candidates so far: `twin_soul_avatar` (light body and two faces, two passes plus
   brow, sockets, cheekbones and jaw; Idle is new (leans back, arms low, pauldrons float, shards swing round the
   body); Attack ends in rest. Leftovers: bot's calf backs and inner legs plain; avatar's faces still smooth, flames
   are solid tongues, shards swing about ±50° instead of orbiting, in-game look not yet seen in the client.
+- U9, done: second heap version in `kit/clipkit.py` (`mound(..., rough=1.0)`: domed bumpy base with a lobed
+  outline, two-toned clumps, many crumbs; counts follow the radii, `verts=330`, `cell=0.30`; `lumps`/`pebbles`
+  ignored). Accepted for the rollout. Recipe: in `build_burrow` `mound(b, 'mound', C, rx, ry, h, EARTH, seed=n,
+  rough=1.0)` (plus `k=1/scale` on a scaled unit) and `clods(..., rough=1.0)`; run `kit/unit.sh <slug>` with no
+  arguments and read `UNIT heap` and `UNIT bounds` (trim radii if the bounds moved, try another seed if a side is
+  plain); `burrowed_leave` as in U2; re-render all `Burrowed*` (about 60 minutes). Leftovers: the tick's heap is a
+  few coarse slabs in one tone; behemoth's rear plates stand out behind the heap; mantis abdomen tip peeks out in
+  `BurrowedAttack`; clumps read slightly as faceted rock and are lighter than the artwork's dark earth.

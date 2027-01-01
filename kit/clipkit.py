@@ -7,7 +7,7 @@ Mode geometry (a mound of earth, thrown clods, a deployed strut) is built inside
 own. It is modelled at full size in the rest pose and scaled to nothing by `hidden(pose)` in every clip of the
 default state, so one .glb holds everything. Its materials must be constant-colour ones (`EARTH_MATS`): they are
 never painted, and its faces take no room in the painted atlas, so the atlas layout of the existing mesh stays."""
-from math import sin, cos, pi, radians
+from math import sin, cos, pi, radians, atan2, hypot
 from mathutils import Vector as V, Matrix
 import unitkit
 from unitkit import bone, ARGS
@@ -88,58 +88,121 @@ def clod_pose(fk, scales, name, f, launch, flight, p0, apex=0.5, spin=5.0):
 
 MOUND_TOP = {}                 # mound bone -> height of its highest point above the ground (world units), for sink_pose
 
-def _rough_heap(b, name, c, rx, ry, h, mats, rng, lumps, pebbles, rough, k):
-    """The heap of mound(rough > 0): a low uneven base with a ragged outline (37 vertices, plain earth) that is
-    almost covered by `lumps` half-sunk angular clods of very different sizes and random tones, spread over the
-    heap without a pattern (17 vertices for the bigger third, 14 for the rest), and `pebbles` crumbs on and round
-    the edge (10 each)."""
+def _rough_heap(b, name, c, rx, ry, h, mats, rng, rough, k, verts, cell):
+    """The heap of mound(rough > 0), second version: a pile. A domed, bumpy base (rings of staggered vertices
+    under a lobed, ragged outline; its faces take the three earth tones in soft patches: light on the bumps, dark
+    in the hollows and at the foot), low clumps half sunk into it (11 vertices each, denser toward the foot, where
+    they break the outline) and three times as many crumbs (5 each), a third of them loose stones round the foot. The
+    counts follow the radii: so many base vertices, clumps and crumbs per `cell`-sized piece of heap; the cell grows until all fits in `verts` vertices."""
     earth, light, dark = mats
-    N, RINGS, HT = 12, (1.0, 0.76, 0.46), (0.0, 0.55, 0.92)
-    ph = [rng.uniform(0, 2 * pi) for _ in range(4)]
     col = (0.3, 0.2, 0.1)
+    rm = (rx + ry) / 2
+    while True:
+        N = max(12, round(pi * (rx + ry) / (1.2 * cell)))       # base vertices round the outline
+        R = max(3, round(rm / (0.85 * cell)))               # rings of the base, the outline included
+        nl = max(6, round(pi * rx * ry / cell ** 2 * 0.30))
+        ns = max(12, round(pi * rx * ry / cell ** 2 * 0.90))
+        if N * R + 1 + 11 * nl + 5 * ns <= verts:
+            break
+        cell *= 1.04
+    ph = [rng.uniform(0, 2 * pi) for _ in range(8)]
 
-    def outline(th):   # 0.79 .. 1.05 at rough = 1
-        return 0.92 + rough * (0.06 * sin(2 * th + ph[0]) + 0.04 * sin(3 * th + ph[1]) + 0.03 * sin(5 * th + ph[2]))
+    def outline(th):   # 0.69 .. 1.03 at rough = 1: lobes
+        return 0.86 + rough * (0.075 * sin(2 * th + ph[0]) + 0.06 * sin(3 * th + ph[1]) + 0.035 * sin(5 * th + ph[2]))
 
-    def height(r):     # of the base at relative radius r (1 = the outline)
-        for (r0, z0), (r1, z1) in zip(zip(RINGS, HT), zip(RINGS[1:], HT[1:])):
-            if r1 <= r <= r0:
-                return h * (z0 + (z1 - z0) * (r0 - r) / (r0 - r1))
-        return h * 0.95 if r < 0.5 else 0.0
+    def dome(r):       # relative height at relative radius r (1 = the outline)
+        return max(0.0, 1 - min(r, 1.0) ** 2.2) ** 0.85
+
+    def patch(x, y):   # -1 .. 1, soft patches about a radius wide
+        u, v = 2.6 * x / rm, 2.6 * y / rm
+        return (sin(u + 0.7 * v + ph[3]) + sin(1.3 * v - 0.6 * u + ph[4]) + 0.7 * sin(1.9 * u + 1.1 * v + ph[5])) / 2.7
+
+    def at(r, th, z):  # r in units of the outline; relative to c, like every point below
+        return V((rx * r * cos(th), ry * r * sin(th), z))
+    pos = {}           # vertex -> its place relative to c in world units (a unit's Builder may scale what it is given)
+
+    def put(q):
+        v = b.vert((c + q) * k, col, name, 0.0)
+        pos[v] = q
+        return v
+
+    def surface(x, y): # height of the smooth pile over the point (x, y) relative to c
+        return h * dome(hypot(x / rx, y / ry) / outline(atan2(y / ry, x / rx)))
     b.charts.append([0.0, 0.0, []])
+    z0 = ((0, 0),) * 5
     rows = []
-    for i, r in enumerate(RINGS):
+    for i in range(R):
+        r = 1 - i * 0.80 / (R - 1)
         row = []
         for j in range(N):
-            th = 2 * pi * (j + rough * rng.uniform(-0.25, 0.25)) / N
-            rr = r * outline(th) * (1 + rough * rng.uniform(-0.07, 0.03))
-            z = -0.03 if i == 0 else h * HT[i] * (1 + rough * rng.uniform(-0.18, 0.08))
-            row.append(b.vert((c + V((rx * rr * cos(th), ry * rr * sin(th), z))) * k, col, name, 0.0))
+            d = rng.uniform(-1, 1)
+            th = 2 * pi * (j + 0.5 * (i % 2) + rough * rng.uniform(-0.22, 0.22)) / N
+            if i == 0:   # the foot: ragged, under the ground
+                rr, z = outline(th) * (1 - rough * 0.20 * rng.random() * (j % 2 + 0.3)), -0.03
+            else:
+                rr = r * outline(th) * (1 + rough * 0.05 * d)
+                z = h * dome(r) + rough * 0.18 * cell * d * min(1.0, 3 * h / rm)
+            row.append((put(at(rr, th, z)), d))
         rows.append(row)
-    top = b.vert((c + V((0, 0, h * 0.95))) * k, col, name, 0.0)
-    z2, z3 = ((0, 0),) * 4, ((0, 0),) * 3
-    for o, n_ in zip(rows, rows[1:]):
+    top = (put(at(rng.uniform(0, 0.08), ph[6], h * 0.97)), 0.3)
+
+    def tone(vs, foot=False):
+        p = sum((pos[v] for v, _ in vs), V()) / len(vs)
+        t = 0.75 * sum(d for _, d in vs) / len(vs) + 0.55 * patch(p.x, p.y) + 0.35 * (p.z / h - 0.5) - (0.30 if foot else 0.0)
+        return light if t > 0.45 else dark if t < -0.12 else earth
+    for i, (o, n_) in enumerate(zip(rows, rows[1:])):
         for j in range(N):
-            b.face((o[j], o[(j + 1) % N], n_[(j + 1) % N], n_[j]), z2, earth, z2)
+            j0 = (j + (i % 2)) % N   # the inner ring is staggered by half a step
+            q = (o[j0], o[(j0 + 1) % N], n_[(j + 1) % N], n_[j]) if i % 2 else (o[j], o[(j + 1) % N], n_[j], n_[(j - 1) % N])
+            b.face([v for v, _ in q], z0[:4], tone(q, i == 0), z0[:4])
     for j in range(N):
-        b.face((rows[-1][j], rows[-1][(j + 1) % N], top), z3, earth, z3)
-    base = 0.17 * (rx + ry) / 2
-    for i in range(lumps + pebbles):
-        big = i < lumps
-        if big:      # one per sector, on three staggered rings, all well jittered: even cover without a pattern
-            a = 2 * pi * (i + rng.uniform(-0.35, 0.35)) / lumps + ph[3]
-            r = (0.58, 0.93, 0.75)[i % 3] + rng.uniform(-0.08, 0.08)
-            s = base * rng.uniform(0.55, 1.0) * (1.25 if i % 3 == 2 else 1.0)
-        else:        # crumbs on the rim, which break the outline, and just outside it
-            a = 2 * pi * (i + rng.uniform(-0.4, 0.4)) / max(pebbles, 1)
-            r, s = rng.uniform(0.90, 1.16), base * rng.uniform(0.24, 0.42)
-        ro = min(r * outline(a), 1.0)
-        z = height(min(r, 1.0)) + s * rng.uniform(0.15, 0.35)
-        p = c + V((rx * ro * cos(a), ry * ro * sin(a), z))
-        ax = V((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.3, 0.3))).normalized()
-        b.blob(p * k, ax * s * (rng.uniform(1.05, 1.5) if big else 1.2) * k, s * k, s * rng.uniform(0.6, 0.85) * k, name, col,
-               n=5 if big and i % 3 == 2 else 4, k=3 if big else 2,
-               mat=rng.choice((light, light, light, earth, earth, dark, dark)), e=1.7)
+        q = (rows[-1][j], rows[-1][(j + 1) % N], top)
+        b.face([v for v, _ in q], z0[:3], tone(q), z0[:3])
+    for i in range(nl):      # clumps: a buried five-sided foot and a smaller shoulder that follow the slope, a low crown
+        th = 2 * pi * (i + rng.uniform(-0.4, 0.4)) / nl + ph[7]
+        r = (0.95, 0.50, 0.78, 0.28, 0.88, 0.64)[i % 6] + rng.uniform(-0.07, 0.07)
+        s = cell * (0.42 + 0.45 * rng.random() ** 1.4) * (0.75 if r > 0.83 else 1.0)
+        r = min(r, 1.05 - s / rm)
+        ro = r * outline(th)
+        p = V((rx * ro * cos(th), ry * ro * sin(th)))
+        hh, a0 = s * rng.uniform(0.5, 0.9), rng.uniform(0, 2 * pi)
+        rings = []
+        for rad, dz in ((1.0, -1), (rng.uniform(0.6, 0.78), 1)):
+            ring = []
+            for j in range(5):
+                a = a0 + 2 * pi * (j + rng.uniform(-0.2, 0.2)) / 5
+                q = p + V((cos(a), sin(a))) * s * rad * rng.uniform(0.75, 1.15)
+                z = surface(q.x, q.y) + (hh * rng.uniform(0.6, 1.0) + 0.10 * cell if dz > 0 else -0.2 * (cell + hh))
+                ring.append(put(V((q.x, q.y, z if dz > 0 else max(z, -0.03)))))
+            rings.append(ring)
+        t = 0.6 * patch(p.x + 0.4 * rm, p.y) + rng.uniform(-0.7, 0.7)
+        side, mat = (earth, light) if t > 0.05 else (dark, earth) if t < -0.50 else (earth, earth)   # lit top, shaded side
+        for j in range(5):
+            b.face((rings[0][j], rings[0][(j + 1) % 5], rings[1][(j + 1) % 5], rings[1][j]), z0[:4], side, z0[:4])
+        apex = put(sum((pos[v] for v in rings[1]), V()) / 5 + V((0, 0, 0.32 * hh)))
+        for j in range(5):
+            b.face((rings[1][j], rings[1][(j + 1) % 5], apex), z0[:3], mat, z0[:3])
+    for i in range(ns):      # crumbs: four-sided points, two in three on the pile, the others loose stones round the foot
+        th = 2 * pi * (i + rng.uniform(-0.45, 0.45)) / ns
+        s = cell * rng.uniform(0.25, 0.45)
+        if i % 3 == 0:
+            r = min(rng.uniform(0.95, 1.12), (1.07 - 1.2 * s / min(rx, ry)) / outline(th))
+            mat = rng.choice((light, light, earth))
+        else:
+            r = (0.40, 0.86, 0.62, 0.18, 0.74)[i % 5] + rng.uniform(-0.09, 0.09)
+            mat = rng.choice((light, light, earth, earth, dark))
+        p, a0 = at(r * outline(th), th, 0.0), rng.uniform(0, 2 * pi)
+        ring = []
+        for j in range(4):
+            a = a0 + (j + rng.uniform(-0.3, 0.3)) * pi / 2
+            q = p + V((cos(a), sin(a), 0)) * s * rng.uniform(0.55, 1.25)
+            ring.append(put(V((q.x, q.y, max(-0.03, surface(q.x, q.y) - 0.10 * cell)))))
+        tip = put(V((p.x, p.y, surface(p.x, p.y) + 0.10 * cell + s * rng.uniform(0.25, 0.5))))
+        for j in range(4):
+            b.face((ring[j], ring[(j + 1) % 4], tip), z0[:3], mat, z0[:3])
+    print('UNIT heap cell %.2f base %dx%d clumps %d crumbs %d, reach %.2f of the radii' % (
+        cell, N, R, nl, ns, max(hypot(q.x / rx, q.y / ry) for q in pos.values())), flush=True)
+    return max(q.z for q in pos.values())
 
 def sink_pose(fk, scales, name, u, spread=0.85, squash=0.5):
     """Keys the mound bone `name` so that the heap goes away without a pop: from u = 0 (full size) it crumbles into
@@ -155,25 +218,24 @@ def sink_pose(fk, scales, name, u, spread=0.85, squash=0.5):
     fk[name] = (Matrix.Identity(4), (0, 0, -u * (MOUND_TOP.get(name, 1.0) * squash + 0.03)))
     scales[name] = (r, hs, r)
 
-def mound(b, name, c, rx, ry, h, mats, parent='root', lumps=5, pebbles=2, seed=1, k=1.0, rough=0.0):
+def mound(b, name, c, rx, ry, h, mats, parent='root', lumps=5, pebbles=2, seed=1, k=1.0, rough=0.0, verts=330, cell=0.30):
     """A low heap of loose earth on its own bone `name`: a lumpy dome of radii rx (along X), ry and height h around
     the ground point c, with lighter clumps on it and a few pebbles around it. World units; k rescales for a unit
     whose Builder scales its vertices (pass 1 / that scale). mats = material indices (earth, light, dark).
     About 100 + 26 per clump or pebble vertices. The bone's head is 0.04 below the ground, so the hidden speck is
     out of sight; scale the bone (x, height, y) in clips: in bone space the height is the second value.
-    rough > 0 (1.0 is the standard) builds the rough heap instead: a low base with a ragged outline between about
-    0.79 and 1.05 of the radii (nothing beyond 1.09), covered by `lumps` angular clods of different sizes and
-    tones, with `pebbles` crumbs on and round the edge. Ask for lumps=13, pebbles=10: 37 + about 15 per lump + 10
-    per pebble vertices (with four rough clods: 390). The highest point is recorded for `sink_pose`."""
+    rough > 0 (1.0 is the standard) builds the rough heap instead, a pile: a domed, bumpy base under a lobed,
+    ragged outline (about 0.7 to 1.03 of the radii, nothing beyond 1.09), its faces in soft patches of the three
+    tones, covered by two-toned clumps and small crumbs, a third of them loose stones round the foot. `lumps` and
+    `pebbles` are not used: the counts follow the radii, one set per `cell` (world units) of heap, and the cell
+    grows until the heap fits in `verts` vertices (330 leaves room for four rough clods under 400). The log line
+    `UNIT heap` gives the counts and the reach. The highest point is recorded for `sink_pose`."""
     import random
     rng = random.Random(seed)
     c = V(c)
     bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), parent)
-    v0 = len(b.bm.verts)
     if rough > 0:
-        _rough_heap(b, name, c, rx, ry, h, mats, rng, lumps, pebbles, rough, k)
-        b.bm.verts.ensure_lookup_table()
-        MOUND_TOP[name] = max(b.bm.verts[i].co.z for i in range(v0, len(b.bm.verts))) / k
+        MOUND_TOP[name] = _rough_heap(b, name, c, rx, ry, h, mats, rng, rough, k, verts, cell)
         return
     earth, light, dark = mats
     prof = [(0.0, 1.00), (0.30, 0.90), (0.62, 0.68), (0.86, 0.42), (1.0, 0.16)]

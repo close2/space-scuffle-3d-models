@@ -301,7 +301,7 @@ CLODS = ['clod1', 'clod2', 'clod3', 'clod4']
 def build_burrow(b):
     """The mound the scorpion lies in and four clods it throws up, on bones of their own (hidden outside the mode)."""
     with extras(b):
-        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, k=1 / SC, rough=1.0, lumps=13, pebbles=10)
+        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, k=1 / SC, rough=1.0)
         clods(b, CLODS, MOUND_C, 1.0, 0.085, EARTH, k=1 / SC, rough=1.0)
 
 # ------------------------------------------------------------------ clips

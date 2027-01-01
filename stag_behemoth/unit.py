@@ -414,13 +414,13 @@ def build(b):
         build_burrow(b)
 
 # ------------------------------------------------------------------ burrowed mode: the earth (world units)
-MOUND_C, MOUND_R, MOUND_H = V((0.22, 0, 0)), (1.68, 1.12), 0.85
+MOUND_C, MOUND_R, MOUND_H = V((0.22, 0, 0)), (1.68, 1.30), 0.85
 CLODS = ['clod1', 'clod2', 'clod3']
 
 def build_burrow(b):
     """The heap of earth the behemoth lies under and three clods it throws up, on bones of their own."""
     with extras(b):
-        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=5, k=1 / G, rough=1.0, lumps=13, pebbles=10)
+        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=23, k=1 / G, rough=1.0)
         clods(b, CLODS, MOUND_C, 1.20, 0.11, EARTH, k=1 / G, rough=1.0)
 
 # ------------------------------------------------------------------ clips
