@@ -301,8 +301,8 @@ CLODS = ['clod1', 'clod2', 'clod3', 'clod4']
 def build_burrow(b):
     """The mound the scorpion lies in and four clods it throws up, on bones of their own (hidden outside the mode)."""
     with extras(b):
-        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, k=1 / SC)
-        clods(b, CLODS, MOUND_C, 1.0, 0.085, EARTH[:2], k=1 / SC)
+        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, k=1 / SC, rough=1.0, lumps=13, pebbles=10)
+        clods(b, CLODS, MOUND_C, 1.0, 0.085, EARTH, k=1 / SC, rough=1.0)
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 20, 24
@@ -521,44 +521,79 @@ def burrowed_idle(f):
         clod_pose(fk, scales, nm, f, -99, 1, CLOD_FROM[0])
     return fk, foot, scales
 
-BA_HIT = 7.0
+# BurrowedAttack: only the tail stands out of the heap, so the tail strikes, keyed like the default Attack by the
+# world direction of each segment, from the burrowed pose (body SINK lower and NOSE down, segments 1 to 3 curled).
+BA_WIND, BA_HIT, BA_HOLD = 5.0, 8.0, 13.5
+BREST = [REST_A[i] - (0, 5, 10, 15, 15, 15)[i] for i in range(6)]
+BWIND = [132, 118, 100, 78, 52, STING_A + 50]
+BA_PITCH, BA_FWD, BA_LIFT = 4.0, 0.08, 0.07
+
+def solve_bstrike():
+    """Tilts the strike shape until the stretched sting's tip is just in the ground, for the buried body."""
+    lo, hi = -40.0, 40.0
+    off = (BA_FWD, 0, BA_LIFT - SINK)
+    for _ in range(40):
+        m = (lo + hi) / 2
+        lo, hi = (m, hi) if tail_tip([a + m for a in STRIKE_SHAPE], NOSE + BA_PITCH, off, STRETCH).z < -0.03 else (lo, m)
+    ang = [a + lo for a in STRIKE_SHAPE]
+    return ang, tail_tip(ang, NOSE + BA_PITCH, off, STRETCH)
+
+BSTRIKE, BHIT = solve_bstrike()
+print('UNIT burrowed strike angles', [round(a) for a in BSTRIKE], 'tip', [round(x, 2) for x in BHIT], flush=True)
 
 def bc(keys, f):
     return curve([(0, 0, 's')] + keys + [(BATTACK_FRAMES, 0, 's')], f)
 
 def burrowed_attack(f):
-    """From and to the burrowed pose: the buried body crouches, then jolts forward and up so that the mound
-    heaves and two clods jump, and the tail whips forward; the spines that burst from the ground ahead are the
-    strike effect."""
-    fk, foot, scales = burrowed(1.0, lift=bc([(4, -0.03, 's'), (BA_HIT, 0.09, 'i'), (11, 0.05, 'o')], f),
-                                fwd=bc([(4, -0.05, 's'), (BA_HIT, 0.09, 'i'), (11, 0.05, 'o')], f),
-                                pitch=bc([(4, -3, 's'), (BA_HIT, 5, 'i'), (11, 3, 'o')], f),
-                                curl=bc([(4, -6, 's'), (BA_HIT + 0.5, 11, 'i'), (11, 8, 'o'), (17, -2, 's')], f))
-    earth(fk, scales, 1.0 + bc([(BA_HIT, 0.05, 'i'), (11, 0.02, 'o')], f), 1.0 + bc([(4, -0.06, 's'), (BA_HIT, 0.28, 'i'), (12, 0.06, 'o')], f))
+    """From and to the burrowed pose: the tail rears up and back out of the heap (frames 0-5), whips down over the
+    buried body and stabs the ground at the heap's front edge (hit at 8, held to 13.5) while the body jolts so that
+    the heap heaves and two clods jump; the spines that burst from the ground ahead are the strike effect."""
+    d = radians
+    pitch = bc([(BA_WIND, -3, 's'), (BA_HIT, BA_PITCH, 'i'), (BA_HOLD, BA_PITCH * 0.7, 'o')], f)
+    fk, foot, scales = burrowed(1.0, lift=bc([(BA_WIND, -0.03, 's'), (BA_HIT, BA_LIFT, 'i'), (BA_HOLD, BA_LIFT * 0.7, 'o')], f),
+                                fwd=bc([(BA_WIND, -0.05, 's'), (BA_HIT, BA_FWD, 'i'), (BA_HOLD, BA_FWD * 0.7, 'o')], f), pitch=pitch)
+    prev = -(NOSE + pitch)
+    for i, nm in enumerate(TAILB):
+        r = BREST[i]
+        a = curve([(0, r, 's'), (BA_WIND, BWIND[i], 's'), (BA_HIT, BSTRIKE[i], 'i'), (BA_HOLD, BSTRIKE[i] + (2 if i < 5 else -3), 'o'),
+                   (19, (r + BWIND[i]) / 2, 's'), (BATTACK_FRAMES, r, 's')], f - (0.12 * i if f < BA_HIT else 0))
+        fk[nm] = (Ry(-d((a - REST_A[i]) - prev)),)
+        prev = a - REST_A[i]
+    scales['sting'] = 1 + bc([(6.2, 0.0, 's'), (BA_HIT, STRETCH, 'i'), (BA_HOLD, STRETCH * 0.8, 's'), (16.5, 0.0, 's')], f)
+    earth(fk, scales, 1.0 + bc([(BA_HIT, 0.05, 'i'), (12, 0.02, 'o')], f), 1.0 + bc([(BA_WIND, -0.06, 's'), (BA_HIT + 0.5, 0.28, 'i'), (13, 0.06, 'o')], f))
     for i, nm in enumerate(CLODS):
-        clod_pose(fk, scales, nm, f, BA_HIT - 0.5 + i if i in (0, 3) else -99, 8, CLOD_FROM[i], apex=0.32)
+        clod_pose(fk, scales, nm, f, BA_HIT - 0.5 + i if i in (0, 3) else -99, 8, CLOD_FROM[i], apex=0.36)
     return fk, foot, scales
 
 def burrowed_leave(f):
-    """From the burrowed pose: the mound heaves and bursts, the scorpion pushes itself up with churning legs,
-    shakes the earth off while the soil spreads flat and vanishes, and settles exactly into the rest pose."""
+    """From the burrowed pose: the heap heaves and bursts, the scorpion pushes itself up with churning legs and
+    shakes while the earth is thrown off in two rounds of clods and the rest crumbles into the ground under it
+    (`sink_pose`: no frame in which a visible heap vanishes); it settles exactly into the rest pose."""
     u = curve([(3, 1, 's'), (17, 0, 's')], f)
     churn = curve([(1, 0, 's'), (5, 1, 's'), (15, 1, 's'), (22, 0, 's')], f)
     shake = curve([(8, 0, 's'), (13, 1, 's'), (19, 1, 's'), (26, 0, 's')], f)
     lift = curve([(0, 0, 's'), (3, 0.05, 's'), (17, 0.08, 's'), (24, -0.015, 's'), (LEAVE_FRAMES, 0, 's')], f)
     fk, foot, scales = burrowed(u, churn, 2 * pi * f / 6, lift, yaw=5.0 * shake * sin(2 * pi * f / 4),
                                 curl=curve([(0, 0, 's'), (10, 5, 's'), (20, -3, 's'), (LEAVE_FRAMES, 0, 's')], f))
-    g = curve([(0, 1, 's'), (3, 1.08, 's'), (16, 1.2, 's')], f)
-    earth(fk, scales, g if f < 17 else 0.0, curve([(0, 1, 's'), (3, 1.3, 's'), (16, 0.03, 's')], f))
+    if f < LEAVE_SINK[0]:
+        earth(fk, scales, 1.0, curve([(0, 1, 's'), (2.5, 1.25, 's'), (LEAVE_SINK[0], 1, 's')], f))
+    else:
+        sink_pose(fk, scales, 'mound', curve([(LEAVE_SINK[0], 0, 's'), (LEAVE_SINK[1], 1, 's')], f))
     for i, nm in enumerate(CLODS):
-        clod_pose(fk, scales, nm, f, 2 + 1.5 * i, 9, CLOD_FROM[i], apex=0.7 - 0.1 * (i % 2))
+        first, again = 2 + 1.5 * i, 12.5 + 1.5 * i
+        if f < again:
+            clod_pose(fk, scales, nm, f, first, 9, CLOD_FROM[i], apex=0.7 - 0.1 * (i % 2))
+        else:
+            clod_pose(fk, scales, nm, f, again, 8, CLOD_FROM[(i + 2) % 4] + V((0, 0, 0.25)), apex=0.45 + 0.1 * (i % 2))
     return fk, foot, scales
 
+LEAVE_SINK = (6.0, 22.0)   # frames over which the heap crumbles into the ground
+
 BFX = dict(clip='BurrowedAttack', color=FXC,
-           trails=[dict(seg=lambda f: (V((1.35 + SPIKE_DX * NSPIKE * max(0.0, min(1.0, (f - BA_HIT - 1) / (SPIKE_DT * NSPIKE))), -0.075, 0.015)),
-                                       V((1.35 + SPIKE_DX * NSPIKE * max(0.0, min(1.0, (f - BA_HIT - 1) / (SPIKE_DT * NSPIKE))), 0.075, 0.015))),
+           trails=[dict(seg=lambda f: (V((BHIT.x + SPIKE_DX * NSPIKE * max(0.0, min(1.0, (f - BA_HIT - 1) / (SPIKE_DT * NSPIKE))), -0.075, 0.015)),
+                                       V((BHIT.x + SPIKE_DX * NSPIKE * max(0.0, min(1.0, (f - BA_HIT - 1) / (SPIKE_DT * NSPIKE))), 0.075, 0.015))),
                         window=(BA_HIT + 1.0, BA_HIT + 1.0 + SPIKE_DT * NSPIKE), reach=1.0, fade=6.0, sparks=0.05)]
-           + [spike(i, p, x0=1.50, t0=BA_HIT + 1.5) for i in range(NSPIKE) for p in (0, 1)])
+           + [spike(i, p, x0=BHIT.x + 0.15, t0=BA_HIT + 1.5) for i in range(NSPIKE) for p in (0, 1)])
 
 UNIT = dict(
     slug='burrow_scorpion',

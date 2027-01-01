@@ -304,50 +304,11 @@ EARTH = (6, 7, 8)
 MOUND_C, MOUND_R, MOUND_H = V((0.08, 0, 0)), (1.36, 1.08), 0.62
 CLODS = ['clod1', 'clod2', 'clod3']
 
-def heap(b, name, c, rx, ry, h, mats, seed=1, lumps=9, k=1.0):
-    """A rough heap of loose earth on its own bone `name` (head 0.04 below the ground point c): a jagged dome of
-    radii rx (along X), ry and height h, in patches of the three earth colours, with
-    half-sunk clumps on it. World units; k rescales for a Builder that scales its vertices. mats = material
-    indices (earth, light, dark). 162 + 17 per clump vertices."""
-    import random
-    rng = random.Random(seed)
-    c = V(c)
-    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
-    prof = [(0.0, 1.00), (0.12, 0.95), (0.30, 0.86), (0.50, 0.74), (0.68, 0.58), (0.83, 0.40), (0.94, 0.22), (1.0, 0.07)]
-    ph = [rng.uniform(0, 6.28) for _ in range(4)]
-
-    def noise(t, th, q):
-        x = sin(th * 12.9898 + t * 78.233 + q + ph[3]) * 43758.5453
-        return x - int(x) if x >= 0 else x - int(x) + 1
-
-    def lump(t, th):   # broad lobes plus a jag at every vertex
-        return 1 + (0.08 * sin(2 * th + ph[0]) + 0.08 * sin(3 * th + ph[1] + 4 * t) + 0.07 * sin(5 * th + ph[2] - 7 * t)
-                    + 0.22 * (noise(t, th, 0.0) - 0.5) * (0.35 + t))
-
-    def patch(t, th):
-        x = noise(round(t * 9) / 9, round(th * 3.2) / 3.2, 1.7)
-        return mats[1] if x > 0.88 else mats[2] if x < 0.06 else mats[0]
-    b.tube([(c + V((0, 0, -0.03 + (h + 0.03) * t))) * k for t, _ in prof], [(ry * r * k, rx * r * k) for _, r in prof],
-           name, (0.3, 0.2, 0.1), n=20, up=(1, 0, 0), mat=patch, mod=lump, capk=0.03)
-
-    def height(r):
-        for (t0, r0), (t1, r1) in zip(prof, prof[1:]):
-            if r1 <= r <= r0:
-                return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
-        return h
-    for i in range(lumps):
-        a = 2 * pi * (i * 0.382 + rng.uniform(-0.06, 0.06))
-        r = (0.35, 0.62, 0.85, 1.0)[i % 4] + rng.uniform(-0.07, 0.07)
-        s = rng.uniform(0.08, 0.15) * (rx + ry) / 2.4 * (0.75 if r > 0.9 else 1.0)
-        p = c + V((rx * r * cos(a), ry * r * sin(a), height(min(r, 1.0)) + s * 0.2))
-        ax = V((cos(a + rng.uniform(0.5, 2.5)), sin(a + 1.0), rng.uniform(-0.4, 0.4))).normalized()
-        b.blob(p * k, ax * s * 1.25 * k, s * k, s * 0.7 * k, name, (0.4, 0.3, 0.2), n=5, k=3, mat=mats[2 if i % 3 == 2 else 1], e=2.8)
-
 def build_burrow(b):
     """The heap the mantis lies under and three clods it throws up, on bones of their own (hidden outside the mode)."""
     with extras(b):
-        heap(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=3)
-        clods(b, CLODS, MOUND_C, 1.05, 0.09, EARTH[:2])
+        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=3, rough=1.0, lumps=13, pebbles=10)
+        clods(b, CLODS, MOUND_C, 1.05, 0.09, EARTH, rough=1.0)
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 20, 24
@@ -392,7 +353,8 @@ def attack(f):
     d = radians
 
     def c(keys, lag=0.0):
-        return curve([(0, 0, 's')] + keys + [(ATTACK_FRAMES, 0, 's')], f - lag)
+        # the lag runs out over the last six frames, so every part ends exactly in the rest pose
+        return curve([(0, 0, 's')] + keys + [(ATTACK_FRAMES, 0, 's')], f - lag * min(1.0, (ATTACK_FRAMES - f) / 6))
     pitch = c([(6, -9, 's'), (10, 6, 'i'), (13, 5, 'o')])
     fk = {
         'body': (Ry(d(pitch)), (c([(6, -0.12, 's'), (10, 0.24, 'i'), (13, 0.20, 'o')]), 0,
@@ -456,8 +418,8 @@ def burrowed(u, churn=0.0, w=0.0, lift=0.0, yaw=0.0, pitch=0.0, fwd=0.0, arms=No
     ant = fn(side, joint) -> extra rotation of an antenna joint."""
     d = radians
     fk = {'body': (Rz(d(yaw)) @ Ry(d(pitch)), (fwd - BACK * u, 0, lift - SINK * u)),
-          'abd1': (Ry(-d(27.0 * u)) @ Rz(d(5.0 * churn * sin(w))),),
-          'abd2': (Ry(-d(10.0 * u)) @ Rz(d(7.0 * churn * sin(w - 0.8))),),
+          'abd1': (Ry(-d(32.0 * u)) @ Rz(d(5.0 * churn * sin(w))),),
+          'abd2': (Ry(-d(14.0 * u)) @ Rz(d(7.0 * churn * sin(w - 0.8))),),
           'neck': (Ry(d(NECK * u)),),
           'head': (Ry(d(HEAD * u + head)),)}
     for s, sfx in ((1, '.L'), (-1, '.R')):
@@ -540,15 +502,17 @@ def burrowed_attack(f):
 
 def burrowed_leave(f):
     """From the mode pose: the heap heaves and bursts, the mantis pushes itself up with churning legs while the
-    scythes swing down, shakes the earth off as it spreads flat and vanishes, and settles into the rest pose."""
+    scythes swing down, shakes the earth off as the heap crumbles into the ground, and settles into the rest pose."""
     u = curve([(3, 1, 's'), (18, 0, 's')], f)
     churn = curve([(1, 0, 's'), (5, 1, 's'), (15, 1, 's'), (22, 0, 's')], f)
     shake = curve([(8, 0, 's'), (13, 1, 's'), (19, 1, 's'), (26, 0, 's')], f)
     lift = curve([(0, 0, 's'), (3, 0.06, 's'), (18, 0.08, 's'), (24, -0.02, 's'), (LEAVE_FRAMES, 0, 's')], f)
     fk, foot, scales = burrowed(u, churn, 2 * pi * f / 6, lift, yaw=5.0 * shake * sin(2 * pi * f / 4),
                                 pitch=curve([(0, 0, 's'), (8, -4, 's'), (20, 2, 's'), (LEAVE_FRAMES, 0, 's')], f))
-    g = curve([(0, 1, 's'), (3, 1.06, 's'), (17, 1.18, 's')], f)
-    earth(fk, scales, g if f < 18 else 0.0, curve([(0, 1, 's'), (3, 1.25, 's'), (17, 0.03, 's')], f))
+    if f < 6:      # the heap heaves, then crumbles into the ground under the unit: no frame in which a heap vanishes
+        earth(fk, scales, 1.0, curve([(0, 1, 's'), (2.5, 1.25, 's'), (6, 1, 's')], f))
+    else:
+        sink_pose(fk, scales, 'mound', curve([(6, 0, 's'), (22, 1, 's')], f))
     for i, nm in enumerate(CLODS):
         clod_pose(fk, scales, nm, f, 2 + 2.0 * i, 9, CLOD_FROM[i], apex=0.9 - 0.12 * (i % 2))
     return fk, foot, scales

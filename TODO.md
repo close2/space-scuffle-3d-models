@@ -342,3 +342,12 @@ Leftovers of the trial, for the improvement round:
   is a plain box; the mech's shutter appears only in the last frames of the barrel's travel; the interceptor's
   empty launch tubes and pylons remain (painted wing mesh); the bastion's cannon appears near full size within a
   few frames.
+- U2, done: burrow heaps, first version. `clipkit.mound(..., rough=1.0, lumps=13, pebbles=10)` and
+  `clods(..., rough=1.0)` build a ragged base with angular clods; `sink_pose` lets the heap crumble into the ground
+  in `BurrowedLeave` (no pop). On `burrow_scorpion` (tail rears and stabs in `BurrowedAttack`), `razor_mantis`
+  (abdomen tip hidden), `stag_behemoth`, `volatile_tick`; their old `Attack` clips end in rest. Recipe: mound and
+  clods with `rough=1.0` in `build_burrow`; in `burrowed_leave` `earth(...)` for f < 6, then
+  `sink_pose(fk, scales, 'mound', curve([(6, 0, 's'), (22, 1, 's')], f))`; re-render all `Burrowed*`, five clips
+  take about 100 minutes, so two commands. Leftovers: on the large heaps (mantis, behemoth) the base is a flat
+  plain brown disc with a 12-sided outline and few dark clods, far from the artwork's lumpy cone; more of the
+  behemoth's rear plates stand out. A second heap version (U9) comes before the other burrowers adopt it.
