@@ -3,6 +3,7 @@ and ricochet. Run: ../kit/unit.sh vampire_bat_fiend nopaint stills quick"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 
 # ------------------------------------------------------------------ colours and materials
@@ -567,6 +568,45 @@ def fly(f):
         fk['foot' + sfx] = (Ry(d(8 + 8 * sin(w - 2.5 - o))),)
     return fk, planted, {}
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hovering in place, from and to the rest pose: three wing beats, each sweeping the wings back and up and
+    forward again with forearm and fingers lagging, the body rising on each forward stroke, straightening a little
+    and drifting up and down once; the head looks to one side and back, the tail swings wide, cloth, arms and legs
+    dangle and sway. One small gesture: the jaws open in a snarl and the ears flatten (frames 18-32)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    b3 = 3 * w
+    up = 0.5 - 0.5 * cos(w)
+    oc = lambda x, ph: cos(x - ph) - cos(ph)          # like osc(): 0 at x = 0
+    snarl = curve([(0, 0, 's'), (18, 0, 's'), (22, 1, 's'), (27, 0.8, 's'), (32, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'pelvis': (Ry(-d(5) * up + d(2.5) * osc(b3, 0.3)) @ Rx(d(3) * sin(w)), (0, 0, 0.07 * sin(w) - 0.08 * oc(b3, 0.55))),
+        'chest': (Ry(-d(2.5) * oc(b3, 0.2)),),
+        'neck': (Rz(d(5) * sin(w)) @ Ry(d(2.5) * oc(b3, 0.6)),),
+        'head': (Rz(d(13) * osc(w, 0.4)) @ Ry(d(3.0) * oc(b3, 1.0) - d(6) * snarl),),
+        'jaw': (Ry(d(3.0) * osc(b3, 0.8) + d(20) * snarl),),
+        'cloth': (Ry(d(10) * osc(b3, 1.6) + d(6) * osc(w, 1.0)),),
+        'clothB': (Ry(d(10) * osc(b3, 1.9) + d(5) * osc(w, 1.4)),),
+    }
+    for i, n in enumerate(TAILN):
+        fk[n] = (Ry(d(4.5 * osc(b3, 1.0 + 0.7 * i))) @ Rz(d((5 + 2 * i) * osc(w, 0.5 + 0.6 * i))),)
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.5
+        fk['warm' + sfx] = (fw(s, 17 * oc(b3, 0.0)) @ Rx(s * d(8 * oc(b3, 0.4))),)
+        fk['wfore' + sfx] = (fw(s, 12 * oc(b3, 0.85)),)
+        for i in range(4):
+            fk['wf%d%s' % (i + 1, sfx)] = (fw(s, (10 + 2 * i) * oc(b3, 1.6 + 0.12 * i)),)
+        fk['ear' + sfx] = (Ry(d(7 * osc(b3, 1.2) + 20 * snarl)) @ Rx(s * d(8 * snarl)),)
+        fk['uarm' + sfx] = (Rx(s * d(4 * oc(b3, 0.8))) @ Ry(d(5 * osc(b3, 0.9 + o) + 7 * osc(w, 0.8))),)
+        fk['farm' + sfx] = (Ry(d(7 * osc(b3, 1.5 + o) - 10 * snarl)),)
+        fk['hand' + sfx] = (Ry(d(9 * osc(b3, 2.2 + o))),)
+        fk['thigh' + sfx] = (Ry(d(6 * osc(b3, 1.1 + o) + 6 * osc(w, 1.2))),)
+        fk['shin' + sfx] = (Ry(d(8 * osc(b3, 1.8 + o))),)
+        fk['foot' + sfx] = (Ry(d(9 * osc(b3, 2.5 + o))),)
+    return fk, planted, {'hand.L': 1.0, 'hand.R': 1.0}
+
 FIRE = 10.5     # pose frame at which the fangs leave the mouth
 
 def attack(f):
@@ -689,7 +729,8 @@ UNIT = dict(
     legs=[],
     frame=((0.0, 0.0, 1.88), 2.9),
     clips={'Walk': dict(frames=NF, pose=fly, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=FXC, trails=trails()),
 )
 run(UNIT, __file__)

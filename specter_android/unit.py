@@ -5,6 +5,7 @@ import sys, os, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import unitkit
 from unitkit import *
+from clipkit import *
 
 BLUE = L(0.21, 0.35, 0.57); BLUE_L = L(0.31, 0.46, 0.67); BLUE_D = L(0.13, 0.21, 0.37)
 GREY = L(0.23, 0.24, 0.26); GREY_L = L(0.44, 0.46, 0.48); GREY_D = L(0.11, 0.11, 0.12)
@@ -523,6 +524,30 @@ def walk(f):
     hold(fk, G)
     return fk, (lambda lg: step(lg, phi, STRIDE, DUTY, swing_out=0.015)), {}
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Standing guard, from and to the rest pose: the weight shifts onto one leg and back while the chest breathes
+    twice, the head scans to one side and then to the other, and the rifle, still in both hands, dips and lifts its
+    muzzle. One small gesture: the head tilts as it checks the scope side (frames 26-40). The feet stay planted."""
+    d = radians
+    w = 2 * pi * f / IDLE_FRAMES
+    br = 0.5 - 0.5 * cos(2 * w)
+    tilt = curve([(0, 0, 's'), (26, 0, 's'), (31, 1, 's'), (35, 1, 's'), (40, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'pelvis': (Rz(d(5) * sin(w)) @ Rx(d(3) * sin(w)), (0, 0.055 * sin(w), -0.03 * br - 0.02 * (0.5 - 0.5 * cos(w)))),
+        'waist': (Rx(-d(3) * sin(w)) @ Ry(-d(2) * br),),
+        'chest': (Rz(d(5) * osc(w, 0.6)) @ Ry(-d(3.5) * br),),
+        'head': (Rz(d(24) * osc(w, 0.5)) @ Rx(d(9) * tilt) @ Ry(d(3) * br),),
+    }
+    Mc = body(fk)
+    p = Mc @ R0
+    G = T4(p) @ Rz(d(4) * osc(w, 1.1)) @ Ry(d(7) * osc(w, 0.9) + d(2) * br) @ T4(-p) @ Mc
+    hold(fk, G)
+    fk['barrel'] = (Ry(0.0),)
+    return fk, planted, {}
+
 FIRE = 10                                          # pose frame of the shot
 AIM_P, AIM_D = V((0.40, -0.30, 2.37)), V((1, 0, 0))   # the shouldered rifle: level, pointing forward
 AIM_ROLL = 0.0
@@ -591,7 +616,8 @@ UNIT = dict(
     limb_bones=('pauld', 'uarm', 'farm', 'hand', 'rifle', 'barrel', 'thigh', 'shin', 'foot'),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=FXC, trails=trails()),
 )
 run(UNIT, __file__)

@@ -5,6 +5,7 @@ a ribbed waist and an egg-shaped plated hull with shoulder domes, swept fins and
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 
 SILVER = L(0.88, 0.89, 0.93); SILVER_L = L(0.98, 0.98, 1.0); SILVER_D = L(0.62, 0.65, 0.73)
 PURPLE = L(0.56, 0.34, 0.76); PURPLE_D = L(0.36, 0.22, 0.52); PURPLE_L = L(0.70, 0.50, 0.88)
@@ -287,6 +288,35 @@ def walk(f):
         fk['gun' + sfx] = (Ry(radians(-2.2) * sin(3 * w - 1.9 + o)),)
     return fk, (lambda lg: step(lg, phi, STRIDE, DUTY)), {}
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """A restless scout, from and to the rest pose: the pelvis dips twice and shifts over the three planted feet,
+    the hull looks quickly to the left, holds, swings to the right, holds and comes back, with the guns following
+    late and the crest and fins swaying after each turn. One small gesture: on the second look the hull cranes up
+    and the fins prick (frames 24-38)."""
+    d = radians
+    w = 2 * pi * f / IDLE_FRAMES
+    br = 0.5 - 0.5 * cos(2 * w)
+    look = lambda g: curve([(0, 0, 's'), (4, 0, 's'), (10, 1, 's'), (19, 1, 's'), (27, -1, 's'), (37, -1, 's'), (44, 0, 's'),
+                            (IDLE_FRAMES, 0, 's')], g)
+    lk, late = look(f), look(max(0.0, f - 2.5))
+    crane = curve([(0, 0, 's'), (24, 0, 's'), (29, 1, 's'), (34, 1, 's'), (39, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'pelvis': (Rx(d(2.5) * lk) @ Ry(d(1.5) * osc(2 * w, 0.4)), (0.02 * osc(2 * w, 1.0), 0.05 * lk, -0.05 * br + 0.03 * crane)),
+        'hull': (Rz(d(17) * lk) @ Rx(-d(3) * lk) @ Ry(d(2.5) * osc(2 * w, 0.6) - d(6) * crane), (0, 0, 0.02 * osc(2 * w, 0.9))),
+        'crest': (Ry(d(5) * osc(2 * w, 1.6) - d(12) * crane),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 2.1
+        fk['shoulder' + sfx] = (Rx(s * d(2.5) * osc(2 * w, 1.0 + o)),)
+        fk['fin' + sfx] = (Ry(d(5 * osc(2 * w, 1.8 + o) - 14 * crane)) @ Rz(s * d(3 * osc(2 * w, 2.2 + o) + 9 * crane)),)
+        fk['arm' + sfx] = (Rz(d(7) * (late - lk)) @ Ry(d(4) * osc(2 * w, 1.2 + o)),)
+        fk['gun' + sfx] = (Ry(d(5) * osc(w, 0.9 + o) + d(5) * crane),)
+        fk['barrel' + sfx] = (Ry(0.0),)
+    return fk, planted, {}
+
 FIRE = {'.L': 6.0, '.R': 10.0}   # pose frame at which each gun fires
 
 def attack(f):
@@ -359,7 +389,8 @@ UNIT = dict(
     limb_bones=('thigh', 'shin', 'toe', 'arm', 'gun', 'barrel'),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=VIOLET, trails=fx_trails()),
 )
 # the muzzle fans and bolt ribbons stack more transparent layers than Cycles' default of 8 (they rendered black edge-on)

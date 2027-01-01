@@ -6,6 +6,7 @@ disruptor cannon on each side."""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 
 SILVER = L(0.86, 0.87, 0.91); SILVER_L = L(0.97, 0.97, 1.0); SILVER_D = L(0.60, 0.63, 0.71)
 PURPLE = L(0.52, 0.30, 0.72); PURPLE_D = L(0.34, 0.20, 0.50); PURPLE_L = L(0.68, 0.48, 0.86)
@@ -339,6 +340,33 @@ def walk(f):
         fk['gun' + sfx] = (Ry(radians(2.2) * sin(4 * w - 1.6 + o * 0.5)),)
     return fk, (lambda lg: step(lg, phi, STRIDE, DUTY)), {}
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Standing its ground, from and to the rest pose: the chassis shifts slowly from side to side over the four
+    planted feet and sinks and rises twice, the hull turns to one side and the other and rocks, the crystal dome
+    rides up and down and swells with each breath, and the two cannons track up and down out of step. One small
+    gesture: the hull dips its nose and the cannons lift as if sighting (frames 18-34)."""
+    d = radians
+    w = 2 * pi * f / IDLE_FRAMES
+    br = 0.5 - 0.5 * cos(2 * w)
+    sight = curve([(0, 0, 's'), (18, 0, 's'), (23, 1, 's'), (28, 0.8, 's'), (34, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'pelvis': (Rx(d(3.0) * sin(w)) @ Ry(d(1.5) * osc(2 * w, 0.4)), (0.02 * osc(2 * w, 1.0), 0.06 * sin(w), -0.055 * br)),
+        'hull': (Rz(d(9) * osc(w, 0.5)) @ Rx(-d(2.0) * sin(w)) @ Ry(d(2.5) * osc(2 * w, 0.7) + d(4) * sight),
+                 (0, 0, 0.02 * osc(2 * w, 0.8))),
+        'dome': (Ry(0.0), (0, 0, 0.03 * osc(2 * w, 1.4))),
+    }
+    dm = 1 + 0.05 * br
+    scales = {'dome': (dm, dm, dm)}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else pi / 2
+        fk['mount' + sfx] = (Rx(s * d(3) * osc(2 * w, 0.8 + o)),)
+        fk['gun' + sfx] = (Ry(d(6) * osc(w, 0.9 + 2 * o) - d(9) * sight),)
+        fk['barrel' + sfx] = (Ry(0.0),)
+    return fk, planted, scales
+
 FIRE = {'.L': 6.0, '.R': 10.0}   # pose frame at which each cannon fires
 
 def attack(f):
@@ -412,7 +440,8 @@ UNIT = dict(
     limb_bones=('thigh', 'shin', 'foot', 'mount', 'gun', 'barrel'),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=VIOLET, trails=fx_trails()),
 )
 # the muzzle fans and bolt ribbons stack more transparent layers than Cycles' default of 8 (they rendered black edge-on)

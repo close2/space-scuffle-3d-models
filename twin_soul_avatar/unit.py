@@ -7,6 +7,7 @@ from math import exp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import unitkit as K
 from unitkit import *
+from clipkit import *
 
 # ------------------------------------------------------------------ framing and bloom
 FRAME = ((0.0, 0.0, 1.86), 2.66)     # flame tips to toes fill the side still; nothing is cut off in the game still
@@ -639,6 +640,48 @@ def walk(f):
     shards(fk, w, lag=0.4)
     return fk, planted, sc
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hovering in place, from and to the rest pose: the figure rises and sinks once and leans a little, the two-faced
+    head turns slowly to one side and the other, the legs dangle and swing out of step, the arms drift and the
+    pauldrons breathe; the flames sway and flicker and the shards bob and turn. One small gesture: both arms open
+    outward and the shards are drawn out with them, then settle (frames 14-36)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    g = curve([(0, 0, 's'), (14, 0, 's'), (22, 1, 's'), (27, 0.85, 's'), (36, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'hips': (Ry(d(2.0) * osc(w, 0.6)) @ Rx(d(2.5) * sin(w)), (0, 0, 0.09 * sin(w))),
+        'chest': (Ry(d(1.5) * osc(w, -0.4) - d(3) * g) @ Rz(d(4) * sin(w)),),
+        'neck': (Rz(d(5) * sin(w)),),
+        'head': (Rz(d(12) * osc(w, 0.5)) @ Ry(d(2.0) * osc(w, 2.0) - d(3) * g),),
+    }
+    sc = {}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        ph = 0.0 if s > 0 else pi
+        fk['thigh' + sfx] = (Ry(d(6 * osc(w, -ph))),)
+        fk['shin' + sfx] = (Ry(d(8 * osc(w, 0.9 - ph))),)
+        fk['foot' + sfx] = (Ry(d(7 * osc(w, 1.6 - ph))),)
+        fk['pauld' + sfx] = (Rx(s * d(4 * osc(w, -0.8) + 6 * g)), (0, s * 0.02 * osc(w, -0.8), 0.035 * osc(w, -0.8) + 0.03 * g))
+        fk['uarm' + sfx] = (Ry(d(5 * osc(w, -ph - 0.5))) @ Rx(s * d(4 * osc(w, -1.0) + 14 * g)),)
+        fk['farm' + sfx] = (Ry(d(6 * osc(w, 0.4 - ph) - 12 * g)),)
+        fk['hand' + sfx] = (Ry(d(7 * osc(w, 1.2 - ph))) @ Rx(s * d(10 * g)),)
+        sc['farm' + sfx] = 1.0
+        p2 = 0.9 * s
+        fk['shardA' + sfx] = (Rx(s * d(8 * osc(w, -p2) - 8 * g)) @ Ry(d(6 * osc(2 * w, -p2))),
+                              (0, s * 0.08 * g, 0.05 * osc(w, -1.0 - p2) + 0.05 * g))
+        fk['shardB' + sfx] = (Rz(s * d(16 * osc(w, -p2))) @ Rx(s * d(7 * sin(2 * w))),
+                              (0.03 * osc(w, 1.0), s * 0.12 * g, 0.07 * osc(w, -2.2 - p2)))
+        fk['shardC' + sfx] = (Rz(s * d(18 * osc(w, 0.7 - p2))) @ Ry(d(8 * osc(2 * w, -p2))),
+                              (0.04 * osc(w, 1.6), s * 0.10 * g, 0.07 * osc(w, 0.5 - p2)))
+    for ch, ph, m, n in (('hair', 0.0, 1.0, 2), ('hairb', 2.1, -0.85, 3)):       # flicker(), but zero at f = 0
+        fk[ch + '1'] = (Ry(d(5 * osc(3 * w, -ph))) @ Rx(d(m * 7 * osc(n * w, -ph))),)
+        fk[ch + '2'] = (Ry(d(8 * osc(3 * w, 1.2 - ph))) @ Rx(d(m * 12 * osc(n * w, 1.0 - ph))),)
+        fk[ch + '3'] = (Ry(d(12 * osc(3 * w, 2.4 - ph))) @ Rx(d(m * 18 * osc(n * w, 2.0 - ph))),)
+        sc[ch + '2'] = 1 + 0.08 * osc(3 * w, -ph - 1.0) + 0.12 * g
+        sc[ch + '3'] = 1 + 0.14 * osc(4 * w, -ph) + 0.2 * g
+    return fk, planted, sc
+
 WIND, FIRE = 8.0, 11.0   # pose frames: the arms are fully drawn back; the pulse leaves the gauntlets
 
 def attack(f):
@@ -757,7 +800,8 @@ UNIT = dict(
     limb_bones=('pauld', 'uarm', 'farm', 'hand', 'shard'),
     legs=[],
     clips={'Walk': dict(frames=WALK_FRAMES, pose=walk, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=FX,
 )
 run(UNIT, __file__)

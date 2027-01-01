@@ -6,6 +6,7 @@ two heat-lance cannons hanging under the pauldrons. The attack sweeps both lance
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 
 SLUG = 'tripod_annihilator'
 SILVER = L(0.74, 0.76, 0.81); SILVER_L = L(0.86, 0.87, 0.91); SILVER_D = L(0.52, 0.55, 0.63)
@@ -312,6 +313,33 @@ def walk(f):
         fk['gun' + sfx] = (Ry(radians(-3.0) * sin(3 * w - 1.9 + o)),)
     return fk, (lambda lg: step(lg, phi, STRIDE, DUTY)), {}
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Standing watch, from and to the rest pose: the pelvis circles slowly over the three planted feet and sinks and
+    rises twice, the head turns to one side and then the other and nods, the crest and fins sway after it and the
+    two lances track up and down out of step. One small gesture: both fins flare up and settle (frames 18-34)."""
+    d = radians
+    w = 2 * pi * f / IDLE_FRAMES
+    br = 0.5 - 0.5 * cos(2 * w)
+    flare = curve([(0, 0, 's'), (18, 0, 's'), (23, 1, 's'), (27, 0.7, 's'), (34, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'pelvis': (Rx(d(2.5) * sin(w)) @ Ry(d(2.0) * (1 - cos(w))), (0.045 * (1 - cos(w)), 0.07 * sin(w), -0.07 * br)),
+        'hull': (Rz(d(13) * osc(w, 0.5)) @ Rx(-d(2.5) * sin(w)) @ Ry(d(3.5) * osc(2 * w, 0.6)), (0, 0, 0.025 * osc(2 * w, 0.9))),
+        'crest': (Ry(d(6) * osc(2 * w, 1.6) - d(10) * flare),),
+    }
+    scales = {}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 2.1
+        fk['shoulder' + sfx] = (Rx(s * d(3) * osc(2 * w, 1.0 + o)),)
+        fk['fin' + sfx] = (Ry(d(5 * osc(2 * w, 1.8 + o) - 15 * flare)) @ Rz(s * d(3 * osc(2 * w, 2.2 + o) + 10 * flare)),)
+        fk['arm' + sfx] = (Ry(d(4) * osc(w, 1.2 + o)),)
+        fk['gun' + sfx] = (Ry(d(8) * osc(w, 0.9 + o)),)
+        fk['barrel' + sfx] = (Ry(0.0),)
+        scales['barrel' + sfx] = 1.0
+    return fk, planted, scales
+
 SWEEP = radians(42)          # the beam's far end goes from this angle on the left to the same on the right
 REACH = 2.75                 # ... at this distance from the walker's centre
 F_ON, F_OFF = 7.0, 17.0      # pose frames between which the lances burn
@@ -413,7 +441,8 @@ UNIT = dict(
     limb_bones=('thigh', 'shin', 'toe', 'arm', 'gun', 'barrel'),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=VIOLET, trails=fx_trails()),
 )
 run(UNIT, __file__)

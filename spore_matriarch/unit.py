@@ -5,6 +5,7 @@ import sys, os
 from math import exp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 d = radians
@@ -460,6 +461,36 @@ def glide(f):
         fk['feel' + sfx] = (Ry(d(9 * sin(w - 1.6 + o))),)
     return fk, planted, {}
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hovering in place, from and to the rest pose: two slow wing waves run out along the wings, the body rising as
+    they press down and drifting up and down once, rolling a little; the tail swings in a wide slow S, the head looks
+    to one side and back, the mites swing under the wings and the larvae squirm. One small gesture: the feelers and
+    claws flick twice (frames 16-32)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    b2 = 2 * w
+    flick = curve([(0, 0, 's'), (16, 0, 's'), (19, 1, 's'), (22, -0.3, 's'), (25, 1, 's'), (28, -0.2, 's'), (32, 0, 's'),
+                   (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'body': (Ry(d(2.5) * osc(b2, -0.5)) @ Rx(d(3.5) * sin(w)), (0, 0, 0.06 * sin(w) - 0.07 * osc(b2, 0.5))),
+        'head': (Rz(d(12) * sin(w)) @ Ry(d(4) * osc(b2, 0.7)),),
+    }
+    for i in range(5):
+        fk['tail%d' % (i + 1)] = (Ry(d((2.5 + i) * osc(b2, 1.0 + 0.6 * i))) @ Rz(d((4 + 1.6 * i) * osc(w, 0.5 * i))),)
+    a = (13 * sin(b2), 10 * osc(b2, 0.9), 13 * osc(b2, 1.8))
+    flap(fk, a, (-7 * osc(b2, 0.4 - pi / 2), -9 * osc(b2, 1.3 - pi / 2), -10 * osc(b2, 2.2 - pi / 2)))
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.9
+        fk['mite' + sfx] = (fk['mite' + sfx][0] @ Ry(d(10 * osc(b2, 1.4 + o))),)
+        R, off = follow(fk['body'], V((LC.x, LC.y * s, LC.z)))
+        fk['larva' + sfx] = (R @ Rz(d(10 * osc(b2, -o))) @ Ry(d(7 * osc(w, -1.0 - o))), off)
+        fk['arm' + sfx] = (Ry(d(7 * osc(b2, 1.2 + o) - 14 * flick)),)
+        fk['claw' + sfx] = (Ry(d(9 * osc(b2, 2.0 + o) - 16 * flick)),)
+        fk['feel' + sfx] = (Ry(d(10 * osc(b2, 1.6 - o) + 18 * flick)) @ Rz(s * d(8 * flick)),)
+    return fk, planted, {'larva.L': 1.0, 'larva.R': 1.0}
+
 def attack(f):
     """Larva Fling: the beast rears nose-up with its wings raised and the larvae drawn back (0-7), beats the wings down
     and pitches forward as both larvae shoot out from under the belly (10), they tumble to the ground ahead (18) while
@@ -573,7 +604,8 @@ UNIT = dict(
     limb_bones=('wing', 'wr', 'mite'),
     legs=[],
     clips={'Walk': dict(frames=NF, pose=glide, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=FXG, trails=trails()),
 )
 run(UNIT, __file__)
