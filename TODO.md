@@ -36,8 +36,11 @@ Then buildings (section 2), then map objects (section 3; fix the three `mapkit` 
 
 **Owner decision of 2027-01-01 (side chat, checked in that thread):** "you are allowed to use flow for whatever you
 think is useful". Flow video is allowed; the other Flow rules stay (only through `kit/flow.sh`, one job at a time,
-three attempts, no credentials, stop when signed out or out of credits); `omni_api.py` stays off. `flow.sh` makes
-images only today. Planned trial, after batch U2: magenta spheres on the bone tips of `razor_mantis`, side view, as
+three attempts, no credentials, stop when signed out or out of credits). Second message the same day: "you are also
+allowed to use the paid model, but only if the free flow webpage doesn't provide the same feature": `omni_api.py`
+only for a feature the Flow page lacks altogether (not because the page is slow or failed), no budget named, so
+keep it small and tell the owner each time it was used and for what. Builders use neither video nor the paid route
+unless their task text says so. `flow.sh` makes images only today. Planned trial, after batch U2: magenta spheres on the bone tips of `razor_mantis`, side view, as
 Flow's first frame for an `Attack` video; track the dots for timing only and compare with the present clip.
 
 **Open decisions (the owner has not answered; do not wait for them):**
