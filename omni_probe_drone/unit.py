@@ -7,6 +7,7 @@ Run: ../kit/unit.sh omni_probe_drone nopaint stills clip=Walk clip=Attack fast""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import *
 
@@ -531,6 +532,33 @@ def cyan_bloom(path):
 
 unitkit.bloom = cyan_bloom
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hover loop from and to the rest pose: the ball bobs and turns its main lens left and then right, scanning,
+    with a small nod; the dish makes one full turn, the fins flap, the pods swing and puff their flames, the
+    antennas whip after the hull, the lens pushes out, and once per loop the utility box flips open and shut
+    (frames 26-40)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    Rb = Rz(d(26 * sin(w))) @ Ry(d(5 * sin(2 * w))) @ Rx(d(3 * osc(w, 0.8)))
+    R3 = Rb.to_3x3()
+    pop = curve([(0, 0, 's'), (26, 0, 's'), (30, 1, 'o'), (35, 1, 's'), (40, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    puff = 0.5 - 0.5 * cos(2 * w)
+    fk = {'body': (Rb, (0, 0, 0.09 * sin(w))),
+          'eye': (Matrix.Identity(4), R3 @ EYE_N * 0.035 * puff),
+          'dish': (about(R3 @ Z, w),),
+          'box': (about(R3 @ tang(BOX_AZ), d(-28 * pop)), R3 @ dirv(BOX_AZ, FIN_LAT) * 0.03 * pop)}
+    scales = {}
+    for i, az in FINS:
+        fk['fin%d' % i] = (about(R3 @ tang(az), d(11 * osc(2 * w, 0.9 * i))),)
+    for i in range(4):
+        ph = 1.57 * i
+        thrust(fk, scales, i, Rb, 7 * osc(w, ph), 0.06 * puff, 1 + 0.45 * puff + 0.10 * osc(4 * w, ph))
+    for j in range(4):
+        fk['ant%d' % j] = (Ry(d(11 * osc(2 * w, 1.0 + 1.3 * j))) @ Rx(d(6 * osc(w, 1.2 + j))),)
+    return fk, planted, scales
+
 UNIT = dict(
     slug=SLUG,
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/omni_probe_drone_idle.png',
@@ -541,7 +569,8 @@ UNIT = dict(
     limb_bones=('fin', 'pod', 'flame', 'ant', 'box'),
     legs=[],
     clips={'Walk': dict(frames=NF, pose=glide, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=FXC, trails=fx_trails()),
 )
 run(UNIT, __file__)

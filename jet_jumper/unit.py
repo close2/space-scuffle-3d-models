@@ -4,6 +4,7 @@ Run: ../kit/unit.sh jet_jumper stills clip=Walk clip=Attack"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 
 BLUE = L(0.26, 0.39, 0.61); BLUE_L = L(0.36, 0.49, 0.70); BLUE_D = L(0.16, 0.25, 0.42)
 GREY = L(0.24, 0.24, 0.25); GREY_L = L(0.46, 0.47, 0.48); GREY_D = L(0.12, 0.12, 0.13)
@@ -506,6 +507,34 @@ def cyan_bloom(path):
 import unitkit
 unitkit.bloom = cyan_bloom
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Standing loop from and to the rest pose: the weight shifts onto the left leg and back over the right, the
+    chest breathes, the head looks left and then right, the thruster pods and antennae flex, and once per loop the
+    left pistol is raised muzzle up beside the shoulder, looked at and lowered again (frames 8-32). The feet stay planted."""
+    w = 2 * pi * f / IDLE_FRAMES
+    sway, breath = sin(w), 0.5 - 0.5 * cos(2 * w)
+    look = curve([(0, 0, 's'), (13, 1, 's'), (23, 1, 's'), (34, -0.8, 's'), (40, -0.8, 's'), (IDLE_FRAMES, 0, 's')], f)
+    lift = curve([(0, 0, 's'), (8, 0, 's'), (15, 1, 'o'), (24, 1, 's'), (32, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'pelvis': (Rx(d(-3.0) * sway), (0, 0.06 * sway, -0.045 * breath)),
+        'waist': (Rx(d(2.0) * sway) @ Rz(d(5.0) * look),),
+        'chest': (Rx(d(2.0) * sway) @ Rz(d(7.0) * look) @ Ry(d(-3.0) * breath),),
+        'head': (Rz(d(24.0) * look) @ Ry(d(7.0) * lift),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        up = lift if s > 0 else 0.0
+        fk['pauld' + sfx] = (Ry(d(-10) * up + d(2.0) * osc(w, 0.8)),)
+        fk['uarm' + sfx] = (Ry(d(-8) * up + d(5.0) * osc(w, 0.8 + 0.5 * s)),)
+        fk['farm' + sfx] = (Ry(d(-118) * up + d(7.0) * osc(w, 1.5 + 0.5 * s)),)
+        fk['hand' + sfx] = (Ry(d(-12) * up * sin(2 * pi * (f - 8) / 12)),)
+        fk['pistol' + sfx] = (Ry(0.0), (0, 0, 0))
+        fk['pod' + sfx] = (Ry(d(7.0) * osc(2 * w, 0.7)) @ Rx(d(5.0) * s * breath),)
+        fk['ant' + sfx] = (Ry(d(12) * osc(2 * w, 1.3 + 0.5 * s)),)
+    return fk, planted, {}
+
 UNIT = dict(
     slug='jet_jumper',
     frame=((0.0, 0.0, 1.50), 2.35),
@@ -517,7 +546,8 @@ UNIT = dict(
     limb_bones=('thigh', 'shin', 'foot', 'pauld', 'uarm', 'farm', 'hand', 'pistol'),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk_cycle, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=FXC, trails=trails()),
 )
 run(UNIT, __file__)

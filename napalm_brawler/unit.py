@@ -5,6 +5,7 @@ Run: ../kit/unit.sh napalm_brawler stills clip=Walk clip=Attack"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import floor
 
@@ -517,6 +518,33 @@ def aim(cam, direction, target, scale):
 
 unitkit.aim = aim
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Standing loop from and to the rest pose: the weight shifts from leg to leg, the chest heaves, the trunk and
+    the head scan left and right with the projector following late, the folded wheels rock on their shoulders,
+    the tanks slosh, and once per loop the nozzle is pumped in and out twice (frames 26-44). Feet planted."""
+    w = 2 * pi * f / IDLE_FRAMES
+    d = radians
+    sway, breath = sin(w), 0.5 - 0.5 * cos(2 * w)
+    pump = curve([(0, 0, 's'), (26, 0, 's'), (30, -1, 's'), (33, 1, 'o'), (36, -0.7, 's'), (39, 0.7, 'o'), (44, 0, 's'),
+                  (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'pelvis': (Rx(d(-3.0) * sway), (0, 0.06 * sway, -0.045 * breath)),
+        'waist': (Rx(d(1.5) * sway) @ Rz(d(5.0) * sway),),
+        'chest': (Rx(d(1.5) * sway) @ Rz(d(8.0) * sway) @ Ry(d(-3.0) * breath),),
+        'head': (Rz(d(14.0) * osc(w, 0.4)),),
+        'gun': (Ry(d(4.0) * osc(w, 1.2) - d(3.0) * abs(pump)),),
+        'nozzle': (Ry(0.0), tuple(GD * 0.08 * pump)),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        ph = 0.0 if s > 0 else 0.9
+        fk['sh' + sfx] = (Ry(d(6.0) * osc(w, 1.0 + ph)),)
+        fk['wheel' + sfx] = (Ry(d(22.0) * osc(w, 1.7 + ph)),)
+        fk['tank' + sfx] = (Rx(d(2.5) * s * osc(2 * w, 0.9)) @ Ry(d(3.0) * osc(2 * w, 1.6 + ph)),)
+    return fk, planted, {}
+
 UNIT = dict(
     slug='napalm_brawler',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/napalm_brawler_idle.png',
@@ -527,7 +555,8 @@ UNIT = dict(
     limb_bones=('thigh', 'shin', 'foot', 'sh', 'wheel'),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=FIRE, trails=trails()),
 )
 run(UNIT, __file__)

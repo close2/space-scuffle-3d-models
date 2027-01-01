@@ -9,6 +9,7 @@ The Prismatic Beam leaves the two gun muzzles and meets on the ground. It flies:
 import sys, os, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import hypot, degrees
 from mathutils import Quaternion
@@ -553,6 +554,40 @@ def violet_bloom(path):
 
 unitkit.bloom = violet_bloom
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hover loop from and to the rest pose: the ship bobs and rocks in a figure of eight, the outer ring makes one
+    full turn and the inner one a full turn the other way, the crystal turns and bobs in its collar and pulses,
+    the four horns lift like petals one after the other with their blades swinging out and their gems flaring,
+    the guns nod in turn and the rear flames puff."""
+    w = 2 * pi * f / IDLE_FRAMES
+    d = radians
+    Rh = Rx(d(4.0) * sin(w)) @ Ry(d(3.0) * sin(2 * w))
+    R3 = Rh.to_3x3()
+    puff = 0.5 - 0.5 * cos(2 * w)
+    fk = {
+        'hull': (Rh, (0, 0, 0.10 * sin(w))),
+        'ring': (about(Rh, Rz(w)),),
+        'cage': (about(Rh, Rz(-w)),),
+        'crystal': (about(Rh, Rz(-w)), R3 @ V((0, 0, 0.06 * sin(2 * w)))),
+    }
+    scales = {'crystal': 1 + 0.07 * sin(2 * w)}
+    for i in range(4):
+        c = 8 + 10 * i
+        op = curve([(0, 0, 's'), (c - 7, 0, 's'), (c, 1, 's'), (c + 7, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+        blade_fk(fk, Rh, i, d(5.0) * op, d(18.0) * op)
+        scales['bgem.%d' % i] = 1 + 0.40 * op
+        scales['mgem.%d' % i] = 1 + 0.25 * puff
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 1.7
+        fk['flame' + sfx] = (about(Rh, Ry(d(4.0) * osc(2 * w, o))),)
+        fk['gun' + sfx] = (about(Rh, Ry(d(6.0) * s * sin(w))),)
+        scales['gun' + sfx] = 1.0
+        scales['flame' + sfx] = 1 + 0.70 * puff + 0.10 * osc(4 * w, o)
+    return fk, planted, scales
+
 UNIT = dict(
     slug='prismatic_saucer',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/prismatic_saucer_idle.png',
@@ -563,7 +598,8 @@ UNIT = dict(
     legs=[],
     frame=((0.05, 0.0, 1.8), 3.4),
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=3.0),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=L(0.68, 0.32, 0.98), trails=fx_trails()),
 )
 run(UNIT, __file__)

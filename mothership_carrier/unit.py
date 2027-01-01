@@ -9,6 +9,7 @@ bays; the Attack clip opens those bay doors and launches them. It flies: no legs
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import hypot, degrees, ceil
 
@@ -515,6 +516,33 @@ def warm_bloom(path):
 
 unitkit.bloom = warm_bloom
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hover loop from and to the rest pose: a slow heavy bob with the disc rocking in a figure of eight, the crown
+    making one full turn, a wave of light running round the rim crystals, the core pulsing, the thruster flames
+    trimming, and once per loop the two front bay doors drop and close again (frames 16-38). The drones stay parked."""
+    w = 2 * pi * f / IDLE_FRAMES
+    d = radians
+    Rh = Rx(d(4.0) * sin(w)) @ Ry(d(3.0) * sin(2 * w))
+    R3 = Rh.to_3x3()
+    doors = curve([(0, 0, 's'), (16, 0, 's'), (22, 1, 's'), (32, 1, 's'), (38, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    puff = 0.5 - 0.5 * cos(2 * w)
+    fk = {'hull': (Rh, (0, 0, 0.11 * sin(w))),
+          'crown': (about(Rh, Rz(w)),)}
+    fk.update(PARKED)
+    for sfx in ('.L', '.R'):
+        fk['door' + sfx] = (Matrix.Identity(4), R3 @ V((0, 0, -(DOOR_H + 0.02) * doors)))
+    scales = {'core': 1 + 0.30 * sin(2 * w)}
+    for i in range(NSEC):
+        scales['gem.%d' % i] = 1 + 0.20 * osc(2 * w, 2 * pi * i / NSEC)
+    for name, j, s in FLAMES:
+        o = 1.3 * j + (0.0 if s > 0 else 2.1)
+        fk[name] = (Ry(d(4.0) * osc(2 * w, o)), R3 @ V((-0.5 * FLAME_L * puff, 0, 0)))
+        scales[name] = 1 + 0.30 * puff + 0.08 * osc(4 * w, o)
+    return fk, planted, scales
+
 UNIT = dict(
     slug='mothership_carrier',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/mothership_carrier_idle.png',
@@ -525,7 +553,8 @@ UNIT = dict(
     legs=[],
     frame=((0, 0, ZC + 0.22), 2.75),
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=3.0),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=GOLDFX, trails=fx_trails()),
 )
 run(UNIT, __file__)

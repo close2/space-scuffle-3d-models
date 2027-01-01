@@ -9,6 +9,7 @@ anchoring low while the shards drop outward and the crystal feeds them a psionic
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import hypot, degrees
 
@@ -485,6 +486,37 @@ def violet_bloom(path):
 
 unitkit.bloom = violet_bloom
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hover loop from and to the rest pose: the ship bobs and rocks in a figure of eight, the lift turbines trim
+    with their fans making one full turn and their jets puffing, the fins and the crest fan slowly, the crystal
+    and the lens pulse; the shard ring swings a quarter turn to one side and back to the other while the shards
+    bob in opposite pairs and each turns once about its own axis."""
+    w = 2 * pi * f / IDLE_FRAMES
+    d = radians
+    Rh = Rx(d(4.0) * sin(w)) @ Ry(d(3.0) * sin(2 * w))
+    puff = 0.5 - 0.5 * cos(2 * w)
+    fk = {'hull': (Rh, (0, 0, 0.10 * sin(w))),
+          'crest': (Ry(d(6.0) * sin(2 * w)),),
+          'halo': (Rz(d(22.5) * sin(w)), (0, 0, 0.05 * osc(w, 0.9)))}
+    scales = {'crystal': 1 + 0.07 * sin(2 * w), 'lens': 1 + 0.35 * sin(2 * w)}
+    for i in range(NSH):
+        fk['shard.%d' % i] = (Rz(w), (0, 0, 0.14 * sin(w) * (1 if i % 2 == 0 else -1)))
+    for s, sfx in SIDES:
+        o = 0.0 if s > 0 else 1.7
+        Rp = Ry(d(7.0) * osc(w, 0.9 + o)) @ Rx(-s * d(5.0) * puff)
+        fk['pod' + sfx] = (Rp,)
+        fk['fan' + sfx] = (about(Rp @ Rh, Rz(s * w)),)
+        fk['jet' + sfx] = (Rz(0), tuple((Rp @ Rh).to_3x3() @ V((0, 0, -0.6 * JET_OUT * puff))))
+        fk['flame' + sfx] = (Ry(d(3.0) * osc(2 * w, o)), tuple(Rh.to_3x3() @ V((-0.4 * FLAME_OUT * puff, 0, 0))))
+        scales['jet' + sfx] = 1 + 0.30 * puff + 0.08 * osc(4 * w, o)
+        scales['flame' + sfx] = 1 + 0.40 * puff + 0.08 * osc(4 * w, o)
+        for i in range(3):
+            fk['fin.%d%s' % (i, sfx)] = (Rz(s * d(2.0 + 1.5 * i) * puff) @ Ry(d(4.0) * osc(2 * w, 0.9 * i + o)),)
+    return fk, planted, scales
+
 UNIT = dict(
     slug='phase_prism_saucer',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/phase_prism_saucer_idle.png',
@@ -496,7 +528,8 @@ UNIT = dict(
     limb_bones=('shard', 'pod', 'fan', 'jet'),   # painted from the full side view; the hull from a view without them
     frame=((0.0, 0, ZC - 0.10), 3.3),
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=3.0),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=FXV, trails=fx_trails()),
 )
 run(UNIT, __file__)

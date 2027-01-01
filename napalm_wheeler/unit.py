@@ -9,6 +9,7 @@ would differ from lug to lug and pop at every loop."""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import floor
 
@@ -577,6 +578,36 @@ def aim(cam, direction, target, scale):
 
 unitkit.aim = aim
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Standing loop from and to the rest pose, the engine running: the trike rocks a hand's width forward and back
+    on its wheels (they turn with it), the chassis nods and rolls on the suspension and shivers, fenders and tanks
+    rattle, the antennas whip, the emitter lifts and lowers, and once per loop the engine is revved: the nose
+    rears, everything shakes and the nozzle is pumped (frames 20-36)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    d = radians
+    rev = curve([(0, 0, 's'), (20, 0, 's'), (24, 1, 'o'), (30, 0.6, 's'), (36, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    buzz, buzz2 = sin(8 * w), sin(12 * w)
+    ang = d(11.0) * sin(w)
+    fk, scales = {}, {}
+    fk['root'] = (Ry(0.0), (RW * ang, 0, 0))
+    pitch = d(2.0) * sin(2 * w) - d(3.8) * rev + d(0.35 + 0.6 * rev) * buzz
+    hull_pose(fk, scales, pitch, (0.02 * sin(2 * w), 0, 0.025 * sin(2 * w) + 0.02 * rev + 0.006 * rev * buzz2),
+              roll=d(1.6) * sin(w) + d(0.5) * rev * buzz2)
+    fk['wheel.F'] = (Ry(ang),)
+    for s, sfx in SFX:
+        fk['wheel' + sfx] = (Ry(ang),)
+        fk['fender' + sfx] = (Ry(d(2.0) * osc(2 * w, 1.0 + 0.6 * s) + d(1.0 + 1.5 * rev) * buzz),)
+        fk['tank' + sfx] = (Rx(d(2.0) * s * osc(2 * w, 1.2)) @ Ry(d(2.5) * osc(2 * w, 1.6 + 0.4 * s) + d(1.5) * rev * buzz2),)
+    fk['gun'] = (Ry(-1.9 * pitch - d(8.0) * (0.5 - 0.5 * cos(w))),)
+    fk['nozzle'] = (Ry(0.0), (0.10 * rev * sin(2 * pi * (f - 20) / 8), 0, 0))
+    scales['nozzle'] = 1.0
+    for i in range(len(ANTS)):
+        fk['ant%d' % i] = (Ry(d(10) * osc(2 * w, 0.8 + 0.9 * i) + d(6.0) * rev * buzz2) @ Rx(d(6.0) * osc(w, 1.0 + 2 * i)),)
+    return fk, planted, scales
+
 UNIT = dict(
     slug='napalm_wheeler',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/napalm_wheeler_idle.png',
@@ -588,7 +619,8 @@ UNIT = dict(
     limb_bones=('wheel', 'fender', 'fork'),
     legs=[],
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=FIRE, trails=trails()),
 )
 run(UNIT, __file__)

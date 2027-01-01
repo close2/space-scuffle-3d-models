@@ -5,6 +5,7 @@ from math import exp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import unitkit as K
 from unitkit import *
+from clipkit import *
 
 # ------------------------------------------------------------------ a fifth paint view: the back
 # The kit paints from the side, top and front; a biped that turns in the game also shows its back.
@@ -471,6 +472,35 @@ def use_atlas(ob):
 
 K.bake_atlas, K.use_atlas = bake_atlas, use_atlas
 
+# ------------------------------------------------------------------ Idle
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Standing loop from and to the rest pose: the weight shifts from foot to foot, the chest breathes, the big
+    head turns left and right and nods, the right arm sways, and once per loop the left forearm is lifted half way, the hand
+    closes and its psi-blade flares and flickers before it is lowered again (frames 8-38). Feet planted."""
+    w = 2 * pi * f / IDLE_FRAMES
+    d = radians
+    sway, breath = sin(w), 0.5 - 0.5 * cos(2 * w)
+    flex = curve([(0, 0, 's'), (8, 0, 's'), (17, 1, 'o'), (28, 1, 's'), (38, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'pelvis': (Rx(d(-3.0) * sway), (0, 0.05 * sway, -0.04 * breath)),
+        'spine': (Rx(d(1.5) * sway) @ Rz(d(4.0) * sway),),
+        'chest': (Rx(d(1.5) * sway) @ Rz(d(5.0) * sway) @ Ry(d(-3.0) * breath),),
+        'neck': (Rz(d(7.0) * osc(w, 0.3)),),
+        'head': (Rz(d(13.0) * osc(w, 0.5)) @ Ry(d(5.0) * sin(2 * w)),),
+    }
+    scales = {}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        up = flex if s > 0 else 0.0
+        fk['shoulder' + sfx] = (Ry(d(-12) * up - d(3.0) * breath),)
+        fk['uarm' + sfx] = (Ry(d(-12) * up + d(5.0) * osc(w, 0.9 + 0.6 * s)),)
+        fk['farm' + sfx] = (Ry(d(-52) * up + d(7.0) * osc(w, 1.6 + 0.6 * s)),)
+        fk['hand' + sfx] = (Ry(d(-8) * up),)
+        fk['fingers' + sfx] = (Rx(s * d(45 * up + 12 * breath)),)
+        scales['blade' + sfx] = 1 + 0.30 * up * (0.75 + 0.25 * sin(6 * w)) + 0.06 * breath
+    return fk, planted, scales
+
 UNIT = dict(
     slug='psi_grey',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/psi_grey_idle.png',
@@ -482,7 +512,8 @@ UNIT = dict(
     limb_bones=('shoulder', 'uarm', 'farm', 'hand', 'fingers', 'blade'),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=(0.42, 0.13, 1.0),
             trails=[dict(bone='blade.L', window=(7.0, 14.5)), dict(bone='blade.R', window=(10.0, 17.5))]),
 )
