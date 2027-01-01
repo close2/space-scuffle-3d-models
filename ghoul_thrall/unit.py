@@ -5,6 +5,7 @@ import sys, os, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import unitkit as K
 from unitkit import *
+from clipkit import *
 
 # ------------------------------------------------------------------ paint views
 # The pickaxe, the sash and the thigh wrap are not symmetric, so the kit's mirrored side view would paint the
@@ -44,7 +45,8 @@ MATS = [
     dict(name='Glow', color=L(1.0, 0.10, 0.08), emit=2.2, rough=0.3),
     dict(name='Leather', rough=0.6, coat=0.15),
     dict(name='Metal', rough=0.38, coat=0.2, metallic=0.8),
-]
+] + EARTH_MATS
+EARTH = (7, 8, 9)
 FLESHM, CLOTH, CRYSTAL, HORNM, GLOWM, LEATHER, METAL = range(7)
 
 FLESH = L(0.70, 0.72, 0.68); FLESH_D = L(0.44, 0.47, 0.47); FLESH_L = L(0.83, 0.84, 0.79)
@@ -489,6 +491,57 @@ def build(b):
         build_arm(b, s)
         build_leg(b, s)
     b.side = 1
+    if mode_geometry():
+        build_burrow(b)
+
+# ------------------------------------------------------------------ burrowed mode: the earth
+MOUND_C, MOUND_R, MOUND_H = V((0.17, 0, 0)), (0.86, 0.80), 0.52
+CLODS = ['soil_clod1', 'soil_clod2', 'soil_clod3', 'soil_clod4']   # named to sort after 'pelvis': the glTF export orders sibling bones by name
+HEAP_PROF = [(0.0, 1.00), (0.30, 0.90), (0.62, 0.70), (0.88, 0.42), (1.0, 0.10)]
+
+def heap_height(r, h):
+    """Height of the heap's dome at relative radius r."""
+    for (t0, r0), (t1, r1) in zip(HEAP_PROF, HEAP_PROF[1:]):
+        if r1 <= r <= r0:
+            return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
+    return h if r < 0.5 else 0.0
+
+def heap(b, name, c, rx, ry, h, mats, seed=1, clumps=14, ring=(0.30, 1.0), k=1.0):
+    """A rough heap of loose earth on its own bone `name` (copied from mortar_stag; rougher and higher than the
+    kit's `mound`): a bumpy dome of radii rx (along X), ry and height h around the ground point c with a ragged
+    outline, covered with `clumps` half-sunk clods of three tones between the relative radii `ring`, small ones at
+    the rim. World units. 72 + 17 per clump vertices. The bone's head is 0.04 below the ground; in bone space the
+    height is the second value."""
+    import random
+    rng = random.Random(seed)
+    c = V(c)
+    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
+    earth, light, dark = mats
+    prof = HEAP_PROF
+    N = 14
+    ph = [rng.uniform(0, 6.28) for _ in range(2)]
+    jit = [[rng.uniform(-1, 1) for _ in range(N)] for _ in prof]
+
+    def rough(t, th):
+        i, j = min(range(len(prof)), key=lambda q: abs(prof[q][0] - t)), round(th * N / (2 * pi)) % N
+        return 1 + (0.10 * sin(3 * th + ph[0]) + 0.07 * sin(5 * th + ph[1] + 5 * t)) * (1 - 0.4 * t) + 0.10 * jit[i][j]
+
+    b.tube([(c + V((0, 0, -0.03 + (h + 0.03) * t))) * k for t, _ in prof], [(ry * r * k, rx * r * k) for _, r in prof],
+           name, (0.3, 0.2, 0.1), n=N, up=(1, 0, 0), mat=earth, mod=rough, capk=0.03)
+    for i in range(clumps):
+        a = 2 * pi * (i * 0.618 + rng.uniform(-0.05, 0.05)) + ph[1]
+        r = ring[0] + (ring[1] - ring[0]) * ((i + 0.6) / clumps) ** 0.6
+        s = rng.uniform(0.85, 1.2) * (0.20 - 0.10 * ss(0.55, 1.0, r)) * (rx + ry) / 3.2
+        p = c + V((rx * r * cos(a), ry * r * sin(a), heap_height(min(r, 1.0), h) + s * 0.12))
+        ax = V((cos(a + rng.uniform(0.4, 1.6)), sin(a + 1.0), rng.uniform(-0.35, 0.35))).normalized()
+        b.blob(p * k, ax * s * 1.35 * k, s * k, s * 0.75 * k, name, (0.4, 0.3, 0.2), n=5, k=3,
+               mat=(light, earth, dark, earth, light)[i % 5], e=2.8)
+
+def build_burrow(b):
+    """The heap of earth the ghoul crouches under and four clods it throws up, on bones of their own."""
+    with extras(b):
+        heap(b, 'soil', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=5, clumps=12, ring=(0.45, 1.0))
+        clods(b, CLODS, MOUND_C, 0.74, 0.06, EARTH[:2])
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 24, 24
@@ -575,6 +628,229 @@ def red_bloom(path):
 
 K.bloom = red_bloom
 
+# ------------------------------------------------------------------ Idle and Cast (default state)
+IDLE_FRAMES, CAST_FRAMES = 48, 28
+ARMS = ((1, '.L'), (-1, '.R'))
+RAGS = ('cloth_f1', 'cloth_f2', 'cloth_b', 'bones')
+
+def idle(f):
+    """Breathing loop that starts and ends exactly in the rest pose: the chest heaves, the head turns a little
+    and the jaw works, the arms and the pickaxe sway, the rags stir, the left claws flex once."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    fk = {'pelvis': (Ry(d(0.6) * sin(w)), (0, 0, -0.010 * (0.5 - 0.5 * cos(w)))),
+          'spine': (Ry(d(1.4) * sin(w)),),
+          'chest': (Ry(d(1.8) * osc(w, 0.5)) @ Rz(d(1.5) * sin(w)),),
+          'neck': (Ry(-d(1.5) * osc(w, 0.8)),),
+          'head': (Rz(d(5.0) * sin(w)) @ Ry(d(2.0) * osc(2 * w, 0.7)),),
+          'jaw': (Ry(d(5.0) * (0.5 - 0.5 * cos(2 * w))),),
+          'cloth_f1': (Ry(d(3.0) * osc(w, 0.6)),), 'cloth_f2': (Ry(d(4.0) * osc(w, 1.3)),),
+          'cloth_b': (Ry(d(3.0) * osc(w, 0.9)),), 'bones': (Ry(d(4.0) * osc(w, 1.1)) @ Rx(d(2.0) * sin(w)),)}
+    for s, sfx in ARMS:
+        o = 0.0 if s > 0 else 1.2
+        fk['uarm' + sfx] = (Ry(d(3.0) * osc(w, o)) @ Rx(s * d(1.5) * sin(w)),)
+        fk['farm' + sfx] = (Ry(-d(3.0) * osc(w, o + 0.7)),)
+        fk['hand' + sfx] = (Ry(d(4.0) * osc(w, o + 1.3)),)
+    fk['hand.L'] = (fk['hand.L'][0] @ Ry(-d(16.0) * curve([(20, 0, 's'), (26, 1, 's'), (30, 1, 's'), (36, 0, 's')], f)),)
+    return fk, planted, {}
+
+CAST_HIT = 11.0
+
+def cast(f):
+    """Harvesting, readable when repeated: the ghoul swings the pickaxe up over its right shoulder (frames 0-8),
+    bows and drives it into the ground ahead (8-11), wrenches it loose and straightens. Rest pose to rest pose."""
+    d = radians
+
+    def c(keys, lag=0.0):
+        return curve([(0, 0, 's')] + keys + [(CAST_FRAMES, 0, 's')], f - lag)
+    lean = c([(7, -8, 's'), (CAST_HIT, 24, 'i'), (16, 21, 'o'), (19, 15, 's')])
+    drop = c([(7, 0.2, 's'), (CAST_HIT, 1, 'i'), (16, 0.9, 'o'), (20, 0.5, 's')])
+    fk = {'pelvis': (Rz(d(c([(7, -10, 's'), (CAST_HIT, 8, 'i'), (17, 4, 's')]))) @ Ry(d(lean * 0.3)), (0.07 * drop, 0, -0.14 * drop)),
+          'spine': (Ry(d(lean * 0.35)),),
+          'chest': (Rz(d(c([(7, -14, 's'), (CAST_HIT, 10, 'i'), (17, 5, 's')]))) @ Ry(d(lean * 0.35)),),
+          'neck': (Ry(-d(lean * 0.35)),),
+          'head': (Ry(-d(lean * 0.25)),),
+          'jaw': (Ry(d(c([(7, 6, 's'), (CAST_HIT, 20, 'i'), (17, 6, 's')]))),),
+          'uarm.R': (Ry(d(c([(4, -60, 's'), (8, -150, 's'), (CAST_HIT, -30, 'i'), (16, -24, 'o'), (19, -40, 's')]))),),
+          'farm.R': (Ry(d(c([(4, -40, 's'), (8, -50, 's'), (CAST_HIT, -4, 'i'), (16, -2, 'o'), (19, -12, 's')]))),),
+          'hand.R': (Ry(d(c([(8, -25, 's'), (CAST_HIT, 12, 'i'), (16, 10, 'o'), (19, -6, 's')]))),),
+          'uarm.L': (Ry(d(c([(8, 22, 's'), (CAST_HIT, -18, 'i'), (17, -10, 's')]))),),
+          'farm.L': (Ry(d(c([(8, -6, 's'), (CAST_HIT, -22, 'i'), (17, -12, 's')]))),),
+          'hand.L': (Ry(0.0),),
+          'cloth_f1': (Ry(d(c([(7, 6, 's'), (12, -14, 'i'), (18, 5, 's')]))),),
+          'cloth_f2': (Ry(d(c([(8, 10, 's'), (13, -18, 'i'), (19, 6, 's')]))),),
+          'cloth_b': (Ry(d(c([(7, -6, 's'), (12, 16, 'i'), (18, -5, 's')]))),),
+          'bones': (Ry(d(c([(7, 10, 's'), (12, -20, 'i'), (17, 8, 's'), (22, -3, 's')]))),)}
+    return fk, planted, {}
+
+# ------------------------------------------------------------------ burrowed mode clips
+# The game draws opaque ground at z = 0. Burrowed, the ghoul squats SINK lower and bows, its head tucked under, so
+# that only the crystals on its back stand out of the top of the heap and its two hands lie on the front slope.
+SINK, FWD = 1.15, 0.05
+ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES, BATTACK_FRAMES, BCAST_FRAMES = 36, 30, 48, 26, 32
+CLOD_FROM = [MOUND_C + V((0.34 * cos(a), 0.30 * sin(a), 0.14)) for a in (0.9, 2.4, 3.9, 5.5)]
+
+def burrowed(u, ua=None, churn=0.0, w=0.0, lift=0.0, yaw=0.0, bow=0.0, fwd=0.0, claw=0.0):
+    """The pose between the rest pose (u = 0) and the burrowed pose (u = 1). ua (default u) folds head and arms;
+    churn (0..1) makes the arms dig and the feet tread with phase w; lift, fwd, yaw and bow (degrees) move the
+    trunk on top; claw (degrees) curls both hands."""
+    d = radians
+    ua = u if ua is None else ua
+    fk = {'pelvis': (Rz(d(yaw)) @ Ry(d(8.0 * u + 0.3 * bow)), (FWD * u + fwd, 0, lift - SINK * u)),
+          'spine': (Ry(d(10.0 * u + 0.35 * bow)),),
+          'chest': (Rz(-d(yaw) * 0.5) @ Ry(d(12.0 * u + 0.35 * bow)),),
+          'neck': (Ry(d(40.0 * ua)),),
+          'head': (Ry(d(28.0 * ua)),),
+          'jaw': (Ry(d(4.0 * churn * (0.5 + 0.5 * sin(w)))),)}
+    for n in RAGS:
+        fk[n] = (Ry(d(6.0 * churn * sin(w + len(n)))),)
+    for s, sfx in ARMS:
+        dig = churn * (1 - ua) * sin(w + (0.0 if s > 0 else pi))
+        fk['uarm' + sfx] = (Rz(-s * d(ARM_IN * ua)) @ Ry(d(ARM_UP[0] * ua - churn * (1 - ua) * 38 + 26 * dig)),)
+        fk['farm' + sfx] = (Ry(d(ARM_UP[1] * ua - churn * (1 - ua) * 30 - 20 * dig)),)
+        fk['hand' + sfx] = (Ry(d(HAND_UP[s] * ua + claw + 14 * dig)),)
+    # the right hand turns about its own axis, so that the pickaxe points down into the heap instead of out of it
+    R = fk['hand.R'][0] @ fk['farm.R'][0] @ fk['uarm.R'][0] @ fk['chest'][0] @ fk['spine'][0] @ fk['pelvis'][0]
+    fk['hand.R'] = (Matrix.Rotation(pi * ua, 4, (R.to_3x3() @ HAND_D[-1]).normalized()) @ fk['hand.R'][0],)
+
+    def foot(lg):
+        ph = w + 2 * pi * lg['ph']
+        off = V((FWD * u, 0, -SINK * u)) + churn * V((0.05 * sin(ph), 0, 0.07 * max(0.0, cos(ph)) * (1 - u)))
+        return off, 0.0
+    return fk, foot, {}
+
+ARM_UP, ARM_IN, HAND_UP = (-80.0, -55.0), 22.0, {1: 47.0, -1: 81.0}
+
+def post(fk, name, R):
+    """Adds the rotation R to what the pose already gives the bone."""
+    fk[name] = (fk[name][0] @ R,) + tuple(fk[name][1:])
+
+def earth(fk, scales, grow, height=None):
+    """Keys the heap: grow 0 hides it, 0..1 spreads it from 40 % to its full footprint; height is its relative
+    height (default: grow)."""
+    fk['soil'] = (Matrix.Identity(4), (0, 0, 0))
+    if grow <= 0:
+        scales['soil'] = HIDE
+    else:
+        r = 0.4 + 0.6 * min(grow, 1.0) + max(grow - 1.0, 0.0)
+        scales['soil'] = (r, max(0.02, grow if height is None else height), r)
+
+def no_clods(fk, scales, f):
+    for nm in CLODS:
+        clod_pose(fk, scales, nm, f, -99, 1, CLOD_FROM[0])
+
+def burrowed_enter(f):
+    """From the rest pose: the ghoul crouches, claws the earth away with both arms and treads itself down,
+    shaking, while the heap grows and four clods fly up; it bows under until only the crystals and the hands
+    show, and holds."""
+    u = curve([(5, 0, 's'), (29, 1, 's')], f)
+    ua = curve([(17, 0, 's'), (33, 1, 's')], f)
+    churn = curve([(0, 0, 's'), (5, 1, 's'), (24, 1, 's'), (32, 0, 's')], f)
+    fk, foot, scales = burrowed(u, ua, churn, 2 * pi * f / 6, lift=curve([(0, 0, 's'), (4, -0.10, 's'), (14, 0, 's')], f),
+                                yaw=5.0 * churn * sin(2 * pi * f / 5),
+                                bow=curve([(0, 0, 's'), (5, 22, 's'), (20, 14, 's'), (32, 0, 's')], f))
+    earth(fk, scales, curve([(3, 0, 's'), (27, 1, 'o')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 5 + 4.5 * i, 9, CLOD_FROM[i], apex=0.60 + 0.1 * (i % 2))
+    return fk, foot, scales
+
+def burrowed_idle(f):
+    """Loop in the burrowed pose: the crystal back heaves slowly under the earth and the claws flex."""
+    d, w = radians, 2 * pi * f / BIDLE_FRAMES
+    fk, foot, scales = burrowed(1.0, lift=0.015 * sin(w), bow=1.5 * sin(w))
+    for s, sfx in ARMS:
+        post(fk, 'hand' + sfx, Ry(d(7.0) * osc(2 * w, 0.0 if s > 0 else 1.6)))
+        post(fk, 'farm' + sfx, Ry(d(2.0) * osc(w, 0.0 if s > 0 else 1.6)))
+    earth(fk, scales, 1.0, 1.0 + 0.03 * sin(w))
+    no_clods(fk, scales, f)
+    return fk, foot, scales
+
+BA_HIT = 10.0
+
+def bc(keys, f, n=BATTACK_FRAMES):
+    return curve([(0, 0, 's')] + keys + [(n, 0, 's')], f)
+
+def burrowed_attack(f):
+    """Claw swipe from the heap: the earth heaves, head and shoulders burst out of it with the left hand raised
+    (frames 0-7), the claws rake down across the front at frame 10 while two clods jump, and the ghoul sinks back
+    into the burrowed pose."""
+    d = radians
+    up = bc([(3, -0.06, 's'), (7, 1, 's'), (14, 0.9, 's'), (22, 0, 's')], f)
+    fk, foot, scales = burrowed(1.0, ua=1.0 - 0.85 * max(up, 0.0), lift=0.62 * up, fwd=0.10 * max(up, 0.0),
+                                yaw=bc([(7, 16, 's'), (BA_HIT, -18, 'i'), (14, -12, 'o'), (21, 0, 's')], f),
+                                bow=bc([(7, -14, 's'), (BA_HIT, 22, 'i'), (14, 16, 'o'), (21, 0, 's')], f))
+    post(fk, 'jaw', Ry(d(bc([(6, 8, 's'), (BA_HIT, 24, 'i'), (15, 6, 's')], f))))
+    sw = max(up, 0.0)
+    fk['uarm.L'] = (Rx(d(bc([(7, 95, 's'), (BA_HIT, -12, 'i'), (14, -8, 'o'), (20, 0, 's')], f))) @ Ry(d(bc([(7, -30, 's'), (BA_HIT, -82, 'i'), (14, -48, 'o'), (20, 0, 's')], f))) @ fk['uarm.L'][0],)
+    fk['farm.L'] = (Rx(d(bc([(7, 45, 's'), (BA_HIT, 0, 'i')], f))) @ Ry(d(bc([(7, -10, 's'), (BA_HIT, 14, 'i'), (14, 6, 'o')], f))) @ fk['farm.L'][0],)
+    post(fk, 'hand.L', Ry(d(bc([(7, -30, 's'), (BA_HIT, 22, 'i'), (14, 8, 'o')], f))))
+    scales['hand.L'] = 1 + bc([(7.5, 0.0, 's'), (9.5, 0.35, 'i'), (12, 0.0, 'o')], f)
+    earth(fk, scales, 1.0 + 0.05 * sw, 1.0 + bc([(3, -0.05, 's'), (7, 0.20, 's'), (14, 0.10, 'o')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 4.0 + 2.0 * i if i in (0, 3) else -99, 9, CLOD_FROM[i], apex=0.45)
+    scales.setdefault('hand.L', 1.0)
+    return fk, foot, scales
+
+def burrowed_cast(f):
+    """Harvesting while burrowed, readable when repeated: the buried ghoul hacks twice, so the heap and the
+    crystals jolt up and settle and the hands claw at the slope."""
+    n = BCAST_FRAMES
+    tug = bc([(6, 0, 's'), (10, 1, 'i'), (14, -0.5, 's'), (18, 1, 'i'), (22, -0.5, 's'), (27, 0, 's')], f, n)
+    fk, foot, scales = burrowed(1.0, lift=0.05 * tug, bow=4.0 * tug, yaw=3.0 * tug,
+                                claw=14.0 * bc([(6, 0, 's'), (9, -1, 's'), (12, 1, 'i'), (17, -1, 's'), (20, 1, 'i'), (26, 0, 's')], f, n))
+    earth(fk, scales, 1.0 + 0.02 * max(tug, 0.0), 1.0 + 0.12 * tug)
+    no_clods(fk, scales, f)
+    return fk, foot, scales
+
+def burrowed_leave(f):
+    """From the burrowed pose: the heap heaves and bursts, the ghoul straightens up out of it, pushing with its
+    arms, shakes the earth off while the soil spreads flat and vanishes, and settles exactly into the rest pose."""
+    u = curve([(3, 1, 's'), (18, 0, 's')], f)
+    ua = curve([(1, 1, 's'), (12, 0, 's')], f)
+    churn = curve([(1, 0, 's'), (5, 1, 's'), (15, 1, 's'), (22, 0, 's')], f)
+    shake = curve([(9, 0, 's'), (14, 1, 's'), (20, 1, 's'), (26, 0, 's')], f)
+    fk, foot, scales = burrowed(u, ua, churn, 2 * pi * f / 6,
+                                lift=curve([(0, 0, 's'), (3, 0.05, 's'), (18, 0.04, 's'), (24, -0.03, 's'), (LEAVE_FRAMES, 0, 's')], f),
+                                yaw=6.0 * shake * sin(2 * pi * f / 4),
+                                bow=curve([(0, 0, 's'), (8, 10, 's'), (18, -6, 's'), (LEAVE_FRAMES, 0, 's')], f))
+    g = curve([(0, 1, 's'), (3, 1.08, 's'), (16, 1.2, 's')], f)
+    earth(fk, scales, g if f < 17 else 0.0, curve([(0, 1, 's'), (3, 1.3, 's'), (16, 0.03, 's')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 2 + 1.5 * i, 9, CLOD_FROM[i], apex=0.75 - 0.1 * (i % 2))
+    return fk, foot, scales
+
+REDFX = (1.0, 0.07, 0.05)
+
+def crack(a, f0, n=7.0):
+    """A glowing crack running out over the heap in direction a (radians) from frame f0: the harvest's glow."""
+    def seg(f):
+        r = 0.30 + 0.62 * max(0.0, min(1.0, (f - f0) / n))
+        p = MOUND_C + V((MOUND_R[0] * r * cos(a), MOUND_R[1] * r * sin(a), heap_height(r, MOUND_H) + 0.08))
+        t = V((-sin(a), cos(a), 0)) * 0.025
+        return p - t, p + t
+    return dict(seg=seg, window=(f0, f0 + n), reach=1.0, fade=7.0, sparks=0.08)
+
+# the glow follows the crystals and eyes of the keyframe, which are blood red (the catalog text says cyan)
+FX = dict(clip='Attack', color=REDFX, trails=[dict(bone='hand.L', window=(6.5, 13.0), reach=0.9, sparks=0.03)])
+CFX = dict(clip='Cast', color=REDFX, trails=[dict(bone='hand.R', window=(8.5, 13.0), reach=0.9, sparks=0.03)])
+BFX = dict(clip='BurrowedAttack', color=REDFX, trails=[dict(bone='hand.L', window=(BA_HIT - 2.5, BA_HIT + 3.0), reach=0.9, sparks=0.03)])
+BCFX = dict(clip='BurrowedCast', color=REDFX,
+            trails=[crack(a, f0) for f0 in (9.0, 17.0) for a in ((-0.5, 0.5, 2.3, -2.2) if f0 < 10 else (0.0, 1.2, -1.3, 3.0))])
+
+def at_rest(pose, moved=(), stretched=()):
+    """Wraps a clip so that it also keys, at rest, the offsets and stretches that only other clips use: no clip
+    then inherits what another one left."""
+    def wrapped(f):
+        fk, foot, sc = pose(f)
+        fk, sc = dict(fk), dict(sc)
+        for n in moved:
+            v = fk.get(n, (Matrix.Identity(4),))
+            if len(v) < 2:
+                fk[n] = (v[0], (0, 0, 0))
+        for n in stretched:
+            sc.setdefault(n, 1.0)
+        return fk, foot, sc
+    return wrapped
+
 UNIT = dict(
     slug='ghoul_thrall',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/ghoul_thrall_idle.png',
@@ -584,10 +860,15 @@ UNIT = dict(
     frame=((0.10, 0.0, 1.02), 1.72),
     build=build,
     legs=legs,
-    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    # the glow follows the crystals and eyes of the keyframe, which are blood red (the catalog text says cyan)
-    fx=dict(clip='Attack', color=(1.0, 0.07, 0.05),
-            trails=[dict(bone='hand.L', window=(6.5, 13.0), reach=0.9, sparks=0.03)]),
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(at_rest(walk, (), ('hand.L',))), loop=True, travel=STRIDE / DUTY),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(at_rest(idle, (), ('hand.L',))), loop=True),
+           'Cast': dict(frames=CAST_FRAMES, pose=hidden(at_rest(cast, (), ('hand.L',)))),
+           'BurrowedEnter': dict(frames=ENTER_FRAMES, pose=at_rest(burrowed_enter, (), ('hand.L',))),
+           'BurrowedIdle': dict(frames=BIDLE_FRAMES, pose=at_rest(burrowed_idle, (), ('hand.L',)), loop=True),
+           'BurrowedAttack': dict(frames=BATTACK_FRAMES, pose=burrowed_attack),
+           'BurrowedCast': dict(frames=BCAST_FRAMES, pose=at_rest(burrowed_cast, (), ('hand.L',))),
+           'BurrowedLeave': dict(frames=LEAVE_FRAMES, pose=at_rest(burrowed_leave, (), ('hand.L',)))},
+    fx=[FX, CFX, BFX, BCFX],
 )
 run(UNIT, __file__)

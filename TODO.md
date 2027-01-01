@@ -251,3 +251,7 @@ Leftovers of the trial, for the improvement round:
 - Batch 8 leftovers: `prism_weaver` shield bubble faceted and blooms white; `star_dreadnought` beam cut by the frame,
   old `Walk` turns the radar half a turn per loop (checker FAIL); Blinding Cloud of `tongue_chameleon` and
   `spectral_lasher` reads as flat discs; `cerebral_elder` Idle subtle.
+- Batch 5 leftovers: `grave_burrower` sinks only 0.24, most of it stays above the earth; `nectar_worker` heap flat,
+  Cast glow barely visible, old `Attack` ends off rest (ant3 0.004); `ghoul_thrall` heap wider than old bounds;
+  `grave_cairn` shows two skulls more than the artwork; building heaps reach 0.18 beyond the footprint.
+  Buildings: `Enter`/`Leave` start and end in Idle's first pose, which is not the bind pose.

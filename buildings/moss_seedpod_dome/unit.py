@@ -13,6 +13,7 @@ grow from under the crown, the crown opens, the sacs swell, moss and leaves come
 import sys, os, random
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'kit'))
 from buildingkit import *
+from clipkit import *
 import buildingkit
 from math import exp
 
@@ -38,7 +39,8 @@ MATS = [
     dict(name='Wet', rough=0.2, coat=1.0),
     dict(name='Sac', emit=0.32, rough=0.15, coat=1.0, paint=False),     # tones from vertex colours
     dict(name='Amber', emit=0.12, rough=0.2, coat=1.0, paint=False),
-]
+] + EARTH_MATS
+EARTH = (5, 6, 7)
 
 def rad(a): return V((cos(a), sin(a), 0))
 def uni(s): return (s, s, s)
@@ -373,6 +375,9 @@ def build(b):
     build_sacs(b)
     build_crown(b)
     build_moss(b)
+    b.vert = vert
+    if mode_geometry():
+        build_burrow(b)
 
 # ------------------------------------------------------------------ clips
 ROOTN = ['root%d' % i for i in range(NR)]
@@ -458,6 +463,131 @@ NOTE = ('The glowing green sacs, the glowing green top and the orange amber resi
         'positions and paint nothing over them. The chitin shields are dark violet and dark teal and must stay dark. Keep every '
         'root, shield, bud scale, leaf and sac exactly where the render shows it, keep the outline, and add no parts.')
 
+# ------------------------------------------------------------------ burrowed mode
+# The game draws opaque ground at z = 0. Burrowed, the bulb sits SINK lower in a heap of loose earth that reaches
+# its widest part: the roots and the lower half are hidden, the shields, the crown and the big sac stay out.
+SINK = 0.20
+SOIL, CLODS = 'soil', ['soil_clod1', 'soil_clod2', 'soil_clod3', 'soil_clod4']   # named to sort after 'root7' (glTF sibling order)
+MOUND_R, MOUND_H = (0.68, 0.66), 0.25
+CLOD_FROM = [V((0.36 * cos(a), 0.36 * sin(a), 0.10)) for a in (0.9, 2.4, 3.9, 5.5)]
+ENTER, BIDLE, LEAVE = 36, 48, 30
+
+HEAP_PROF = [(0.0, 1.00), (0.30, 0.90), (0.62, 0.70), (0.88, 0.42), (1.0, 0.10)]
+
+def heap_height(r, h):
+    """Height of the heap's dome at relative radius r."""
+    for (t0, r0), (t1, r1) in zip(HEAP_PROF, HEAP_PROF[1:]):
+        if r1 <= r <= r0:
+            return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
+    return h if r < 0.5 else 0.0
+
+def heap(b, name, c, rx, ry, h, mats, seed=1, clumps=14, ring=(0.30, 1.0), k=1.0):
+    """A rough heap of loose earth on its own bone `name` (copied from mortar_stag; rougher and higher than the
+    kit's `mound`): a bumpy dome of radii rx (along X), ry and height h around the ground point c with a ragged
+    outline, covered with `clumps` half-sunk clods of three tones between the relative radii `ring`, small ones at
+    the rim. Metres. 72 + 17 per clump vertices. The bone's head is 0.04 below the ground; in bone space the
+    height is the second value."""
+    rng = random.Random(seed)
+    c = V(c)
+    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
+    earth, light, dark = mats
+    prof = HEAP_PROF
+    N = 14
+    ph = [rng.uniform(0, 6.28) for _ in range(2)]
+    jit = [[rng.uniform(-1, 1) for _ in range(N)] for _ in prof]
+
+    def rough(t, th):
+        i, j = min(range(len(prof)), key=lambda q: abs(prof[q][0] - t)), round(th * N / (2 * pi)) % N
+        return 1 + (0.10 * sin(3 * th + ph[0]) + 0.07 * sin(5 * th + ph[1] + 5 * t)) * (1 - 0.4 * t) + 0.10 * jit[i][j]
+
+    b.tube([(c + V((0, 0, -0.03 + (h + 0.03) * t))) * k for t, _ in prof], [(ry * r * k, rx * r * k) for _, r in prof],
+           name, (0.3, 0.2, 0.1), n=N, up=(1, 0, 0), mat=earth, mod=rough, capk=0.03)
+    for i in range(clumps):
+        a = 2 * pi * (i * 0.618 + rng.uniform(-0.05, 0.05)) + ph[1]
+        r = ring[0] + (ring[1] - ring[0]) * ((i + 0.6) / clumps) ** 0.6
+        s = rng.uniform(0.85, 1.2) * (0.20 - 0.10 * ss(0.55, 1.0, r)) * (rx + ry) / 3.2
+        p = c + V((rx * r * cos(a), ry * r * sin(a), heap_height(min(r, 1.0), h) + s * 0.12))
+        ax = V((cos(a + rng.uniform(0.4, 1.6)), sin(a + 1.0), rng.uniform(-0.35, 0.35))).normalized()
+        b.blob(p * k, ax * s * 1.35 * k, s * k, s * 0.75 * k, name, (0.4, 0.3, 0.2), n=5, k=3,
+               mat=(light, earth, dark, earth, light)[i % 5], e=2.8)
+
+def earth(fk, scales, grow, height=None):
+    """Keys the heap: grow 0 hides it, 0..1 spreads it from 40 % to its full footprint; height is its relative
+    height (default: grow)."""
+    fk[SOIL] = (I4, (0, 0, 0))
+    if grow <= 0:
+        scales[SOIL] = HIDE
+    else:
+        r = 0.4 + 0.6 * min(grow, 1.0) + max(grow - 1.0, 0.0)
+        scales[SOIL] = (r, max(0.02, grow if height is None else height), r)
+
+def no_clods(fk, scales, f):
+    for nm in CLODS:
+        clod_pose(fk, scales, nm, f, -99, 1, CLOD_FROM[0])
+
+def build_burrow(b):
+    """The heap of earth the burrowed bulb sits in and four clods thrown up when it digs, on bones of their own.
+    They reach beyond the 1 x 1 footprint, as the artwork's heap does."""
+    with extras(b):
+        heap(b, SOIL, (0, 0, 0), MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=6, clumps=12, ring=(0.68, 1.0))
+        clods(b, CLODS, (0, 0, 0), 0.56, 0.035, EARTH[:2])
+
+def unburrowed(pose):
+    """Wraps a clip of the default state: the earth is hidden and the bones the mode moves are keyed at rest."""
+    def wrapped(f):
+        fk, foot, sc = pose(f)
+        fk = dict(fk)
+        for n in ['bulb'] + ROOTN:
+            v = fk.get(n, (I4,))
+            fk[n] = (v[0], (0, 0, 0)) if len(v) < 2 else v
+        return fk, foot, sc
+    return hidden(wrapped)
+
+def burrowed(fi, u, rock=(0.0, 0.0), squash=0.0, churn=0.0, w=0.0):
+    """The Idle pose of frame fi, sunk by u (0 = standing, 1 = burrowed). rock (radians about X and Y) tilts the
+    bulb about its base, squash flattens it, churn (0..1) makes the roots dig with phase w."""
+    fk, foot, sc = idle(fi)
+    fk['bulb'] = (Rx(rock[0]) @ Ry(rock[1]), (0, 0, -SINK * u))
+    sx, sy, sz = sc['bulb']
+    sc['bulb'] = (sx * (1 + squash), sy * (1 - squash), sz * (1 + squash))
+    for i, n in enumerate(ROOTN):
+        fk[n] = (Rz(0.30 * churn * sin(w + 2.4 * i)) @ fk[n][0], (0, 0, -(SINK + 0.07) * u))
+    return fk, foot, sc
+
+def burrowed_enter(f):
+    """From the first pose of Idle: the bulb squats, its roots churn the ground, and it screws itself down,
+    rocking, while the heap grows round it and four clods fly up; it ends in the burrowed pose and holds."""
+    u = curve([(6, 0, 's'), (29, 1, 's')], f)
+    churn = curve([(0, 0, 's'), (5, 1, 's'), (24, 1, 's'), (32, 0, 's')], f)
+    w = 2 * pi * f / 6
+    fk, foot, sc = burrowed(0, u, (0.05 * churn * sin(w), 0.05 * churn * cos(w)),
+                            curve([(0, 0, 's'), (5, 0.07, 's'), (11, -0.03, 's'), (20, 0.03, 's'), (33, 0, 's')], f), churn, w)
+    earth(fk, sc, curve([(4, 0, 's'), (28, 1, 'o')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, sc, nm, f, 6 + 4.5 * i, 9, CLOD_FROM[i], apex=0.36 + 0.06 * (i % 2))
+    return fk, foot, sc
+
+def burrowed_idle(f):
+    """Loop in the burrowed pose: the Idle breathing at the same pace, the earth heaving a little with it."""
+    fk, foot, sc = burrowed(f * IDLE / BIDLE, 1.0)
+    earth(fk, sc, 1.0, 1.0 + 0.03 * sin(2 * pi * f / BIDLE))
+    no_clods(fk, sc, f)
+    return fk, foot, sc
+
+def burrowed_leave(f):
+    """From the burrowed pose: the heap heaves and bursts, the bulb pushes itself up on churning roots, rocking,
+    the soil spreads flat and vanishes, and the bulb settles exactly into the first pose of Idle."""
+    u = curve([(3, 1, 's'), (18, 0, 's')], f)
+    churn = curve([(1, 0, 's'), (5, 1, 's'), (16, 1, 's'), (23, 0, 's')], f)
+    w = 2 * pi * f / 6
+    fk, foot, sc = burrowed(0, u, (0.05 * churn * sin(w), 0.05 * churn * cos(w)),
+                            curve([(0, 0, 's'), (4, 0.05, 's'), (12, -0.05, 's'), (20, 0.04, 's'), (LEAVE, 0, 's')], f), churn, w)
+    g = curve([(0, 1, 's'), (3, 1.06, 's'), (16, 1.15, 's')], f)
+    earth(fk, sc, g if f < 17 else 0.0, curve([(0, 1, 's'), (3, 1.25, 's'), (16, 0.03, 's')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, sc, nm, f, 2 + 1.5 * i, 9, CLOD_FROM[i], apex=0.42 - 0.06 * (i % 2))
+    return fk, foot, sc
+
 # ------------------------------------------------------------------ paint views: the flanks differ (the big sac)
 _bk_views, _bk_jobs = buildingkit.set_views, buildingkit.write_jobs
 
@@ -512,7 +642,11 @@ UNIT = dict(
     build=build,
     materials=MATS,
     legs=lambda: [],
-    clips={'Idle': dict(frames=IDLE, pose=idle, loop=True),
-           'Construct': dict(frames=CONSTRUCT, pose=construct)},
+    frame=((0, 0, 0.445), 0.99),   # the bounds before the heap was added, so every picture keeps its framing
+    clips={'Idle': dict(frames=IDLE, pose=unburrowed(idle), loop=True),
+           'Construct': dict(frames=CONSTRUCT, pose=unburrowed(construct)),
+           'BurrowedEnter': dict(frames=ENTER, pose=burrowed_enter),
+           'BurrowedIdle': dict(frames=BIDLE, pose=burrowed_idle, loop=True),
+           'BurrowedLeave': dict(frames=LEAVE, pose=burrowed_leave)},
 )
 run(UNIT, __file__)

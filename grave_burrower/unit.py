@@ -9,8 +9,9 @@ The pose is not left-right symmetric, so the paint views are overridden below (n
 import sys, os, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
-from math import hypot
+from math import hypot, degrees
 
 # ------------------------------------------------------------------ colours and materials
 IVORY = L(0.88, 0.80, 0.58); BONE = L(0.76, 0.66, 0.44); BONE_D = L(0.46, 0.36, 0.22)
@@ -27,7 +28,8 @@ MATS = [
     dict(name='Iron', rough=0.42, coat=0.2, metallic=0.7),
     dict(name='Scale', rough=0.45, coat=0.3),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.3, coat=0.5, tile=0.35),
-]
+] + EARTH_MATS
+EARTH = (6, 7, 8)
 MBONE, LEATH, GLOWM, IRONM, SCALEM, HORNM = range(6)
 
 # ------------------------------------------------------------------ centreline
@@ -375,6 +377,57 @@ def build(b):
     build_spines(b, rings)
     build_harness(b)
     build_head(b)
+    if mode_geometry():
+        build_burrow(b)
+
+# ------------------------------------------------------------------ burrowed mode: the earth
+MOUND_C, MOUND_R, MOUND_H = V((0.10, 0.30, 0)), (1.50, 1.30), 0.22
+CLODS = ['clod1', 'clod2', 'clod3']
+HEAP_PROF = [(0.0, 1.00), (0.30, 0.90), (0.62, 0.70), (0.88, 0.42), (1.0, 0.10)]
+
+def heap_height(r, h):
+    """Height of the heap's dome at relative radius r."""
+    for (t0, r0), (t1, r1) in zip(HEAP_PROF, HEAP_PROF[1:]):
+        if r1 <= r <= r0:
+            return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
+    return h if r < 0.5 else 0.0
+
+def heap(b, name, c, rx, ry, h, mats, seed=1, clumps=14, ring=(0.30, 1.0), k=1.0):
+    """A rough heap of loose earth on its own bone `name` (copied from mortar_stag; rougher than the kit's
+    `mound`): a bumpy dome of radii rx (along X), ry and height h around the ground point c with a ragged outline,
+    covered with `clumps` half-sunk clods of three tones between the relative radii `ring`, small ones at the rim.
+    World units. 72 + 17 per clump vertices. The bone's head is 0.04 below the ground; in bone space the height is
+    the second value."""
+    import random
+    rng = random.Random(seed)
+    c = V(c)
+    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
+    earth, light, dark = mats
+    prof = HEAP_PROF
+    N = 14
+    ph = [rng.uniform(0, 6.28) for _ in range(2)]
+    jit = [[rng.uniform(-1, 1) for _ in range(N)] for _ in prof]
+
+    def rough(t, th):
+        i, j = min(range(len(prof)), key=lambda q: abs(prof[q][0] - t)), round(th * N / (2 * pi)) % N
+        return 1 + (0.10 * sin(3 * th + ph[0]) + 0.07 * sin(5 * th + ph[1] + 5 * t)) * (1 - 0.4 * t) + 0.10 * jit[i][j]
+
+    b.tube([(c + V((0, 0, -0.03 + (h + 0.03) * t))) * k for t, _ in prof], [(ry * r * k, rx * r * k) for _, r in prof],
+           name, (0.3, 0.2, 0.1), n=N, up=(1, 0, 0), mat=earth, mod=rough, capk=0.03)
+    for i in range(clumps):
+        a = 2 * pi * (i * 0.618 + rng.uniform(-0.05, 0.05)) + ph[1]
+        r = ring[0] + (ring[1] - ring[0]) * ((i + 0.6) / clumps) ** 0.6
+        s = rng.uniform(0.85, 1.2) * (0.20 - 0.10 * ss(0.55, 1.0, r)) * (rx + ry) / 3.2
+        p = c + V((rx * r * cos(a), ry * r * sin(a), heap_height(min(r, 1.0), h) + s * 0.12))
+        ax = V((cos(a + rng.uniform(0.4, 1.6)), sin(a + 1.0), rng.uniform(-0.35, 0.35))).normalized()
+        b.blob(p * k, ax * s * 1.35 * k, s * k, s * 0.75 * k, name, (0.4, 0.3, 0.2), n=5, k=3,
+               mat=(light, earth, dark, earth, light)[i % 5], e=2.8)
+
+def build_burrow(b):
+    """The bed of earth the wyrm sinks its coil into and three clods it throws up, on bones of their own."""
+    with extras(b):
+        heap(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=4, clumps=14, ring=(0.72, 1.02))
+        clods(b, CLODS, MOUND_C, 1.25, 0.10, EARTH[:2])
 
 # ------------------------------------------------------------------ clips
 NW, NA = 36, 24
@@ -545,6 +598,162 @@ def red_bloom(path):
 
 unitkit.bloom = red_bloom
 
+# ------------------------------------------------------------------ Idle (default state)
+IDLE_FRAMES = 48
+TPITCH = [degrees(asin(max(-1.0, min(1.0, t.z)))) for t in TDIR]                   # rest pitch of every tail bone
+TAXIS = [V((t.y, -t.x, 0)).normalized() for t in TDIR]                             # turning about it lifts the bone
+
+def neck_fk(fk, angles):
+    """Keys the neck and head from the pitch of every bone against its rest direction (degrees, up and back)."""
+    prev = 0.0
+    for nm, a in zip(NCH, angles):
+        fk[nm] = (Ry(-radians(a - prev)),)
+        prev = a
+
+def idle(f):
+    """Breathing loop that starts and ends exactly in the rest pose: the reared neck sways slowly from side to
+    side, the head tilts, the jaw works once and the tail blade stirs."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    fk = {'body': (Rz(0.0), (0, 0, 0))}
+    for i, n in enumerate(TAILB):
+        fk[n] = (Matrix.Rotation(d(1.6) * osc(w, 0.5 * (i - NTAIL + 6)), 4, TAXIS[i]),) if i >= NTAIL - 6 else (Rz(d(0.25) * sin(w)),)
+    neck_fk(fk, [1.2 * osc(w, 0.35 * i) for i in range(len(NCH))])
+    for i, nm in enumerate(NECK):
+        fk[nm] = (Rx(d(1.3) * osc(w, 0.4 * i + 0.4)) @ fk[nm][0],)
+    fk['head'] = (Rz(d(4.0) * sin(w)) @ Rx(d(2.0) * osc(w, 1.2)) @ fk['head'][0],)
+    fk['jaw'] = (Ry(d(7.0) * curve([(14, 0, 's'), (22, 1, 's'), (26, 1, 's'), (34, 0, 's')], f)),)
+    return fk, planted, {}
+
+# ------------------------------------------------------------------ burrowed mode clips
+# The game draws opaque ground at z = 0. Burrowed, the coil lies SINK lower in a bed of loose earth, so that only
+# the ridge of its back with the spines shows in arcs; the lifted tail blade is laid flat into the earth and the
+# reared neck leans forward and lower, as in the artwork.
+SINK = 0.24
+MODE_N = [-14, -24, -8, 22, 30, 8, -14, -4]
+TFLAT = 9                                 # the last tail bones, which the mode lays flat
+ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES, BATTACK_FRAMES = 36, 30, 48, 26
+CLOD_FROM = [MOUND_C + V((0.6 * cos(a), 0.5 * sin(a), 0.10)) for a in (0.6, 2.7, 4.6)]
+
+def burrowed(u, writhe=0.0, w=0.0, lift=0.0, neck=None, sway=0.0, jaw=0.0, stir=0.0):
+    """The pose between the rest pose (u = 0) and the burrowed pose (u = 1). writhe (degrees) runs a wave of
+    phase w down the coil; lift raises the hub; neck adds pitches (degrees, as in `neck_fk`) to the mode's own;
+    sway (degrees) swings the neck sideways, jaw opens the jaws, stir (degrees) lifts the tail blade."""
+    d = radians
+    fk = {'body': (Rz(0.0), (0, 0, lift - SINK * u))}
+    for i, n in enumerate(TAILB):
+        r = Rz(d(writhe * sin(w - 0.6 * i)))
+        if i >= NTAIL - TFLAT:
+            down = TPITCH[i] - TPITCH[i - 1] + 2.5          # undoes the rest lift of the blade and tucks it under
+            r = Matrix.Rotation(d(stir * (i - NTAIL + TFLAT) / TFLAT - down * min(1.0, 2.2 * u)), 4, TAXIS[i]) @ r   # flat before it sinks
+        fk[n] = (r,)
+    neck_fk(fk, [MODE_N[i] * u + (neck[i] if neck else 0.0) for i in range(len(NCH))])
+    fk[NECK[0]] = (Rz(d(sway)) @ fk[NECK[0]][0],)
+    fk[NECK[3]] = (Rz(-d(sway) * 0.6) @ fk[NECK[3]][0],)
+    fk['jaw'] = (Ry(d(jaw)),)
+    return fk, planted, {}
+
+def earth(fk, scales, grow, height=None):
+    """Keys the bed: grow 0 hides it, 0..1 spreads it from 40 % to its full footprint; height is its relative
+    height (default: grow)."""
+    fk['mound'] = (Matrix.Identity(4), (0, 0, 0))
+    if grow <= 0:
+        scales['mound'] = HIDE
+    else:
+        r = 0.4 + 0.6 * min(grow, 1.0) + max(grow - 1.0, 0.0)
+        scales['mound'] = (r, max(0.02, grow if height is None else height), r)
+
+def no_clods(fk, scales, f):
+    for nm in CLODS:
+        clod_pose(fk, scales, nm, f, -99, 1, CLOD_FROM[0])
+
+def burrowed_enter(f):
+    """From the rest pose: the wyrm rears, then writhes its coil down into the ground, the neck swaying and
+    sinking forward, while the bed of earth spreads and three clods fly up; it ends in the burrowed pose and holds."""
+    u = curve([(5, 0, 's'), (29, 1, 's')], f)
+    churn = curve([(0, 0, 's'), (5, 1, 's'), (24, 1, 's'), (32, 0, 's')], f)
+    rear = curve([(0, 0, 's'), (5, 1, 's'), (15, 0, 's')], f)
+    fk, foot, scales = burrowed(u, 3.2 * churn, 2 * pi * f / 8, lift=0.04 * rear, neck=[4.0 * rear] * len(NCH),
+                                sway=5.0 * churn * sin(2 * pi * f / 10), jaw=10.0 * rear,
+                                stir=curve([(0, 0, 's'), (5, 14, 's'), (12, 0, 's')], f))
+    earth(fk, scales, curve([(3, 0, 's'), (27, 1, 'o')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 6 + 5.0 * i, 9, CLOD_FROM[i], apex=0.6 + 0.1 * (i % 2))
+    return fk, foot, scales
+
+def burrowed_idle(f):
+    """Loop in the burrowed pose: the coil heaves slowly in the earth, the neck sways and the jaw works."""
+    w = 2 * pi * f / BIDLE_FRAMES
+    fk, foot, scales = burrowed(1.0, lift=0.012 * sin(w), neck=[1.2 * osc(w, 0.35 * i) for i in range(len(NCH))],
+                                sway=2.5 * sin(w), jaw=5.0 * (0.5 - 0.5 * cos(2 * w)))
+    earth(fk, scales, 1.0, 1.0 + 0.03 * sin(w))
+    no_clods(fk, scales, f)
+    return fk, foot, scales
+
+BA_HIT = 9.0
+BSTRIKE = [a * 0.30 for a in STRIKE]
+
+def bc(keys, f):
+    return curve([(0, 0, 's')] + keys + [(BATTACK_FRAMES, 0, 's')], f)
+
+def burrowed_attack(f):
+    """Ossuary Spines from the bed: the neck rears back with the jaws wide (frames 0-6), snaps forward and down
+    at frame 9 while the coil jolts, the earth heaves and two clods jump, and returns to the burrowed pose. The
+    spines that burst from the ground ahead are the strike effect."""
+    k = bc([(6, -1, 's'), (BA_HIT, 1, 'i'), (13, 0.95, 'o'), (20, 0.2, 's')], f)
+    neck = [(-k * WIND[i] * 0.8 if k < 0 else k * BSTRIKE[i]) for i in range(len(NCH))]
+    fk, foot, scales = burrowed(1.0, bc([(6, 1.0, 's'), (BA_HIT + 0.5, -1.6, 'i'), (15, 0.5, 'o')], f), 0.0,
+                                lift=bc([(6, -0.03, 's'), (BA_HIT, 0.07, 'i'), (13, 0.04, 'o')], f), neck=neck,
+                                jaw=bc([(6, 16, 's'), (BA_HIT, -10, 'i'), (13, -8, 'o'), (18, 5, 's')], f))
+    earth(fk, scales, 1.0 + bc([(BA_HIT, 0.04, 'i'), (13, 0.02, 'o')], f), 1.0 + bc([(5, -0.06, 's'), (BA_HIT, 0.30, 'i'), (14, 0.08, 'o')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, BA_HIT - 0.5 + 1.5 * i if i < 2 else -99, 8, CLOD_FROM[i], apex=0.40)
+    return fk, foot, scales
+
+def burrowed_leave(f):
+    """From the burrowed pose: the bed heaves and bursts, the wyrm writhes its coil up out of it and rears,
+    the soil spreads flat and vanishes, and the neck settles exactly into the rest pose."""
+    u = curve([(3, 1, 's'), (17, 0, 's')], f)
+    churn = curve([(1, 0, 's'), (5, 1, 's'), (16, 1, 's'), (23, 0, 's')], f)
+    rear = curve([(6, 0, 's'), (15, 1, 's'), (LEAVE_FRAMES, 0, 's')], f)
+    fk, foot, scales = burrowed(u, 3.2 * churn, 2 * pi * f / 8,
+                                lift=curve([(0, 0, 's'), (3, 0.04, 's'), (16, 0.05, 's'), (24, -0.01, 's'), (LEAVE_FRAMES, 0, 's')], f),
+                                neck=[5.0 * rear] * len(NCH), sway=5.0 * churn * sin(2 * pi * f / 8), jaw=12.0 * rear,
+                                stir=curve([(16, 0, 's'), (22, 12, 's'), (LEAVE_FRAMES, 0, 's')], f))
+    g = curve([(0, 1, 's'), (3, 1.06, 's'), (16, 1.15, 's')], f)
+    earth(fk, scales, g if f < 17 else 0.0, curve([(0, 1, 's'), (3, 1.3, 's'), (16, 0.03, 's')], f))
+    for i, nm in enumerate(CLODS):
+        clod_pose(fk, scales, nm, f, 2 + 2.0 * i, 9, CLOD_FROM[i], apex=0.7 - 0.1 * (i % 2))
+    return fk, foot, scales
+
+BHIT = snout([MODE_N[i] + BSTRIKE[i] for i in range(len(NCH))]) - V((0, 0, SINK))
+print('UNIT burrowed strike snout', [round(x, 2) for x in BHIT], flush=True)
+
+def bspike(i, plane, x0, t0):
+    """`spike` for the burrowed attack: the same blade, starting at x0 on frame t0."""
+    x = x0 + SPIKE_DX * i
+    h, wd = 0.80 + 0.13 * i, 0.62 + 0.05 * i
+    f0 = t0 + SPIKE_DT * i
+    ax = (V((0.6, 0.8, 0)), V((0.8, -0.6, 0)), V((0.3, -0.95, 0)))[plane]
+    if plane == 2:
+        h, wd = h * 0.9, wd * 0.7
+    side = 0.07 if i % 2 == 0 else -0.07
+
+    def seg(f):
+        u = max(0.0, min(1.0, (f - f0) / SPIKE_SWEEP))
+        c = V((x, side, 0.02))
+        apex = c + V((0.10 * h, 0, h))
+        outer = c.lerp(apex, 1 - abs(2 * u - 1)) + ax * (u - 0.5) * wd * 0.3
+        return c + ax * (u - 0.5) * wd, outer
+    tr = dict(seg=seg, window=(f0, f0 + SPIKE_SWEEP), reach=1.0, fade=7.0, sparks=0.14 if plane < 2 else 0, spark_size=1.4)
+    if plane == 2:
+        tr.update(color=FXBONE, fade=9.0)
+    return tr
+
+BX0 = max(BHIT.x + 0.25, MOUND_C.x + MOUND_R[0] + 0.15)
+BFX = dict(clip='BurrowedAttack', color=FXC,
+           trails=[dict(bone='head', window=(6.5, BA_HIT + 1.3), reach=0.7)]
+           + [bspike(i, p, BX0, BA_HIT + 1.0) for i in range(NSPIKE) for p in (0, 1, 2)])
+
 # ------------------------------------------------------------------ paint views
 # The coiled pose has no mirror plane, so the kit's mirrored side view would paint ghost detail on the far half.
 # Six plain views instead: the game camera's own, its opposite, both sides, top and front.
@@ -600,6 +809,21 @@ unitkit.aim = wyrm_aim
 unitkit.set_views = wyrm_views
 unitkit.write_jobs = wyrm_jobs
 
+def at_rest(pose, moved=(), stretched=()):
+    """Wraps a clip so that it also keys, at rest, the offsets and stretches that only other clips use: no clip
+    then inherits what another one left."""
+    def wrapped(f):
+        fk, foot, sc = pose(f)
+        fk, sc = dict(fk), dict(sc)
+        for n in moved:
+            v = fk.get(n, (Matrix.Identity(4),))
+            if len(v) < 2:
+                fk[n] = (v[0], (0, 0, 0))
+        for n in stretched:
+            sc.setdefault(n, 1.0)
+        return fk, foot, sc
+    return wrapped
+
 UNIT = dict(
     slug='grave_burrower',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/grave_burrower_idle.png',
@@ -609,9 +833,14 @@ UNIT = dict(
     materials=MATS,
     legs=[],
     frame=((-0.1, 0.25, 1.15), 3.4),
-    clips={'Walk': dict(frames=NW, pose=walk, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=NA, pose=attack)},
-    fx=FX,
+    clips={'Walk': dict(frames=NW, pose=hidden(walk), loop=True, travel=TRAVEL),
+           'Attack': dict(frames=NA, pose=hidden(at_rest(attack, ('body',)))),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+           'BurrowedEnter': dict(frames=ENTER_FRAMES, pose=burrowed_enter),
+           'BurrowedIdle': dict(frames=BIDLE_FRAMES, pose=burrowed_idle, loop=True),
+           'BurrowedAttack': dict(frames=BATTACK_FRAMES, pose=burrowed_attack),
+           'BurrowedLeave': dict(frames=LEAVE_FRAMES, pose=burrowed_leave)},
+    fx=[FX, BFX],
 )
 if __name__ == '__main__':
     run(UNIT, __file__)
