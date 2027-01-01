@@ -1,10 +1,49 @@
 # To do
 
-Order, set by the owner on 2026-12-31: map objects (section 3, built), then the missing animations (section 5), then
-improvement rounds: units (1), buildings (2), map objects (3). A new request for models comes first; the rounds resume
-after it.
+## Handover (2027-01-01, end of the missing-animations stage)
 
-## 1. Units: improvement round (running)
+Read this first. The sections below it are the detailed lists.
+
+**Order of work, set by the owner on 2026-12-31:** map objects, then missing animations, then improvement rounds:
+units (section 1), buildings (2), map objects (3). A new request for models comes first; the rounds resume after it.
+
+**Done and pushed (`main`, last commit "Clips batch 12"):**
+- 79 units, 71 buildings, 21 map objects, all built and painted.
+- Missing animations: every row of `kit/CLIPS.md` is done (batches 0 to 12). Every unit has `Idle`; 16 have `Cast`;
+  the burrowing units, the two burrowing buildings and the four machines have their mode clips.
+
+**Next: the units improvement round.** Sources of work, in this order:
+1. Section 5: per-batch leftovers of the new clips. The worst: `jet_jumper` and `psi_grey` Idle read as attacks;
+   burrow mounds flat, `BurrowedLeave` pops; the machine-mode leftovers of batch 6.
+2. Section 5: old `Attack`/`Walk` clips that fail `kit/glbcheck.py` (they end off the rest pose, or a turning part
+   ends a partial turn). Fix the clip, or relax the checker for symmetric turning parts; decide once, in the kit.
+3. Section 1: model leftovers (unpainted backs, `crypt_stalker`, `twin_soul_avatar`, plain `Hatch` interiors).
+Then buildings (section 2), then map objects (section 3; fix the three `mapkit` faults listed there first).
+
+**How the work is orchestrated:**
+- One delegated builder per batch (`delegate_task`, role implementation, async), three or four units per batch,
+  at most four builders at once. Do not poll; each reports back to the session that started it.
+- Briefs are in `kit/`: `BRIEF.md` (units), `BRIEF_BUILDING.md`, `BRIEF_MAPOBJECT.md`, `BRIEF_CLIPS.md`. The task
+  text names the brief, the units and what to fix; builders do not commit.
+- Task texts say: render one Blender at a time while the load is under 20, in background commands of at most
+  three units (two-hour limit); run `kit/glbcheck.py <new.glb> <old.glb>` on every changed unit.
+- On each report: look at the game-view strips yourself, append leftovers here, commit unsigned
+  (`git commit --no-gpg-sign`), push, and report to the owner with a picture.
+- At the end of each round, with no builder running: rewrite this handover (ideally around 40 lines), commit, push,
+  and restart the thread with fresh context pointing here.
+- Flow (textures) only through `kit/flow.sh`, one job at a time, three attempts per picture; if it is signed out
+  or out of credits, stop and tell the owner. Nothing in the game repository is changed by this work.
+
+**Open decisions (the owner has not answered; do not wait for them):**
+- Mantis glow colour; an upright rebuild of `ghoul_thrall`; `watchtower` turned 45°; whether `fx_plume` is wanted.
+- Orientation of `cathedral_of_night`, `abomination_vault`, `warp_gate_dome`.
+- `Cast` clips for Blink, Shadow Stride, Lunge, Explode; worker load pictures (`-minerals`, `-gas`).
+- The clip names (`Idle`, `Cast`, `<Mode><Slice>`) are ours; the owner has not objected.
+- Before the repository can be public: remove the Flow project URL and the rejected pictures.
+- The game's `tools/unit_models/reduce.py` reads only `Walk` and `Attack`; it must change before the game can use
+  the new clips. That is work in the game repository, not started.
+
+## 1. Units: improvement round (next)
 
 All 79 units are built and painted. The round goes over them again, always fixing the unit that is furthest from
 its artwork, judged from the game camera in `<slug>/overview.jpg`.
@@ -221,7 +260,7 @@ Order (the list's section 5):
 
 Every unit reworked from now on gets its `fx_muzzle` bones in the same pass.
 
-## 5. Missing animations (stage 2, started 2026-12-31)
+## 5. Missing animations (stage 2, done 2027-01-01)
 
 The list is `kit/CLIPS.md` (187 new clips: `Idle`, `Cast`, mode clips), the builders' brief `kit/BRIEF_CLIPS.md`,
 the checker `kit/glbcheck.py`. Batch 0 (`burrow_scorpion`) is done; batches 1 to 12 follow the table in `CLIPS.md`.

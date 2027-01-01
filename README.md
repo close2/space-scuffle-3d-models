@@ -102,6 +102,18 @@ clips and a glowing strike effect; the buildings are under `buildings/` (see bel
 - **Weapons.** Defence buildings carry an `fx_muzzle` bone at the weapon's tip.
 - **Files.** The same as in a unit directory. `kit/BRIEF_BUILDING.md` is the brief a building was built from.
 
+## Map objects
+
+`map_objects/<slug>/` holds the 21 map objects (resources, rocks, towers and the like). `kit/BRIEF_MAPOBJECT.md` is
+the brief they were built from; `TODO.md` section 3 lists them with known faults.
+
+## Clips
+
+Every unit has `Walk`, `Attack` and `Idle` (48 frames, loop). Casters have `Cast`. Units with a second state have
+mode clips named `<Mode><Slice>`, for example `BurrowedEnter`, `BurrowedIdle`, `BurrowedLeave`, `SiegeModeAttack`.
+Mode geometry (an earth mound, siege struts) sits on bones of its own and is scaled to nothing in the other clips.
+`kit/CLIPS.md` lists the clips of every unit, and `kit/glbcheck.py` checks an exported `.glb` against the rules.
+
 ## What is in a unit directory
 
 - `<slug>.glb`: the game-ready model (mesh, skeleton, painted atlas where there is one, and the animation clips). The strike
