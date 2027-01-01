@@ -412,7 +412,8 @@ def fly(f):
 IDLE_FRAMES = 48
 
 def idle(f):
-    """Hovering in place, from and to the rest pose: two slow wing beats with each joint lagging the one before it,
+    """Hovering in place, from and to the rest pose: two slow wing beats, as far below rest as above it, with each
+    joint lagging the one before it,
     the body rising on each downstroke and rolling a little, the rear swaying behind, the head turning to one side
     and back, the tentacle fan hanging and curling in a wave that runs from the outer pair to the inner ones."""
     w = 2 * pi * f / IDLE_FRAMES
@@ -423,7 +424,10 @@ def idle(f):
         'rear2': (Ry(d(6.0 * osc(b2, 2.2))) @ Rz(d(6.0 * osc(w, 1.6))),),
         'head': (Rz(d(11.0 * sin(w))) @ Ry(d(4.0 * osc(b2, 0.7))),),
     }
-    flap(fk, 19 * sin(b2), 9 * osc(b2, 0.8), 10 * osc(b2, 1.5), 12 * osc(b2, 2.2), twist=4 * (cos(b2) - 1))
+    # Each joint swings evenly about rest: a plain sine whose lag grows from nothing at the loop's ends to its full
+    # value in the middle (osc() would shift the outer joints upward by the sine of their lag).
+    g = 0.5 - 0.5 * cos(w)
+    flap(fk, 19 * sin(b2), 9 * sin(b2 - 0.8 * g), 10 * sin(b2 - 1.5 * g), 12 * sin(b2 - 2.2 * g), twist=4 * sin(b2 - 0.8 * g))
     scales = {}
     for s, sfx in ((1, '.L'), (-1, '.R')):
         o = 0.0 if s > 0 else 0.6

@@ -583,25 +583,26 @@ IDLE_FRAMES = 48
 
 def idle(f):
     """Standing loop from and to the rest pose, the engine running: the trike rocks a hand's width forward and back
-    on its wheels (they turn with it), the chassis nods and rolls on the suspension and shivers, fenders and tanks
-    rattle, the antennas whip, the emitter lifts and lowers, and once per loop the engine is revved: the nose
-    rears, everything shakes and the nozzle is pumped (frames 20-36)."""
+    on its wheels (they turn with it), the chassis nods and rolls on the suspension and shakes with the engine,
+    fenders and tanks rattle, the antennas whip, the emitter scans slowly to the left and to the right (18 degrees
+    each way, lifting as it swings out), and once per loop the engine is revved: the nose rears, everything shakes
+    harder and the nozzle is pumped (frames 20-36)."""
     w = 2 * pi * f / IDLE_FRAMES
     d = radians
     rev = curve([(0, 0, 's'), (20, 0, 's'), (24, 1, 'o'), (30, 0.6, 's'), (36, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
     buzz, buzz2 = sin(8 * w), sin(12 * w)
-    ang = d(11.0) * sin(w)
+    ang = d(13.0) * sin(w)
     fk, scales = {}, {}
     fk['root'] = (Ry(0.0), (RW * ang, 0, 0))
-    pitch = d(2.0) * sin(2 * w) - d(3.8) * rev + d(0.35 + 0.6 * rev) * buzz
-    hull_pose(fk, scales, pitch, (0.02 * sin(2 * w), 0, 0.025 * sin(2 * w) + 0.02 * rev + 0.006 * rev * buzz2),
-              roll=d(1.6) * sin(w) + d(0.5) * rev * buzz2)
+    pitch = d(2.0) * sin(2 * w) - d(3.8) * rev + d(0.8 + 0.8 * rev) * buzz
+    hull_pose(fk, scales, pitch, (0.02 * sin(2 * w), 0, 0.025 * sin(2 * w) + 0.02 * rev + (0.010 + 0.010 * rev) * buzz2),
+              roll=d(2.2) * sin(w) + d(0.4 + 0.5 * rev) * buzz2)
     fk['wheel.F'] = (Ry(ang),)
     for s, sfx in SFX:
         fk['wheel' + sfx] = (Ry(ang),)
-        fk['fender' + sfx] = (Ry(d(2.0) * osc(2 * w, 1.0 + 0.6 * s) + d(1.0 + 1.5 * rev) * buzz),)
-        fk['tank' + sfx] = (Rx(d(2.0) * s * osc(2 * w, 1.2)) @ Ry(d(2.5) * osc(2 * w, 1.6 + 0.4 * s) + d(1.5) * rev * buzz2),)
-    fk['gun'] = (Ry(-1.9 * pitch - d(8.0) * (0.5 - 0.5 * cos(w))),)
+        fk['fender' + sfx] = (Ry(d(2.0) * osc(2 * w, 1.0 + 0.6 * s) + d(1.8 + 1.5 * rev) * buzz),)
+        fk['tank' + sfx] = (Rx(d(2.0) * s * osc(2 * w, 1.2)) @ Ry(d(2.5) * osc(2 * w, 1.6 + 0.4 * s) + d(1.0 + 1.5 * rev) * buzz2),)
+    fk['gun'] = (Rz(d(18.0) * sin(w)) @ Ry(-1.9 * pitch - d(7.0) * sin(w) ** 2),)
     fk['nozzle'] = (Ry(0.0), (0.10 * rev * sin(2 * pi * (f - 20) / 8), 0, 0))
     scales['nozzle'] = 1.0
     for i in range(len(ANTS)):

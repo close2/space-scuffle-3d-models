@@ -329,3 +329,8 @@ Leftovers of the trial, for the improvement round:
   gear (works back and forth), `phase_prism_saucer` halo and shards. Leftovers: fans and flames turn faster in
   Walk (15° a frame) and the shard orbit is four times faster: look at them in motion; the orb's gear is barely
   readable at game size; `soul_ferry`/`soul_lantern` export warns "more than 4 joint vertex influences".
+- U6, done: Idle of `napalm_wheeler` (emitter scans), `spore_matriarch` (two flicks of claws and feelers), `void_goliath`
+  (dome swells to an egg), `vampire_bat_fiend` (wings breathe instead of beating), `sky_leviathan` (beat even around
+  rest). Leftovers: the wheeler has no pilot-flame bone and its shake is a pixel; the matriarch's gesture stays a
+  few pixels; the goliath's ribs stand slightly outside the collar at full swell; the fiend hovers on nearly
+  still wings; the leviathan's outer joints run slower in the first beat than in the second.

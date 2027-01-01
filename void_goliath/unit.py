@@ -346,7 +346,7 @@ IDLE_FRAMES = 48
 def idle(f):
     """Standing its ground, from and to the rest pose: the chassis shifts slowly from side to side over the four
     planted feet and sinks and rises twice, the hull turns to one side and the other and rocks, the crystal dome
-    rides up and down and swells with each breath, and the two cannons track up and down out of step. One small
+    rides up and down and swells with each breath (a tenth wider, a third higher), and the two cannons track up and down out of step. One small
     gesture: the hull dips its nose and the cannons lift as if sighting (frames 18-34)."""
     d = radians
     w = 2 * pi * f / IDLE_FRAMES
@@ -358,8 +358,8 @@ def idle(f):
                  (0, 0, 0.02 * osc(2 * w, 0.8))),
         'dome': (Ry(0.0), (0, 0, 0.03 * osc(2 * w, 1.4))),
     }
-    dm = 1 + 0.05 * br
-    scales = {'dome': (dm, dm, dm)}
+    dm = 1 + 0.11 * br
+    scales = {'dome': (dm, 1 + 0.32 * br, dm)}       # bone space: the second value is the height
     for s, sfx in ((1, '.L'), (-1, '.R')):
         o = 0.0 if s > 0 else pi / 2
         fk['mount' + sfx] = (Rx(s * d(3) * osc(2 * w, 0.8 + o)),)
