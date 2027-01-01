@@ -77,8 +77,9 @@ TRIM = L(0.44, 0.20, 0.64); TRIM_D = L(0.34, 0.15, 0.54)
 # joints, hands and feet; the lightning veins are separate emissive strands (Glow), the core is its own material
 EN = L(0.58, 0.32, 0.92); EN_D = L(0.31, 0.14, 0.70); EN_P = L(0.90, 0.70, 0.99); EN_L = L(1.0, 0.93, 1.0)
 EN_V = L(0.90, 0.72, 1.0)
-FACE = L(0.85, 0.75, 0.98); FACE_D = L(0.50, 0.35, 0.78); FACE_L = L(0.98, 0.93, 1.0)
-FL_B = L(0.56, 0.25, 0.88); FL_M = L(0.75, 0.44, 0.96); FL_T = L(0.97, 0.87, 1.0)
+FACE = L(0.76, 0.62, 0.97); FACE_D = L(0.45, 0.27, 0.78); FACE_L = L(0.98, 0.93, 1.0)
+FACE_S = L(0.30, 0.15, 0.62); EYE_G = L(1.0, 0.96, 1.0)
+FL_B = L(0.40, 0.13, 0.80); FL_M = L(0.62, 0.27, 0.95); FL_T = L(0.96, 0.80, 1.0)
 GEM = L(0.50, 0.05, 0.92); GEM_L = L(0.85, 0.40, 1.0)
 PSI = (0.42, 0.11, 1.0); CORE = (0.85, 0.62, 1.0); VEIN = (1.0, 0.70, 1.0); HEARTC = (1.0, 0.76, 1.0); EYE = (0.93, 0.86, 1.0)
 ARM, ENM, GEMM, GLOWM, FLAME, FACEM, EYEM, COREM = range(8)
@@ -91,12 +92,17 @@ MATS = [
     dict(name='Glow', color=VEIN, emit=0.9, rough=0.4),
     dict(name='Flame', rough=0.6, coat=0.0, emit=0.6, paint=False),
     dict(name='Face', rough=0.6, coat=0.0, emit=0.22, paint=False),
-    dict(name='Eye', color=EYE, emit=2.2, rough=0.3),
+    dict(name='Eye', color=EYE, emit=3.0, rough=0.3),
     dict(name='Core', color=HEARTC, emit=0.85, rough=0.4),
 ]
 
 # painted look (Standard view transform, brighter world): name -> (base colour factor, emission strength)
-SELF_LIT = {'Energy': (0.42, 0.40), 'Flame': (0.55, 0.62), 'Face': (0.80, 0.36), 'Crystal': (0.60, 0.55)}
+# The game (tools/unit_models/reduce.py, unit_model.wgsl) keeps of a textured material only the atlas colour and ONE
+# emission strength (max emissiveFactor x emissive strength); it shows atlas x (light + strength). An emissive
+# texture, alpha and the base colour factor are dropped. So the glow is made of a high strength on the energy
+# materials and of an atlas that carries the light's structure itself (energy_rgb): deep saturated violet, bright
+# clouds, near-white lightning and core. The atlas is also the emissive texture of the .glb for other viewers.
+SELF_LIT = {'Energy': (0.40, 1.5), 'Flame': (0.50, 0.80), 'Face': (0.70, 0.50), 'Crystal': (0.60, 0.55)}
 _use_atlas = K.use_atlas
 
 def use_atlas(ob):
@@ -114,7 +120,120 @@ def use_atlas(ob):
         nt.links.new(src, mul.inputs['A'])
         nt.links.new(mul.outputs['Result'], p.inputs['Base Color'])
         p.inputs['Emission Strength'].default_value = e
-K.use_atlas = use_atlas
+
+def use_atlas_repaint(ob):
+    if 'repaint' in ARGS and 'bake' not in ARGS:     # only the energy texels again, without a new projection
+        energy_texels(ob)
+    use_atlas(ob)
+K.use_atlas = use_atlas_repaint
+
+# ------------------------------------------------------------------ the energy body, painted per texel into the atlas
+def _noise(P, seed, freq):
+    """Smooth 3D value noise, about -0.7..0.7, at the points P (n, 3)."""
+    import numpy as np
+    G = np.random.RandomState(seed).uniform(-1, 1, (32, 32, 32)).astype(np.float32)
+    Q = P * freq + 100.0
+    i = np.floor(Q).astype(int)
+    f = Q - i
+    f = f * f * (3 - 2 * f)
+    out = np.zeros(len(P), np.float32)
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                out += w * G[(i[:, 0] + dx) % 32, (i[:, 1] + dy) % 32, (i[:, 2] + dz) % 32]
+    return out
+
+E_DEEP = L(0.20, 0.07, 0.50); E_MID = L(0.47, 0.19, 0.86); E_HOT = L(0.80, 0.45, 1.0); E_WHITE = (1.0, 0.90, 1.0)
+
+def energy_rgb(P):
+    """Linear colour of the energy body at the rest-pose points P (n, 3): deep violet with brighter clouds, forked
+    near-white lightning with a pink halo, pink to white around the chest core, darker far from it."""
+    import numpy as np
+    sm = lambda e0, e1, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - e0) / (e1 - e0), 0, 1))
+    lerp = lambda a, b, f: a + (np.array(b, np.float32) - a) * f[:, None]
+    P = P.astype(np.float32)
+    r = np.linalg.norm(P - np.array(HEART, np.float32), axis=1)
+    cloud = _noise(P, 1, 2.6) + 0.5 * _noise(P, 2, 6.0)
+    c = lerp(np.tile(np.array(E_DEEP, np.float32), (len(P), 1)), E_MID, sm(-0.35, 0.45, cloud))
+    c = lerp(c, E_DEEP, 0.55 * sm(1.0, 1.9, r))
+    warp = np.stack([_noise(P, 3 + k, 9.0) for k in range(3)], 1) * 0.045      # jagged, like lightning
+    near = sm(1.3, 0.3, r)                                                       # more and brighter toward the core
+    for seed, freq, wd, amt in ((7, 4.2, 0.030, 1.0), (8, 7.5, 0.040, 0.65)):
+        v = _noise(P + warp, seed, freq)
+        on = sm(-0.25, 0.15, _noise(P, seed + 10, 1.8)) * (0.55 + 0.45 * near) * amt
+        c = lerp(c, E_HOT, 0.60 * np.exp(-(v / (wd * 4.5)) ** 2) * on)
+        c = lerp(c, E_WHITE, np.exp(-(v / wd) ** 2) * on)
+    c = lerp(c, E_HOT, 0.75 * sm(0.52, 0.18, r))
+    return lerp(c, E_WHITE, 0.8 * sm(0.25, 0.06, r))
+
+def energy_texels(ob, R=2048):
+    """Repaints the atlas texels of the Energy material with energy_rgb of their rest position."""
+    import numpy as np
+    from PIL import Image
+    me = ob.data
+    me.calc_loop_triangles()
+    T = len(me.loop_triangles)
+    tl = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('loops', tl); tl = tl.reshape(T, 3)
+    tv = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('vertices', tv); tv = tv.reshape(T, 3)
+    tm = np.zeros(T, np.int32); me.loop_triangles.foreach_get('material_index', tm)
+    co = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    ua = np.zeros(len(me.loops) * 2, np.float32); me.uv_layers['Atlas'].data.foreach_get('uv', ua); ua = ua.reshape(-1, 2)
+    pos = np.zeros((R, R, 3), np.float32)
+    mat = np.full((R, R), -1, np.int8)
+    for t in range(T):          # the kit's rasterisation (bake_atlas), so the texels are the same ones
+        p = ua[tl[t]] * R
+        x0, y0 = np.floor(p.min(0)).astype(int) - 1
+        x1, y1 = np.ceil(p.max(0)).astype(int) + 1
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, R - 1), min(y1, R - 1)
+        (a0, a1), (b0, b1), (c0, c1) = p
+        den = (b1 - c1) * (a0 - c0) + (c0 - b0) * (a1 - c1)
+        if abs(den) < 1e-9 or x1 < x0 or y1 < y0:
+            continue
+        X_, Y_ = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((b1 - c1) * (X_ - c0) + (c0 - b0) * (Y_ - c1)) / den
+        w1 = ((c1 - a1) * (X_ - c0) + (a0 - c0) * (Y_ - c1)) / den
+        w2 = 1 - w0 - w1
+        m = (w0 >= -0.3) & (w1 >= -0.3) & (w2 >= -0.3)
+        m &= ((w0 >= 0) & (w1 >= 0) & (w2 >= 0)) | (mat[y0:y1 + 1, x0:x1 + 1] < 0)
+        if not m.any():
+            continue
+        ys, xs = np.nonzero(m)
+        ys += y0; xs += x0
+        pos[ys, xs] = np.stack([w0[m], w1[m], w2[m]], 1) @ co[tv[t]]
+        mat[ys, xs] = tm[t]
+    path = os.path.join(K.OUT, 'tex', 'atlas.png')
+    out = ((np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255) ** 2.2)[::-1].copy()
+    sel = mat == ENM
+    out[sel] = energy_rgb(pos[sel])
+    fys, fxs = np.nonzero(mat == FACEM)     # the faces: face_colour at texel instead of vertex resolution
+    fw, lf = V((cos(YAW), sin(YAW), 0)), V((-sin(YAW), cos(YAW), 0))
+    for y_, x_ in zip(fys, fxs):
+        q = V(pos[y_, x_]); q.y = abs(q.y)
+        rel = q - (HC + Y * FY * HS)
+        z = max(FZ0, min(FZ1, rel.z / HZ))
+        pf = fprof(z)
+        a = atan2(-rel.dot(lf) / (pf[1] * HW), (rel.dot(fw) - pf[3] * HS) / (pf[2] * HS))
+        out[y_, x_] = face_colour(z, a)
+    filled = mat >= 0
+    for _ in range(8):          # grow the islands into the empty texels around them, as the kit does
+        f = filled.astype(np.float32)
+        acc = np.zeros_like(out); cnt = np.zeros_like(f)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            acc += np.roll(out * f[..., None], (dy, dx), (0, 1)); cnt += np.roll(f, (dy, dx), (0, 1))
+        grow = ~filled & (cnt > 0)
+        out[grow] = acc[grow] / cnt[grow][:, None]
+        filled = filled | grow
+    out[~filled] = 0.2
+    Image.fromarray((np.clip(out, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(path)
+    print('PAINT energy: %d texels, faces: %d' % (int(sel.sum()), len(fys)), flush=True)
+
+_bake_atlas = K.bake_atlas
+
+def bake_atlas(ob, R=2048):
+    _bake_atlas(ob, R)
+    energy_texels(ob, R)
+K.bake_atlas = bake_atlas
 
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 d = radians
@@ -305,24 +424,37 @@ def face_relief(z, a):
     """Radius factor of the face at height z and angle a from straight ahead: brow, eye sockets, nose, cheekbones,
     lips and chin."""
     aa = abs(a)
-    nose = 0.25 * g(a, 0.15) * ss(0.075, -0.04, z) * ss(-0.082, -0.052, z) + 0.05 * g(a, 0.12) * g(z - 0.04, 0.04)
-    brow = 0.08 * g(z - 0.062, 0.02) * g(a, 0.8)
-    sock = -0.125 * g(aa - 0.42, 0.19) * g(z - 0.022, 0.027)
-    cheek = 0.045 * g(aa - 0.60, 0.25) * g(z + 0.035, 0.035)
+    nose = 0.27 * g(a, 0.14) * ss(0.075, -0.04, z) * ss(-0.082, -0.052, z) + 0.05 * g(a, 0.12) * g(z - 0.04, 0.04)
+    bz = 0.050 + 0.020 * min(aa, 0.7) / 0.7                   # a stern brow: low over the nose, rising outward
+    brow = 0.135 * g(z - bz, 0.017) * g(a, 0.85)
+    sock = -0.165 * g(aa - 0.42, 0.19) * g(z - 0.018, 0.025)
+    cheek = 0.085 * g(aa - 0.68, 0.22) * g(z + 0.030, 0.028)     # cheekbone, and the hollow under it
+    hollow = -0.065 * g(aa - 0.55, 0.22) * g(z + 0.095, 0.035)
+    jaw = 0.13 * g(aa - 0.95, 0.30) * g(z + 0.140, 0.032)        # the corner of the jaw
     lips = 0.06 * g(a, 0.26) * g(z + 0.100, 0.013)
     dent = -0.035 * g(a, 0.3) * g(z + 0.128, 0.012) - 0.03 * g(a, 0.2) * g(z + 0.078, 0.008)
-    chin = 0.10 * g(a, 0.34) * g(z + 0.165, 0.028)
-    return 1 + nose + brow + sock + cheek + lips + dent + chin
+    chin = 0.11 * g(a, 0.42) * g(z + 0.168, 0.026)
+    return 1 + nose + brow + sock + cheek + hollow + jaw + lips + dent + chin
 
 def face_colour(z, a):
     aa = abs(a)
     c = mix(FACE, FACE_D, 0.95 * g(aa - 0.42, 0.23) * g(z - 0.026, 0.034))                 # eye sockets
+    c = mix(c, FACE_S, 0.9 * g(aa - 0.40, 0.26) * g(z - 0.040, 0.011))                    # the brow's shadow over the eye
+    c = mix(c, FACE_S, 0.55 * g(aa - 0.55, 0.20) * g(z + 0.095, 0.032))                   # the hollow under the cheekbone
+    c = mix(c, FACE_D, 0.45 * ss(0.75, 1.15, aa) * g(z + 0.02, 0.09))                     # the side plane of the face
     c = mix(c, FACE_D, 0.5 * g(aa - 0.21, 0.07) * g(z + 0.045, 0.03))                     # beside the nose
     c = mix(c, FACE_D, 0.55 * g(a, 0.3) * g(z + 0.128, 0.014))                            # under the lip
     c = mix(c, FACE_D, 0.5 * g(a, 0.16) * g(z + 0.078, 0.009))                            # under the nose
     c = mix(c, FACE_L, 0.55 * g(a, 0.07) * ss(0.07, -0.03, z) * ss(-0.075, -0.05, z)      # nose ridge
-            + 0.4 * g(z - 0.064, 0.016) * g(a, 0.7) + 0.3 * g(aa - 0.6, 0.2) * g(z + 0.035, 0.03) + 0.3 * g(a, 0.25) * g(z + 0.165, 0.025))
-    c = mix(c, FACE_D, 0.75 * g(a, 0.2) * g(z + 0.100, 0.0055))                           # the line of the mouth
+            + 0.6 * g(z - 0.070, 0.012) * g(a, 0.8) + 0.55 * g(aa - 0.68, 0.18) * g(z + 0.030, 0.022)
+            + 0.45 * g(a, 0.22) * g(z + 0.165, 0.022) + 0.35 * g(aa - 1.0, 0.2) * g(z + 0.145, 0.02))
+    bz = 0.050 + 0.020 * min(aa, 0.7) / 0.7
+    c = mix(c, FACE_S, 0.85 * g(z - (bz - 0.014), 0.0045) * ss(0.12, 0.22, aa) * ss(0.80, 0.66, aa))   # the brow's lower edge
+    c = mix(c, FACE_S, 0.6 * g(aa - 0.16, 0.035) * ss(0.045, 0.02, z) * ss(-0.075, -0.05, z))         # the sides of the nose
+    c = mix(c, FACE_S, 0.35 * ss(-0.150, -0.172, z) * ss(0.50, 0.75, aa) * ss(-0.215, -0.19, z))   # under the jaw
+    c = mix(c, EYE_G, 0.95 * g(aa - 0.42, 0.105) * g(z - 0.018, 0.013)                    # the eyes light their sockets
+            + 0.40 * g(aa - 0.45, 0.17) * g(z + 0.004, 0.020))
+    c = mix(c, FACE_S, 0.85 * g(a, 0.22) * g(z + 0.100, 0.0065))                           # the line of the mouth
     c = mix(c, FACE_D, ss(0.85, 1.5, aa) * 0.55)
     c = mix(c, FACE_D, 0.4 * ss(-0.10, -0.19, z) * ss(0.25, 0.7, aa))                     # under the jaw line                                          # the side of the head
     c = mix(c, EN, ss(1.5, 2.2, aa))                                                      # the back of it
@@ -368,7 +500,7 @@ def build_face(b, s):
         k = face_relief(z, a) + 0.035
         at = c + f * (p[3] + p[2] * k * cos(a)) * HS + l * (p[1] * k * sin(a)) * HW + Z * z * HZ
         tang = (l * cos(a) * p[1] * HW - f * sin(a) * p[2] * HS).normalized()
-        b.blob(at, tang * 0.023 * HS, 0.0085 * HS, 0.010 * HS, 'head', EYE, up=(at - c - Z * z * HZ).normalized(), n=8, k=6, mat=EYEM)
+        b.blob(at, tang * 0.027 * HS, 0.0095 * HS, 0.010 * HS, 'head', EYE, up=(at - c - Z * z * HZ).normalized(), n=8, k=6, mat=EYEM)
 
 def build_head(b):
     b.side = 1
@@ -391,7 +523,7 @@ def build_head(b):
     b.side = 1
 
     def flame(t, th, co):
-        return mix(mix(FL_B, FL_M, ss(0.0, 0.35, t)), FL_T, ss(0.30, 0.92, t))        # paler all the way to the tip
+        return mix(mix(FL_B, FL_M, ss(0.0, 0.45, t)), FL_T, ss(0.50, 0.98, t))        # deep at the root, pale only at the tip
 
     # the root of the fire: one leaning mass on the crown that the tongues rise from
     b.blob((-0.05, -0.03, 3.02), (-0.01, -0.03, 0.15), 0.23, 0.17, 'hair1', lambda t, th, co: mix(FL_B, FL_M, ss(0.2, 0.9, t)),
@@ -604,17 +736,18 @@ def flicker(fk, sc, w, back=0.0, flare=0.0, amp=1.0):
         sc[ch + '2'] = 1 + amp * 0.08 * sin(3 * w + ph + 1.0) + 0.25 * flare
         sc[ch + '3'] = 1 + amp * 0.16 * sin(4 * w + ph) + 0.4 * flare
 
-def shards(fk, w, lag=0.0, burst=0.0):
-    """The loose shards bob and turn on their own; lag (0..1) hangs them back from a glide, burst pushes them
-    outward (negative: draws them in)."""
+def shards(fk, w, lag=0.0, burst=0.0, amp=1.0):
+    """The loose shards bob and turn on their own (scaled by amp); lag (0..1) hangs them back from a glide, burst
+    pushes them outward (negative: draws them in)."""
+    k = amp
     for s, sfx in ((1, '.L'), (-1, '.R')):
         ph = 0.9 * s
-        fk['shardA' + sfx] = (Rx(s * d(5 * sin(w + ph) - 14 * burst)) @ Ry(d(4 * sin(2 * w + ph))),
-                              (-0.06 * lag, s * 0.16 * burst, 0.03 * sin(w + 1.0 + ph) + 0.10 * burst))
-        fk['shardB' + sfx] = (Rz(s * d(12 * sin(w + ph))) @ Rx(s * d(5 * sin(2 * w))),
-                              (-0.10 * lag + 0.02 * sin(w - 1.0), s * 0.28 * burst, 0.045 * sin(w + 2.2 + ph)))
-        fk['shardC' + sfx] = (Rz(s * d(14 * sin(w - 0.7 + ph))) @ Ry(d(6 * sin(2 * w + ph))),
-                              (-0.14 * lag + 0.03 * sin(w - 1.6), s * 0.26 * burst, 0.05 * sin(w - 0.5 + ph)))
+        fk['shardA' + sfx] = (Rx(s * d(5 * k * sin(w + ph) - 14 * burst)) @ Ry(d(4 * k * sin(2 * w + ph))),
+                              (-0.06 * lag, s * 0.16 * burst, 0.03 * k * sin(w + 1.0 + ph) + 0.10 * burst))
+        fk['shardB' + sfx] = (Rz(s * d(12 * k * sin(w + ph))) @ Rx(s * d(5 * k * sin(2 * w))),
+                              (-0.10 * lag + 0.02 * k * sin(w - 1.0), s * 0.28 * burst, 0.045 * k * sin(w + 2.2 + ph)))
+        fk['shardC' + sfx] = (Rz(s * d(14 * k * sin(w - 0.7 + ph))) @ Ry(d(6 * k * sin(2 * w + ph))),
+                              (-0.14 * lag + 0.03 * k * sin(w - 1.6), s * 0.26 * burst, 0.05 * k * sin(w - 0.5 + ph)))
 
 def walk(f):
     """Hover: the figure stays upright and bobs slowly, legs and arms sway a little out of phase, the plates breathe
@@ -643,43 +776,47 @@ def walk(f):
 # ------------------------------------------------------------------ Idle
 IDLE_FRAMES = 48
 
+SHARD_AT = {'shardA': V((0, 1.00, 2.46)), 'shardB': V((0, 1.14, 1.90)), 'shardC': V((0, 0.60, 0.9))}
+
 def idle(f):
-    """Hovering in place, from and to the rest pose: the figure rises and sinks once and leans a little, the two-faced
-    head turns slowly to one side and the other, the legs dangle and swing out of step, the arms drift and the
-    pauldrons breathe; the flames sway and flicker and the shards bob and turn. One small gesture: both arms open
-    outward and the shards are drawn out with them, then settle (frames 14-36)."""
+    """At rest in the air, from and to the rest pose, unlike the upright bobbing glide of Walk: the two souls pull
+    apart and back (0-12), hold there (12-34) and come together again (34-48). The body leans back with the chin up
+    and rolls a little toward one soul and then the other, the arms sink low and behind, opened outward, the
+    pauldrons float up and apart, the legs hang forward. The shards circle the body slowly: the upper rings one way
+    round, the ring at the legs the other way, and back. The flames sway and flicker."""
     w = 2 * pi * f / IDLE_FRAMES
-    g = curve([(0, 0, 's'), (14, 0, 's'), (22, 1, 's'), (27, 0.85, 's'), (36, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    h = curve([(0, 0, 's'), (12, 1, 's'), (34, 1, 's'), (IDLE_FRAMES, 0, 's')], f)
+    br = sin(2 * w)                      # a slow breath inside the hold
+    sway = sin(w)
     fk = {
-        'hips': (Ry(d(2.0) * osc(w, 0.6)) @ Rx(d(2.5) * sin(w)), (0, 0, 0.09 * sin(w))),
-        'chest': (Ry(d(1.5) * osc(w, -0.4) - d(3) * g) @ Rz(d(4) * sin(w)),),
-        'neck': (Rz(d(5) * sin(w)),),
-        'head': (Rz(d(12) * osc(w, 0.5)) @ Ry(d(2.0) * osc(w, 2.0) - d(3) * g),),
+        'hips': (Ry(d(-6.0 * h)) @ Rx(d(2.0 * sway)), (-0.07 * h, 0, 0.05 * h + 0.012 * br)),
+        'chest': (Ry(d(-5.0 * h + 1.0 * br)) @ Rx(d(3.0 * sway)) @ Rz(d(3.0 * sway)),),
+        'neck': (Ry(d(-4.0 * h)) @ Rx(d(3.0 * sway)),),
+        'head': (Ry(d(-6.0 * h)) @ Rx(d(6.0 * sway)) @ Rz(d(5.0 * osc(w, 0.6))),),
     }
     sc = {}
+    orbit = {'shardA': 48 * sin(w), 'shardB': 58 * osc(w, 0.5), 'shardC': -44 * osc(w, 0.25)}     # degrees about the body's axis
     for s, sfx in ((1, '.L'), (-1, '.R')):
         ph = 0.0 if s > 0 else pi
-        fk['thigh' + sfx] = (Ry(d(6 * osc(w, -ph))),)
-        fk['shin' + sfx] = (Ry(d(8 * osc(w, 0.9 - ph))),)
-        fk['foot' + sfx] = (Ry(d(7 * osc(w, 1.6 - ph))),)
-        fk['pauld' + sfx] = (Rx(s * d(4 * osc(w, -0.8) + 6 * g)), (0, s * 0.02 * osc(w, -0.8), 0.035 * osc(w, -0.8) + 0.03 * g))
-        fk['uarm' + sfx] = (Ry(d(5 * osc(w, -ph - 0.5))) @ Rx(s * d(4 * osc(w, -1.0) + 14 * g)),)
-        fk['farm' + sfx] = (Ry(d(6 * osc(w, 0.4 - ph) - 12 * g)),)
-        fk['hand' + sfx] = (Ry(d(7 * osc(w, 1.2 - ph))) @ Rx(s * d(10 * g)),)
+        fk['thigh' + sfx] = (Ry(d(-7 * h + 2.5 * osc(w, -ph))),)
+        fk['shin' + sfx] = (Ry(d(9 * h + 3 * osc(w, 0.9 - ph))),)
+        fk['foot' + sfx] = (Ry(d(8 * h + 3 * osc(w, 1.6 - ph))),)
+        fk['pauld' + sfx] = (Rx(s * d(7 * h + 1.5 * br)), (0, s * 0.035 * h, 0.04 * h + 0.008 * br))
+        fk['uarm' + sfx] = (Ry(d(15 * h + 2 * osc(w, -ph - 0.5))) @ Rx(s * d(7 * h + 1.5 * br)),)
+        fk['farm' + sfx] = (Ry(d(13 * h + 2 * osc(w, 0.4 - ph))),)
+        fk['hand' + sfx] = (Ry(d(8 * h)) @ Rx(s * d(12 * h)),)
         sc['farm' + sfx] = 1.0
         p2 = 0.9 * s
-        fk['shardA' + sfx] = (Rx(s * d(8 * osc(w, -p2) - 8 * g)) @ Ry(d(6 * osc(2 * w, -p2))),
-                              (0, s * 0.08 * g, 0.05 * osc(w, -1.0 - p2) + 0.05 * g))
-        fk['shardB' + sfx] = (Rz(s * d(16 * osc(w, -p2))) @ Rx(s * d(7 * sin(2 * w))),
-                              (0.03 * osc(w, 1.0), s * 0.12 * g, 0.07 * osc(w, -2.2 - p2)))
-        fk['shardC' + sfx] = (Rz(s * d(18 * osc(w, 0.7 - p2))) @ Ry(d(8 * osc(2 * w, -p2))),
-                              (0.04 * osc(w, 1.6), s * 0.10 * g, 0.07 * osc(w, 0.5 - p2)))
+        for n, bob in (('shardA', 0.05 * osc(w, -1.0 - p2)), ('shardB', 0.07 * osc(w, -2.2 - p2)), ('shardC', 0.07 * osc(w, 0.5 - p2))):
+            at = V((0, s * SHARD_AT[n].y, 0))
+            R = Rz(d(orbit[n]))
+            fk[n + sfx] = (R @ Rx(s * d(6 * osc(2 * w, -p2))), tuple((R @ at) - at + V((0, 0, bob + 0.04 * h))))
     for ch, ph, m, n in (('hair', 0.0, 1.0, 2), ('hairb', 2.1, -0.85, 3)):       # flicker(), but zero at f = 0
-        fk[ch + '1'] = (Ry(d(5 * osc(3 * w, -ph))) @ Rx(d(m * 7 * osc(n * w, -ph))),)
-        fk[ch + '2'] = (Ry(d(8 * osc(3 * w, 1.2 - ph))) @ Rx(d(m * 12 * osc(n * w, 1.0 - ph))),)
+        fk[ch + '1'] = (Ry(d(5 * osc(3 * w, -ph) + 5 * h)) @ Rx(d(m * 7 * osc(n * w, -ph))),)
+        fk[ch + '2'] = (Ry(d(8 * osc(3 * w, 1.2 - ph) + 4 * h)) @ Rx(d(m * 12 * osc(n * w, 1.0 - ph))),)
         fk[ch + '3'] = (Ry(d(12 * osc(3 * w, 2.4 - ph))) @ Rx(d(m * 18 * osc(n * w, 2.0 - ph))),)
-        sc[ch + '2'] = 1 + 0.08 * osc(3 * w, -ph - 1.0) + 0.12 * g
-        sc[ch + '3'] = 1 + 0.14 * osc(4 * w, -ph) + 0.2 * g
+        sc[ch + '2'] = 1 + 0.08 * osc(3 * w, -ph - 1.0) + 0.10 * h
+        sc[ch + '3'] = 1 + 0.14 * osc(4 * w, -ph) + 0.16 * h
     return fk, planted, sc
 
 WIND, FIRE = 8.0, 11.0   # pose frames: the arms are fully drawn back; the pulse leaves the gauntlets
@@ -717,7 +854,8 @@ def attack(f):
     flare = c([(WIND, 1.0, 's'), (FIRE, 0.5, 's'), (FIRE + 2, 1.2, 'o'), (18, 0.2, 's')])
     flicker(fk, sc, 2 * pi * f / ATTACK_FRAMES, back=c([(WIND, -14, 's'), (FIRE + 1, 40, 'i'), (16, 22, 's')]), flare=flare,
             amp=c([(3, 1, 's'), (20, 1, 's')]))      # the sway fades in and out, so the clip ends in the rest pose
-    shards(fk, 2 * pi * f / ATTACK_FRAMES, burst=c([(WIND, -0.55, 's'), (FIRE + 1.5, 1.0, 'i'), (17, 0.5, 's')]))
+    shards(fk, 2 * pi * f / ATTACK_FRAMES, burst=c([(WIND, -0.55, 's'), (FIRE + 1.5, 1.0, 'i'), (17, 0.5, 's')]),
+           amp=c([(3, 1, 's'), (20, 1, 's')]))       # likewise the shards' own bobbing
     return fk, planted, sc
 
 # ------------------------------------------------------------------ strike effect: two souls wound into one pulse

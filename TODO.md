@@ -358,3 +358,10 @@ Leftovers of the trial, for the improvement round:
   lower right and its rising strands are thin dotted arcs; the carrier's door panels stay barely visible (the
   drones carry it); the dreadnought's shot reads as a short bolt, and its side strips cut the nose; the saucer's
   crystal turns a full turn in Idle against half in Walk.
+- U8, done: `pulse_bot` has a fifth paint view `back` (Flow, second attempt kept; overlap 0.970), mesh and clips
+  unchanged. `twin_soul_avatar`: the game keeps only atlas colour times (light + one emission strength per
+  material), so the glow structure (violet clouds, forked lightning, hot chest core) is painted into the atlas per
+  texel (`repaint` argument in its `unit.py`), strengths Energy 1.5, Flame 0.8, Face 0.5, Eye 3.0; faces have a
+  brow, sockets, cheekbones and jaw; Idle is new (leans back, arms low, pauldrons float, shards swing round the
+  body); Attack ends in rest. Leftovers: bot's calf backs and inner legs plain; avatar's faces still smooth, flames
+  are solid tongues, shards swing about ±50° instead of orbiting, in-game look not yet seen in the client.

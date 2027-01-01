@@ -489,6 +489,29 @@ def _unkeyed_marks(bake):
 
 Rig.bake = _unkeyed_marks(Rig.bake)
 
+# ------------------------------------------------------------------ a fifth paint view: the back
+import json
+import unitkit as K
+_set_views, _write_jobs = K.set_views, K.write_jobs
+
+def set_views(ob, limb_bones):
+    _set_views(ob, limb_bones)
+    f = VIEWS['front']
+    VIEWS['back'] = (V((0, -1, 0)), f[1], 0.0, f[3], f[4], False, False)
+
+def write_jobs(unit):
+    back = VIEWS.pop('back')
+    _write_jobs(unit)
+    VIEWS['back'] = back
+    p = os.path.join(K.OUT, 'flow', 'jobs_paint.json')
+    jobs = json.load(open(p))
+    front = jobs['paint_front']
+    jobs['paint_back'] = {'ref': [os.path.join(K.OUT, 'paint', 'ref_back.png'), front['ref'][1]],
+                          'prompt': front['prompt'].replace('an exact front view', 'an exact rear view: the camera is directly behind the robot, which faces away from the viewer. The face, the cyan eye and the chest lights are NOT visible; we see the back of the helmet, the backpack with its two grey exhaust stacks, the blue back plates, the backs of the shoulder pauldrons, of the arms, of the legs with their pistons and of the heels')}
+    json.dump(jobs, open(p, 'w'), indent=1)
+
+K.set_views, K.write_jobs = set_views, write_jobs
+
 UNIT = dict(
     slug='pulse_bot',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/pulse_bot_idle.png',
