@@ -34,6 +34,12 @@ Then buildings (section 2), then map objects (section 3; fix the three `mapkit` 
 - Flow (textures) only through `kit/flow.sh`, one job at a time, three attempts per picture; if it is signed out
   or out of credits, stop and tell the owner. Nothing in the game repository is changed by this work.
 
+**Owner decision of 2027-01-01 (side chat, checked in that thread):** "you are allowed to use flow for whatever you
+think is useful". Flow video is allowed; the other Flow rules stay (only through `kit/flow.sh`, one job at a time,
+three attempts, no credentials, stop when signed out or out of credits); `omni_api.py` stays off. `flow.sh` makes
+images only today. Planned trial, after batch U2: magenta spheres on the bone tips of `razor_mantis`, side view, as
+Flow's first frame for an `Attack` video; track the dots for timing only and compare with the present clip.
+
 **Open decisions (the owner has not answered; do not wait for them):**
 - Mantis glow colour; an upright rebuild of `ghoul_thrall`; `watchtower` turned 45°; whether `fx_plume` is wanted.
 - Orientation of `cathedral_of_night`, `abomination_vault`, `warp_gate_dome`.

@@ -26,7 +26,7 @@ Steps
 Rules
 - Work only inside `~/scratch/blender/<slug>/`. Do not change anything in `/home/cl/projects/space-scuffle`
   (read-only reference; never read its `.env` files or its `tmp/` directory) or in other units' directories.
-- Flow only through `kit/flow.sh` (it serialises the one browser tab). Images only, never clips, never
+- Flow only through `kit/flow.sh` (it serialises the one browser tab). Images only unless your task text asks for a Flow video (the owner allows it since 2027-01-01), never
   `omni_api.py` (costs money). Never enter credentials. If Flow is signed out or out of credits, stop using Flow,
   finish the unit unpainted (`nopaint`) and say so. At most 3 attempts per picture.
 - The machine is shared: one Blender at a time per agent, no extra render threads, no GPU.
