@@ -100,11 +100,21 @@ def block(b, c, axis, ln, wd, ht, bone_, color, up=Z):
 _set_views, _write_jobs = unitkit.set_views, unitkit.write_jobs
 EXTRA = {'left': ('side', 'an exact side view', 'an exact view of the other side: the camera is level with the hull and looks at its left flank, the front of the ship points to the left'),
          'back': ('front', 'an exact front view', 'an exact rear view: the camera is level with the hull and directly behind it'),
-         'bottom': ('top', 'an exact top-down view', 'an exact view from straight below, looking up at the underside: the dark grey machine base with the round engine pod in the middle, the two gun barrels and the two rear nozzles, the grey spokes, and the dark grey-violet undersides of the armour blades round it')}
+         'bottom': ('top', 'an exact top-down view', 'an exact view from straight below, looking up at the shadowed underside of the ship. Nothing of its top is visible here:'
+                    ' NO central crystal, NO white-silver plates, NO diamond crystals in frames. The whole underside is dark: the big curved armour blades show only their plain'
+                    ' dark slate-violet undersides with a few panel lines, scuffs and a thin brighter violet rim; in the middle sits the dark gunmetal grey machine base with the'
+                    ' round engine pod (a flat glowing violet disc in a dark ring) and grey ribs round it, the two dark gunmetal gun barrels pointing to the right, the two rear'
+                    ' nozzles with small violet flames on the left, the grey spokes and the dark grey undersides of the two rings')}
 
 def set_views(ob, limb_bones):
     _set_views(ob, limb_bones)
     sd, fr, tp = VIEWS['side'], VIEWS['front'], VIEWS['top']
+    # The level views were painted before the centre crystal was made taller, which raised the middle of the bounds:
+    # they keep the framing of then (25 of the picture's 2720 pixels lower, measured on the masks of then), or a
+    # new bake would project the old paint too high. Their masks in paint/ are those of then as well.
+    sd = sd[:3] + (sd[3] - 25 * sd[4] / 2720,) + sd[4:]
+    fr = fr[:3] + (fr[3] - 25 * fr[4] / 2720,) + fr[4:]
+    VIEWS['front'] = fr
     VIEWS['side'] = sd[:5] + (False, False)
     VIEWS['left'] = (V((-1, 0, 0)), sd[1], -sd[2], sd[3], sd[4], False, False)
     VIEWS['back'] = (V((0, -1, 0)), fr[1], 0.0, fr[3], fr[4], False, False)
@@ -126,6 +136,22 @@ def write_jobs(unit):
     json.dump(jobs, open(p, 'w'), indent=1)
 
 unitkit.set_views, unitkit.write_jobs = set_views, write_jobs
+
+def render_refviews(ob, cam):
+    """The kit's reference views; the underside, which is dark all over, is lifted further than the kit does, so
+    that Flow can read its parts (the paint's colours come from the prompt and the artwork, not from this picture)."""
+    import numpy as np
+    from PIL import Image
+    _render_refviews(ob, cam)
+    path = os.path.join(unitkit.OUT, 'paint', 'ref_bottom.png')
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
+    m = np.asarray(Image.open(os.path.join(unitkit.OUT, 'paint', 'mask_bottom.png')).convert('L')) > 127
+    med = float(np.median(a.max(axis=2)[m]))
+    if 0.0 < med < 0.42:
+        a[m] = a[m] ** (np.log(0.42) / np.log(med))
+        Image.fromarray((a * 255 + 0.5).astype(np.uint8)).save(path)
+
+_render_refviews, unitkit.render_refviews = unitkit.render_refviews, render_refviews
 
 # ------------------------------------------------------------------ crystal, dome, rings, spokes
 R_OUT, R_IN, R_COL = 1.06, 0.78, 0.50

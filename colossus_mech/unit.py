@@ -15,13 +15,17 @@ def set_views(ob, limb_bones):
     sd = VIEWS['side']
     VIEWS['side'] = sd[:5] + (False, False)
     VIEWS['left'] = (V((-1, 0, 0)), sd[1], -sd[2], sd[3], sd[4], False, False)
+    f = VIEWS['front']      # a sixth view, the back: no other view sees the backpack and the rear faces of the limbs
+    VIEWS['back'] = (V((0, -1, 0)), f[1], 0.0, f[3], f[4], False, False)
 
 def write_jobs(unit):
     left = VIEWS.pop('left', None)
+    back = VIEWS.pop('back', None)
     _write_jobs(unit)
     if left is None:
         return
     VIEWS['left'] = left
+    VIEWS['back'] = back
     p = os.path.join(K.OUT, 'flow', 'jobs_paint.json')
     if not os.path.exists(p):
         return
@@ -29,7 +33,14 @@ def write_jobs(unit):
     side = jobs['paint_side']
     jobs['paint_left'] = {'ref': [os.path.join(K.OUT, 'paint', 'ref_left.png'), side['ref'][1]],
                           'prompt': side['prompt'].replace('an exact side view', 'an exact side view of its left side, the front of the machine pointing to the left')}
+    front = jobs['paint_front']
+    jobs['paint_back'] = {'ref': [os.path.join(K.OUT, 'paint', 'ref_back.png'), front['ref'][1]],
+                          'prompt': front['prompt'].replace('an exact front view', BACK_VIEW)}
     json.dump(jobs, open(p, 'w'), indent=1)
+
+BACK_VIEW = ('an exact rear view: the camera is directly behind the machine, which faces away from the viewer. The head, its cyan lenses and the chest are NOT visible; we see the closed grey back plates of the two missile pods (no missile tubes on this side), '
+             'the navy blue backpack with a grey vent panel with three cyan slits on each side, the backs of the ochre shoulder pauldrons with their hazard stripes, '
+             'the backs of the arms and cannons, the dark hip joints, and the backs of the ochre and navy legs with their black pistons and hoses and of the dark feet')
 
 K.set_views, K.write_jobs = set_views, write_jobs
 

@@ -379,3 +379,10 @@ Candidates so far: `twin_soul_avatar` (light body and two faces, two passes plus
   plain); `burrowed_leave` as in U2; re-render all `Burrowed*` (about 60 minutes). Leftovers: the tick's heap is a
   few coarse slabs in one tone; behemoth's rear plates stand out behind the heap; mantis abdomen tip peeks out in
   `BurrowedAttack`; clumps read slightly as faceted rock and are lighter than the artwork's dark earth.
+- U10, done (Flow): `colossus_mech` has a sixth paint view `back` (one attempt, overlap 0.972);
+  `prismatic_saucer` has its `bottom` view painted (second attempt, 0.976), `gemtex` run after the bake. The
+  saucer's four level views are pinned to their original framing in `unit.py` and keep their committed masks: do
+  not regenerate those masks with `refviews` without restoring them. Leftovers: faint radial streaks on the backs
+  of the mech's missile pods and the rim of the saucer's engine pod; the saucer's centre disc underneath is flat
+  violet; the mech's `stills` run ends with `KeyError "tube.L"` in the HighImpact effect after the stills are
+  written (mode geometry is left out of stills runs).
