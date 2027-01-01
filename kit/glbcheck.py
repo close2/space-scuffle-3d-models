@@ -9,9 +9,14 @@ Prints every clip with its length in frames (24 per second) and checks:
 - <Mode>Enter runs from Idle's first pose to <Mode>Idle's first pose, <Mode>Leave the other way.
 With the .glb from before the change as second argument it also checks that nothing old moved: the old mesh
 primitives, the old joints with their bind matrices, and every channel of every old clip.
+A part that looks the same after a turn of 360/n degrees (a rotor, a ring) may end such a step away from where it
+started: list it in kit/symmetry.json as {"<slug>": {"<bone>": n}}. Only for parts whose mesh and paint repeat.
 Every line starts with OK or FAIL; the exit status is 1 if anything failed."""
-import json, struct, sys
+import json, math, os, struct, sys
 import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SYM = json.load(open(os.path.join(HERE, 'symmetry.json'))).get(os.path.splitext(os.path.basename(sys.argv[1]))[0], {})
 
 FPS, TOL, HID = 24, 2e-3, 0.002
 SLICES = ('Enter', 'Leave', 'Idle', 'Walk', 'Attack', 'Cast')
@@ -66,6 +71,10 @@ def differ(a, b):
         if max(abs(a[n]['scale']).max(), abs(b[n]['scale']).max()) <= HID:
             continue
         q = 1 - abs(float(np.dot(a[n]['rotation'], b[n]['rotation'])))
+        if n in SYM:
+            step = 2 * math.pi / SYM[n]
+            turn = 2 * math.acos(min(1.0, 1 - q))
+            q = 1 - math.cos((turn - round(turn / step) * step) / 2)
         d = max(abs(a[n]['translation'] - b[n]['translation']).max(), abs(a[n]['scale'] - b[n]['scale']).max(), q * 10)
         if d > TOL:
             bad.append('%s %.3f' % (n, d))
