@@ -3,6 +3,7 @@ Run: ../kit/unit.sh pulse_bot stills clip=Walk clip=Attack"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 
 BLUE = L(0.27, 0.39, 0.58); BLUE_L = L(0.38, 0.50, 0.68); BLUE_D = L(0.20, 0.28, 0.43)
 GREY = L(0.22, 0.22, 0.23); GREY_L = L(0.46, 0.47, 0.48); GREY_D = L(0.12, 0.12, 0.13)
@@ -376,6 +377,31 @@ def walk(f):
         fk['hand' + sfx] = (Ry(d(3) * s * cos(w - 1.0)),)
     return fk, (lambda lg: step(lg, phi, STRIDE, DUTY, swing_out=0.02)), {}
 
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Standing guard, from and to the rest pose: the weight shifts to the left leg and back to the right, the torso
+    heaves twice and turns with the head as it scans left and right, the arms hang and swing, and the right
+    forearm lifts the carbine for a look (frames 12-34)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    d = radians
+    br = 0.5 - 0.5 * cos(2 * w)          # two breaths, 0 at both ends
+    lift = curve([(0, 0, 's'), (12, 0, 's'), (20, 1, 's'), (27, 0.85, 's'), (34, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'pelvis': (Rz(d(4.0) * sin(w)) @ Rx(d(-2.5) * sin(w)), (-0.02 * br, 0.07 * sin(w), -0.05 * br)),
+        'waist': (Rz(d(5.0) * osc(w, 0.4)) @ Ry(d(3.0) * br),),
+        'chest': (Rz(d(5.0) * osc(w, 0.8)) @ Ry(d(-4.5) * br) @ Rx(d(2.5) * sin(w)),),
+        'head': (Rz(d(20.0) * osc(w, 1.1)) @ Ry(d(5.0) * lift - d(2.0) * br),),
+        'rifle': (Ry(d(-8.0) * lift),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        g = lift if s < 0 else 0.0
+        fk['pauld' + sfx] = (Ry(d(-5.0) * br - d(8.0) * g) @ Rx(s * d(-3.0) * br),)
+        fk['uarm' + sfx] = (Ry(d(5.0) * osc(w, 1.4 + 0.5 * s) - d(10.0) * g) @ Rx(s * d(3.5) * br),)
+        fk['farm' + sfx] = (Ry(d(-6.0) * br + d(4.0) * osc(w, 2.0) - d(34.0) * g),)
+        fk['hand' + sfx] = (Ry(d(4.0) * osc(2 * w, 0.9) * (1 - g)),)
+    return fk, planted, {}
+
 SHOTS = (7, 11, 15)
 
 def kick(f):
@@ -473,7 +499,8 @@ UNIT = dict(
     limb_bones=('thigh', 'shin', 'foot', 'pauld', 'uarm', 'farm', 'hand', 'fing', 'rifle'),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     frame=((0.10, 0.0, 1.48), 2.7),
     fx=dict(clip='Attack', color=FXC, trails=trails()),
 )

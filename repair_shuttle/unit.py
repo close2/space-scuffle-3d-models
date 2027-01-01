@@ -9,6 +9,7 @@ on the ground ahead and joining two repair beams there."""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import hypot, ceil, floor
 
@@ -460,6 +461,34 @@ def walk(f):
            fin=lambda s: d(5.0) * sin(w + 0.6) + d(1.5) * s * sin(2 * w))
     return fk, planted, scales
 
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hovering in place, from and to the rest pose: a slow bob with yaw, roll and a little pitch, the nacelles
+    tilting against each other to hold the spot, fans turning one whole turn, skids and fins trimming, the repair
+    arms swaying in turn and each snapping its claws once (left 12-22, right 26-36), the green tubes pulsing."""
+    w = 2 * pi * f / IDLE_FRAMES
+    d = radians
+    Rh = Rz(d(6.0) * sin(w)) @ Rx(d(6.0) * osc(w, 0.7)) @ Ry(d(3.5) * osc(w, 1.7))
+    fk = {'hull': (Rh, (0, 0, 0.16 * sin(w)))}
+    snap = {1: curve([(0, 0, 's'), (12, 0, 's'), (16, 1, 's'), (19, 1, 's'), (22, 0, 'i'), (IDLE_FRAMES, 0, 's')], f),
+            -1: curve([(0, 0, 's'), (26, 0, 's'), (30, 1, 's'), (33, 1, 's'), (36, 0, 'i'), (IDLE_FRAMES, 0, 's')], f)}
+    Rarm, scales = {}, {}
+    for s, sfx in SIDES:
+        sway = d(8.0) * osc(w, 1.3 + 0.9 * s) - d(10.0) * snap[s]
+        Rarm[s] = Rh @ Ry(sway)
+        fk['arm' + sfx] = (about(Rh, Ry(sway)),)
+        fk['emit' + sfx] = (I4, (0, 0, 0))
+        fk['gun' + sfx] = (about(Rh, Ry(d(3.0) * osc(2 * w, 1.0 + s))),)
+        scales['glow' + sfx] = 0.90 - 0.24 * (0.5 - 0.5 * cos(3 * w))
+    common(fk, Rh,
+           tilt=lambda s: d(7.0 * s * sin(w) + 4.0 * osc(w, 1.1)),
+           spin=2 * pi * f / IDLE_FRAMES, Rarm=Rarm,
+           jaw=lambda s: d(4.0 + 22.0 * snap[s]),
+           skid=lambda s, x: d(6.0) * osc(w, 0.9 + x),
+           fin=lambda s: d(7.0) * s * sin(w) + d(3.0) * osc(2 * w, 0.6))
+    return fk, planted, scales
+
 F_ON, F_OFF = 7, 19              # the beams are on between these pose frames (half a second)
 GT = V((2.75, 0.0, 0.04))        # the point on the ground they heal
 
@@ -586,7 +615,8 @@ UNIT = dict(
     legs=[],
     limb_bones=('nac', 'fan', 'arm', 'emit', 'glow', 'jaw'),
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=3.0),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=GREEN, trails=fx_trails()),
 )
 run(UNIT, __file__)

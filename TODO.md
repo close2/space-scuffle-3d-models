@@ -260,3 +260,4 @@ Leftovers of the trial, for the improvement round:
   legs short and half hidden, torpedo pods stay on the wings; `sky_bastion` cannon on the centre line (artwork: off
   to one side), bore shows as a white dot while growing. Checker FAILs on old clips: crawler `Walk` (tread pitch),
   bastion `Walk`/`Attack` (rotor steps).
+- Batch 11 (Idle): `saucer_interceptor` disc tilts up to 7°, the strongest hover idle; `shadow_visitor` cape swings more back than forward; `sky_leviathan` wings go further above rest than below; `sonic_bat` strip samples one frame per wing beat, so its strip looks frozen (the clip beats). Old clips failing the checker unchanged: `repair_shuttle` Attack/Walk (fans), `saucer_interceptor` Walk (pod), `soul_ferry` Attack/Walk (fire layers).

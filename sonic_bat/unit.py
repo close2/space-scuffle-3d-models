@@ -3,6 +3,7 @@ Run: ../kit/unit.sh sonic_bat stills clip=Walk"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 
 # ------------------------------------------------------------------ colours
@@ -431,6 +432,40 @@ def fly(f):
             fk[kind + 'tarsus' + sfx] = (Ry(d(8) + d(9) * sin(ph - 2.4)),)
     return fk, planted, {}
 
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hovering in place, from and to the rest pose: twelve fast wing beats with the outer forewing and the hind
+    wing lagging, the body bobbing and yawing slowly and shaking with each beat, the abdomen curling under and the
+    sting flicking, the legs dangling and paddling, the feelers sweeping and the jaws working twice (frames 14-34)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    wb = 2 * pi * f / BEAT
+    chew = curve([(0, 0, 's'), (14, 0, 's'), (18, 1, 's'), (22, 0.1, 's'), (26, 1, 's'), (30, 0.1, 's'), (34, 0, 's'),
+                  (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'body': (Rz(d(7.0) * sin(w)) @ Ry(d(4.0) * osc(w, 1.0)) @ Rx(d(4.0) * osc(w, 0.5)),
+                 (0, 0, 0.12 * sin(w) - 0.025 * sin(wb))),
+        'head': (Rz(d(9.0) * osc(w, 0.8)) @ Ry(d(5.0) * osc(2 * w, 0.6)),),
+        'abd1': (Ry(d(6.0) * osc(2 * w, 0.9)) @ Rz(d(4.0) * osc(w, 0.6)),),
+        'abd2': (Ry(d(7.0) * osc(2 * w, 1.6)) @ Rz(d(5.0) * osc(w, 1.3)),),
+        'abd3': (Ry(d(8.0) * osc(2 * w, 2.3)) @ Rz(d(6.0) * osc(w, 2.0)),),
+        'sting': (Ry(d(12.0) * osc(2 * w, 3.0)),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.9
+        fk['wingF' + sfx] = (Rx(s * d(26 * sin(wb))) @ Ry(d(7 * (cos(wb) - 1))),)
+        fk['wingF2' + sfx] = (Rx(s * d(14 * osc(wb, 1.1))),)
+        fk['wingH' + sfx] = (Rx(s * d(22 * osc(wb, 0.6))) @ Ry(d(6 * (cos(wb - 0.6) - cos(0.6)))),)
+        fk['ant1' + sfx] = (Ry(d(9) * osc(w, 1.2 + o)) @ Rz(s * d(6) * osc(2 * w, 0.4 + o)),)
+        fk['ant2' + sfx] = (Ry(d(13) * osc(w, 2.0 + o)) @ Rz(s * d(7) * osc(2 * w, 1.5)),)
+        fk['mand' + sfx] = (Rz(s * d(26) * chew),)
+        for kind, lag in LEG_LAG.items():
+            ph = lag + o
+            fk[kind + 'femur' + sfx] = (Ry(d(8) * osc(2 * w, ph + 0.8)) @ Rx(s * d(5) * osc(w, ph)),)
+            fk[kind + 'tibia' + sfx] = (Ry(d(11) * osc(2 * w, ph + 1.6)),)
+            fk[kind + 'tarsus' + sfx] = (Ry(d(14) * osc(2 * w, ph + 2.4)),)
+    return fk, planted, {}
+
 FIRE = 10.0     # pose frame at which the blast leaves the jaws
 
 def attack(f):
@@ -524,7 +559,8 @@ UNIT = dict(
     legs=[],
     frame=((-0.15, 0, 1.8), 4.0),      # the body fills about half the picture; the beating wing tips still fit
     clips={'Walk': dict(frames=NF, pose=fly, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=FXC, trails=trails()),
 )
 run(UNIT, __file__)

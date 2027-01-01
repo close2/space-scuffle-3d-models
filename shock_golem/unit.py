@@ -3,6 +3,7 @@ Run: ../kit/unit.sh shock_golem stills clip=Walk clip=Attack"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 
 # ------------------------------------------------------------------ colours and materials
 STEEL = L(0.50, 0.49, 0.46); STEEL_L = L(0.64, 0.63, 0.60); STEEL_D = L(0.30, 0.30, 0.31)
@@ -304,6 +305,36 @@ def walk(f):
         fk['farm' + sfx] = (Ry(d(4.0) * sin(2 * w - 2.4) + d(3.0) * sin(w + o - 0.4)),)
     return fk, (lambda lg: step(lg, phi, STRIDE, DUTY, swing_out=0.02)), {}
 
+IDLE_FRAMES = 48
+CHECK = {'.L': 8.0, '.R': 26.0}                 # pose frames at which each gun is lifted and its drum cycled
+
+def idle(f):
+    """Standing guard, from and to the rest pose: the hydraulics sink and lift the body twice while the weight
+    shifts from leg to leg, the torso swivels left and right with the eye scanning ahead of it, the arms swing,
+    and each gun in turn is lifted while its drum makes one whole turn (left 8-24, right 26-42)."""
+    d = radians
+    w = 2 * pi * f / IDLE_FRAMES
+    br = 0.5 - 0.5 * cos(2 * w)
+    Rp = Rz(d(3.0) * sin(w)) @ Rx(d(-2.5) * sin(w))
+    Rt = Rz(d(9.0) * osc(w, 0.5)) @ Ry(d(3.5) * br) @ Rx(d(2.0) * sin(w))
+    fk = {
+        'pelvis': (Rp, (-0.015 * br, 0.06 * sin(w), -0.07 * br)),
+        'torso': (Rt,),
+        'eye': (Rz(d(14.0) * osc(w, 1.3)) @ Ry(d(-4.0) * br),),
+    }
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        t0 = CHECK[sfx]
+        up = curve([(0, 0, 's'), (t0, 0, 's'), (t0 + 5, 1, 's'), (t0 + 11, 1, 's'), (t0 + 16, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+        Ru = Ry(d(5.0) * osc(w, 1.2 + 0.6 * s) - d(7.0) * up) @ Rx(s * d(-3.0) * up)
+        Rf = Ry(d(-4.0) * br - d(15.0) * up)
+        fk['uarm' + sfx] = (Ru,)
+        fk['pauld' + sfx] = (Ry(d(-3.0) * up) @ Rx(s * d(-4.0) * br),)
+        fk['farm' + sfx] = (Rf,)
+        ax = (Rf @ Ru @ Rt @ Rp).to_3x3() @ GD
+        fk['barrel' + sfx] = (Matrix.Identity(4), (0, 0, 0))
+        fk['drum' + sfx] = (Matrix.Rotation(d(360) * curve([(t0 + 4, 0, 's'), (t0 + 13, 1, 's')], f), 4, ax),)
+    return fk, planted, {}
+
 FIRE = {'.L': 8.0, '.R': 12.0}                  # pose frames at which each gun fires
 AIM = 26.0                                      # degrees the guns are raised to level them
 
@@ -412,7 +443,8 @@ UNIT = dict(
     limb_bones=('pauld', 'uarm', 'farm', 'barrel', 'drum', 'thigh', 'shin', 'foot'),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=(0.20, 0.85, 1.0), trails=fx_trails()),
 )
 run(UNIT, __file__)

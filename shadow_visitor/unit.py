@@ -5,6 +5,7 @@ import sys, os, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import unitkit as K
 from unitkit import *
+from clipkit import *
 
 # ------------------------------------------------------------------ paint views
 # side: limbs, cape and sabre from the right, not mirrored (the sabre is in the right hand only); left: the same from
@@ -412,6 +413,38 @@ def walk(f):
         return off + V((0, -lg['s'] * 0.07, 0)), s_      # the prowl is a little narrower than the wide rest stance
     return fk, foot, {}
 
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Waiting, alert, from and to the rest pose: two slow breaths that sink the hips and lift the chest, the weight
+    swaying from one foot to the other, the long head turning left and right, the cape swinging behind in a lagging
+    wave, the free hand flexing its claws, and the sword arm raising the sabre's point for a moment (frames 14-36)."""
+    w = 2 * pi * f / IDLE_FRAMES
+    d = radians
+    br = 0.5 - 0.5 * cos(2 * w)
+    lift = curve([(0, 0, 's'), (14, 0, 's'), (22, 1, 's'), (28, 0.9, 's'), (36, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    fk = {
+        'pelvis': (Rz(d(5.0) * sin(w)) @ Rx(d(-3.0) * sin(w)), (-0.02 * br, 0.06 * sin(w), -0.07 * br)),
+        'spine': (Rz(d(4.0) * osc(w, 0.4)) @ Ry(d(4.0) * br),),
+        'chest': (Rz(d(4.0) * osc(w, 0.8)) @ Ry(d(-6.0) * br) @ Rx(d(3.0) * sin(w)),),
+        'neck': (Rz(d(10.0) * osc(w, 1.0)) @ Ry(d(3.0) * br),),
+        'head': (Rz(d(14.0) * osc(w, 1.3)) @ Ry(d(-4.0) * br + d(5.0) * lift),),
+        'cape1': (Ry(d(3.0) * osc(2 * w, 0.6)) @ Rx(d(6.0) * osc(w, 0.9)),),
+        'cape2': (Ry(d(4.0) * osc(2 * w, 1.5)) @ Rx(d(8.0) * osc(w, 1.7)),),
+        'cape3': (Ry(d(5.0) * osc(2 * w, 2.4)) @ Rx(d(10.0) * osc(w, 2.5)),),
+        'shoulder.L': (Ry(d(-4.0) * br),),
+        'uarm.L': (Ry(d(6.0) * osc(w, 1.8)) @ Rx(d(-4.0) * br),),
+        'farm.L': (Ry(d(-10.0) * br + d(5.0) * osc(w, 2.4)),),
+        'hand.L': (Ry(d(5.0) * osc(2 * w, 1.2)),),
+        'fingers.L': (Rx(d(22.0) * sin(2 * w) ** 2),),
+        'shoulder.R': (Ry(d(-4.0) * br - d(6.0) * lift),),
+        'uarm.R': (Ry(d(5.0) * osc(w, 0.9) + d(8.0) * lift) @ Rx(d(4.0) * br + d(6.0) * lift),),
+        'farm.R': (Ry(d(-6.0) * br - d(38.0) * lift),),
+        'hand.R': (Ry(d(-8.0) * lift),),
+        'sword': (Ry(d(-22.0) * lift + d(3.0) * osc(2 * w, 1.0)),),
+    }
+    return fk, planted, {'sword': 1.0}
+
 def attack(f):
     """Warp Blade: one decisive slash. Frames 0-7 the body coils to the right and the sabre goes up over the right
     shoulder; 7-11 it cuts down and across to the left while the body lunges (the blade stretches); the pose holds
@@ -475,7 +508,8 @@ UNIT = dict(
     frame=((0.15, 0.0, 1.38), 2.3),
     legs=legs,
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=BLADE, trails=[dict(bone='sword', window=(8.0, 14.0), reach=0.9)]),
 )
 run(UNIT, __file__)

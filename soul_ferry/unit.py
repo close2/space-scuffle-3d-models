@@ -7,6 +7,7 @@ Run: ../kit/unit.sh soul_ferry nopaint stills quick"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 
 # ------------------------------------------------------------------ materials and colours
 GLOWC = L(1.0, 0.10, 0.06)
@@ -550,6 +551,25 @@ def fly(f):
     dangle(fk, lambda o: 16 + 12 * sin(w - 2.2 - 0.9 * o), 12 + 9 * sin(w - 2.6), -8 + 7 * sin(w - 1.6))
     return fk, planted, sc
 
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hovering in place, from and to the rest pose: two wing beats with the fingers lagging, the lantern rising on
+    each downstroke, drifting up and down and turning a little from side to side; the bone cage swings under it
+    like a pendulum, fore and aft twice and once from side to side; rags, the small lantern and the ring handle swing; the soul-fire
+    makes one whole turn and flares four times."""
+    w = 2 * pi * f / IDLE_FRAMES
+    b2 = 2 * w
+    Rb = Rz(d(7.0 * sin(w))) @ Ry(d(3.0 * osc(b2, 0.9))) @ Rx(d(3.0 * osc(w, 0.6)))
+    fk, sc = {}, {}
+    hang(fk, sc, Rb, (0, 0, 0.08 * sin(w) - 0.08 * osc(b2, 0.4)),
+         Ry(d(7.0 * sin(b2))) @ Rx(d(6.0 * sin(w))), 0.025 * osc(b2, 1.2))
+    fire(fk, sc, Rb, 3.0 * f / IDLE_FRAMES, 1 + 0.10 * sin(4 * w), 1 + 0.12 * osc(4 * w, 2.1))
+    flap(fk, 24 * sin(b2), 14 * osc(b2, 0.9), 12 * osc(b2, 1.6), 14 * osc(b2, 2.3), spread=6 * (cos(b2 - 0.4) - cos(0.4)),
+         sweep=3 * (cos(b2) - 1), pitch=5 * (cos(b2) - 1))
+    dangle(fk, lambda o: 14 * osc(b2, 2.2 + 0.9 * o), 16 * osc(b2, 2.6), 9 * osc(b2, 1.6))
+    return fk, planted, sc
+
 def attack(f):
     """The ferry's ability, taking souls aboard: it lifts its wings and rises (0-5), sinks with one beat while the
     chains pay out and the bone cage drops to the ground (5-11), holds there trembling with the soul-fire flaring
@@ -616,7 +636,8 @@ UNIT = dict(
     legs=[],
     frame=((0.0, 0.0, 2.0), 3.15),
     clips={'Walk': dict(frames=NF, pose=fly, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=AF, pose=attack, loop=False)},
+           'Attack': dict(frames=AF, pose=attack, loop=False),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=SOULC, trails=fx_trails()),
 )
 run(UNIT, __file__)

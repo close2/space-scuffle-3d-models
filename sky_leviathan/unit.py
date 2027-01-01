@@ -6,6 +6,7 @@ from math import exp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import unitkit
 from unitkit import *
+from clipkit import *
 
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 d = radians
@@ -408,6 +409,33 @@ def fly(f):
             fk['tn%s3%s' % (kind, sfx)] = (Ry(d(2 + 14 * k * sin(ph - 1.8))) @ Rz(s * d(5 * sin(ph - 1.2))),)
     return fk, planted, {}
 
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hovering in place, from and to the rest pose: two slow wing beats with each joint lagging the one before it,
+    the body rising on each downstroke and rolling a little, the rear swaying behind, the head turning to one side
+    and back, the tentacle fan hanging and curling in a wave that runs from the outer pair to the inner ones."""
+    w = 2 * pi * f / IDLE_FRAMES
+    b2 = 2 * w
+    fk = {
+        'body': (Ry(d(3.0 * osc(b2, 0.9))) @ Rx(d(3.0 * sin(w))), (0, 0, 0.09 * sin(w) - 0.09 * osc(b2, 0.4))),
+        'rear1': (Ry(d(4.0 * osc(b2, 1.4))) @ Rz(d(4.0 * osc(w, 0.8))),),
+        'rear2': (Ry(d(6.0 * osc(b2, 2.2))) @ Rz(d(6.0 * osc(w, 1.6))),),
+        'head': (Rz(d(11.0 * sin(w))) @ Ry(d(4.0 * osc(b2, 0.7))),),
+    }
+    flap(fk, 19 * sin(b2), 9 * osc(b2, 0.8), 10 * osc(b2, 1.5), 12 * osc(b2, 2.2), twist=4 * (cos(b2) - 1))
+    scales = {}
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.6
+        for kind, lag in TLAG.items():
+            ph = lag + o
+            k = 1.3 if kind in 'bc' else 1.0
+            fk['tn%s1%s' % (kind, sfx)] = (Ry(d(6 * k * osc(b2, ph))) @ Rz(s * d(5 * osc(w, ph + 0.6))),)
+            fk['tn%s2%s' % (kind, sfx)] = (Ry(d(10 * k * osc(b2, ph + 0.9))),)
+            fk['tn%s3%s' % (kind, sfx)] = (Ry(d(15 * k * osc(b2, ph + 1.8))) @ Rz(s * d(7 * osc(w, ph + 1.2))),)
+            scales['tn%s3%s' % (kind, sfx)] = 1.0
+    return fk, planted, scales
+
 FIRE = 10.5     # pose frame at which the spore glob leaves the mouth
 
 def attack(f):
@@ -503,7 +531,8 @@ UNIT = dict(
     legs=[],
     frame=((0.45, 0.0, 2.0), 5.0),
     clips={'Walk': dict(frames=NF, pose=fly, loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=FXA, trails=trails()),
 )
 run(UNIT, __file__)

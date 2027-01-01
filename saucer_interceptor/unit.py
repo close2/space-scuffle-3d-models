@@ -8,6 +8,7 @@ ribbed pod underneath (on its own bone: it turns). It flies: no legs, everything
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import hypot, degrees
 
@@ -324,6 +325,33 @@ def walk(f):
         scales['flame' + sfx] = 2.3 + 0.4 * sin(6 * w + o) + 0.25 * sin(10 * w + 2 * o)
     return fk, planted, scales
 
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Hovering in place, from and to the rest pose: a slow bob and a wobble that rolls and nods the disc, the dome
+    turning to one side and back as if scanning, the pod making one whole turn, the rim lights running in a chase,
+    core and crystals pulsing, the thruster flames short and puffing, the guns trimming."""
+    w = 2 * pi * f / IDLE_FRAMES
+    d = radians
+    Rh = Rx(d(7.0) * sin(w)) @ Ry(d(5.0) * sin(2 * w))
+    Rd = Rz(d(28.0) * sin(w))
+    fk = {
+        'hull': (Rh, (0, 0, 0.15 * sin(w))),
+        'dome': (about(Rh, Rd),),
+        'pod': (about(Rh, Rz(2 * pi * f / IDLE_FRAMES)),),
+    }
+    scales = {'core': 1 + 0.35 * sin(2 * w) ** 2}
+    for i in range(4):
+        scales['gem.%d' % i] = 1 + 0.22 * osc(2 * w, pi * i / 2)
+    for i in LAMPS:
+        scales['lamp.%d' % i] = 1 + 0.28 * osc(3 * w, 2 * pi * i / NLAMP * 2)
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 1.7
+        fk['flame' + sfx] = (about(Rh, Ry(d(4.0) * osc(2 * w, o))),)
+        fk['gun' + sfx] = (about(Rh, Rz(s * d(5.0) * (0.5 - 0.5 * cos(2 * w))) @ Ry(d(3.0) * osc(2 * w, 0.9 + o))),)
+        scales['flame' + sfx] = 1 + 0.45 * (0.5 - 0.5 * cos(4 * w)) + 0.12 * osc(6 * w, o)
+    return fk, planted, scales
+
 FIRE = {1: 6.0, -1: 9.0}          # pose frame at which each gun fires (left, right)
 BOLT_V, BOLT_LIFE = 0.62, 7.0     # bolt speed in units per frame and frames of flight
 
@@ -423,7 +451,8 @@ UNIT = dict(
     frame=((0.05, 0, ZC + 0.05), 2.9),
     legs=[],
     clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=4.0),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+           'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
+           'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True)},
     fx=dict(clip='Attack', color=AMBER_G, trails=fx_trails()),
 )
 run(UNIT, __file__)
