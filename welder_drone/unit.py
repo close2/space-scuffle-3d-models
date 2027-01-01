@@ -430,6 +430,7 @@ unitkit.bloom = cyan_bloom
 IDLE_FRAMES, CAST_FRAMES = 48, 30
 W_ON, W_OFF = 9, 22            # the arc burns between these pose frames
 SIDES = ((1, '.L', 0.0), (-1, '.R', 1.9))
+GRIP_OPEN, GRIP_SHUT = 42, -13   # degrees the clamp's fingers spread before the grip and close on the work (Cast)
 
 def idle(f):
     """Hovering loop from and to the rest pose: a slow bob and roll, the eye scanning left and right, the arms
@@ -461,8 +462,9 @@ def idle(f):
 
 def cast(f):
     """Welding (harvesting, building, repairing; repeats while the work lasts): the hull leans down over the spot
-    just ahead and both arms swing in onto it (0-8), the clamp opens and grips the work (3-9), the torch dabs at
-    it with a burning arc in three quick strokes while the hull shudders (9-22), then the clamp lets go and
+    just ahead and both arms swing in onto it (0-8) while the clamp spreads wide (2-6) and snaps shut on the work
+    (6-9); the torch dabs at it with a burning arc in three quick strokes while the closed clamp wrenches and
+    pulls at it twice, the hull rocking back with each pull (9-22); then the clamp springs open, lets go and
     everything drifts back into the rest pose (22-30)."""
     N = CAST_FRAMES
 
@@ -472,8 +474,9 @@ def cast(f):
     weld = curve([(W_ON - 1, 0, 's'), (W_ON + 1, 1, 's'), (W_OFF - 1, 1, 's'), (W_OFF + 1, 0, 's')], f)
     a = 2 * pi * 3 * (f - W_ON) / (W_OFF - W_ON)
     dab, wag = weld * sin(a), weld * (1 - cos(a)) / 2
-    Rb = Ry(d(8) * reach + d(0.7) * dab) @ Rz(d(-3) * reach)
-    fk = {'body': (Rb, (0.08 * reach, 0, -0.05 * reach + 0.008 * dab)),
+    tug = curve([(0, 0, 's'), (9, 0, 's'), (12, 1, 'o'), (15, 0.15, 's'), (18, 1, 'o'), (22, 0, 's'), (N, 0, 's')], f)
+    Rb = Ry(d(8) * reach + d(0.7) * dab - d(2.5) * tug) @ Rz(d(-3) * reach + d(2.5) * tug)
+    fk = {'body': (Rb, (0.08 * reach - 0.03 * tug, 0, -0.05 * reach + 0.008 * dab + 0.015 * tug)),
           'eye': (Rz(d(-6) * reach + d(3) * dab),),
           'base': (Ry(d(-6) * reach),)}
     # torch arm: the forearm swings in, the torch dabs
@@ -485,14 +488,14 @@ def cast(f):
     turn = 2 * pi * curve([(0, 0, 's'), (6, 0, 's'), (24, 1, 's'), (N, 1, 's')], f)
     fk['torch'] = (about((Rf @ Ru @ Rb).to_3x3() @ side_v(AD, -1), turn),)
     # clamp arm: reaches in and holds the work
-    Ru = Ry(d(-12) * reach) @ Rx(d(-4) * reach)
-    Rf = Rz(d(-30) * reach) @ Ry(d(-7) * reach + d(1.0) * dab)
-    fk['pauld.L'] = (Ry(d(-6) * reach),)
+    Ru = Ry(d(-12) * reach - d(9) * tug) @ Rx(d(-4) * reach)
+    Rf = Rz(d(-30) * reach + d(10) * tug) @ Ry(d(-7) * reach - d(14) * tug)
+    fk['pauld.L'] = (Ry(d(-6) * reach - d(4) * tug),)
     fk['uarm.L'] = (Ru,)
     fk['farm.L'] = (Rf,)
-    Rc = Ry(d(4) * reach)
+    Rc = about((Rf @ Ru @ Rb).to_3x3() @ AD, d(32) * tug) @ Ry(d(4) * reach)   # the wrist wrenches as it pulls
     fk['clamp'] = (Rc,)
-    fingers(fk, d(c([(5, 20, 's'), (9, -9, 'i'), (22, -9, 's'), (25, 14, 's')])), Rc @ Rf @ Ru @ Rb)
+    fingers(fk, d(c([(2, 0, 's'), (6, GRIP_OPEN, 's'), (9, GRIP_SHUT, 'i'), (22, GRIP_SHUT, 's'), (25, 24, 's')])), Rc @ Rf @ Ru @ Rb)
     for s, sfx, ph in SIDES:
         Rp = Ry(d(-9) * reach + d(1.5) * dab)
         fk['pod' + sfx] = (Rp,)

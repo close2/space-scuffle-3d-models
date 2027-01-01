@@ -309,3 +309,8 @@ Leftovers of the trial, for the improvement round:
   `astral_vagrant` Attack (halo float faded in and out), `specter_android` Idle (rifle sweep), `shadow_visitor` Idle
   (cape even around rest). Leftovers: `psi_grey` Idle is quiet, the head turn carries it; `specter_android` sweep
   reads better toward the camera side; `shadow_visitor` cape may touch the back of the legs on the forward swing.
+- U5, done: `welder_drone` Cast (clamp grips and pulls), `prism_weaver` Cast (smooth violet bubble), `tongue_chameleon`
+  and `spectral_lasher` Cast (cloud of puffs with volume), `cerebral_elder` Idle (rise, robe flare, head turn).
+  Leftovers: the clouds exist only in the last 13 frames and the lasher's touches the frame edge; the top puff reads
+  as a ball; a pale flash on the weaver's hoop at the release; the elder's second half of the loop is calmer. The
+  bubble and puffs are extra effect objects made by wrapping `unitkit.build_fx` in each `unit.py`: a kit candidate.

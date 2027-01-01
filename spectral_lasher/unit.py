@@ -759,9 +759,10 @@ def idle(f):
 
 # ------------------------------------------------------------------ Cast: Blinding Cloud (thrown with the left hand)
 C_WIND, C_REL = 8.0, 11.0           # pose frames: the left hand is highest; the glob leaves it
-CLOUD_AT = V((2.05, 0.35, 0.12))    # where the glob lands and the cloud spreads
+CLOUD_AT = V((1.85, 0.35, 0.12))    # where the glob lands and the cloud spreads
 GLOB_FLIGHT = 6.0
 CORE_C = (1.0, 0.30, 0.22)
+CLOUD_TONES = ((0.34, 0.03, 0.05), (0.45, 0.06, 0.08), (0.56, 0.13, 0.12))   # the cloud's puffs: low, middle, top
 
 def cc(keys, f, lag=0.0):
     return curve([(0, 0, 's')] + keys + [(CAST_FRAMES, 0, 's')], f - lag)
@@ -818,16 +819,99 @@ def glob(perp_, w_):
         return p + V((0, perp_[0], perp_[1])) * w_, p - V((0, perp_[0], perp_[1])) * w_
     return seg
 
-def puff(R, ph, h, rate=2.5):
-    """One arm of the spreading cloud: a spoke turning about the vertical, growing to radius R, its tip h high."""
-    t0 = C_REL + 1 + GLOB_FLIGHT - 0.5
-    def seg(fr):
-        g = max(0.0, min(1.0, (fr - t0) / 5.0))
-        g = 1 - (1 - g) ** 2
-        a = 2 * pi * fr / rate + ph
-        o = V((cos(a), sin(a), 0))
-        return CLOUD_AT + o * R * 0.15 * g, CLOUD_AT + o * R * (0.2 + 0.8 * g) + Z * h * g
-    return seg
+# ------------------------------------------------------------------ effect objects of this unit's own
+# The kit's effects are ribbons and sparks. An effect may carry `extra=fn`: fn(coll) adds objects of its own to the
+# effect's collection (videos and strips only, never the .glb).
+_build_fx = unitkit.build_fx
+
+def _build_fx_extra(arm, spec):
+    coll = _build_fx(arm, spec)
+    if spec.get('extra'):
+        hidden_, coll.hide_render = coll.hide_render, False
+        spec['extra'](coll)
+        coll.hide_render = hidden_
+    return coll
+
+unitkit.build_fx = _build_fx_extra
+
+def _shade(name):
+    """A new material with helpers: returns (node tree, new(type), link, math(op, a, b))."""
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree
+
+    def math(op, a, b=0.0, clamp=False):
+        n = nt.nodes.new('ShaderNodeMath'); n.operation = op; n.use_clamp = clamp
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                nt.links.new(v, n.inputs[i])
+        return n.outputs[0]
+    return m, nt, nt.nodes.new, nt.links.new, math
+
+def cloud_puffs(at, R, H, t0, end, tones, seed=3, wind=(0.04, 0.16)):
+    """The Blinding Cloud as a heap of soft puffs: five low ones in a ring, three above them and one on top, each
+    a lumpy ball that is dense where it faces the viewer and clear at its outline, so that they melt into one
+    another. They burst out of the ground point `at` from scene frame t0 (higher ones a little later), billow
+    (each swells and shrinks at its own pace and turns), drift with the wind and rise slowly, and thin out over
+    the last frames before `end`. R, H: the cloud's radius and height; tones: colours of the three levels."""
+    def make(coll):
+        import random
+        rng = random.Random(seed)
+        me = bpy.data.meshes.new('FxPuff')
+        bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
+        for v in bm.verts:   # lumps, so that the sun shades a puff unevenly
+            p = v.co
+            v.co = p * (1 + 0.10 * sin(3.1 * p.x + 1.0) * sin(2.7 * p.y + 2.0) + 0.08 * sin(4.3 * p.z + 3.1 * p.x))
+        bm.to_mesh(me); bm.free()
+        for poly in me.polygons:
+            poly.use_smooth = True
+        m, nt, new, link, math = _shade('FxPuff')
+        lw = new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.5
+        geo, oi, tc = new('ShaderNodeNewGeometry'), new('ShaderNodeObjectInfo'), new('ShaderNodeTexCoord')
+        nz = new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 2.4; nz.inputs['Detail'].default_value = 3.0
+        link(tc.outputs['Object'], nz.inputs['Vector'])
+        xyz = new('ShaderNodeSeparateXYZ'); link(geo.outputs['Position'], xyz.inputs[0])
+        soft = math('POWER', math('SUBTRACT', 1.0, lw.outputs[1], clamp=True), PUFF_SOFT)      # 1 facing the viewer, 0 at the outline
+        wisp = math('ADD', 0.20, math('MULTIPLY', nz.outputs[0], 1.3), clamp=True)
+        low = math('DIVIDE', xyz.outputs['Z'], 0.16, clamp=True)                               # no hard line where a puff meets the ground
+        alpha = math('MULTIPLY', math('MULTIPLY', soft, wisp), math('MULTIPLY', low, oi.outputs['Alpha']))
+        alpha = math('MULTIPLY', alpha, math('SUBTRACT', 1.0, geo.outputs['Backfacing']), clamp=True)
+        df, em, add = new('ShaderNodeBsdfDiffuse'), new('ShaderNodeEmission'), new('ShaderNodeAddShader')
+        link(oi.outputs['Color'], df.inputs['Color']); link(oi.outputs['Color'], em.inputs['Color'])
+        em.inputs['Strength'].default_value = PUFF_GLOW
+        link(df.outputs[0], add.inputs[0]); link(em.outputs[0], add.inputs[1])
+        tr, mx = new('ShaderNodeBsdfTransparent'), new('ShaderNodeMixShader')
+        link(alpha, mx.inputs[0]); link(tr.outputs[0], mx.inputs[1]); link(add.outputs[0], mx.inputs[2])
+        link(mx.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
+        me.materials.append(m)
+        puffs = [(R * 0.56 * rng.uniform(0.85, 1.1), 2 * pi * (i + rng.uniform(-0.3, 0.3)) / 5, H * 0.24 * rng.uniform(0.8, 1.2),
+                  R * 0.50 * rng.uniform(0.85, 1.1), 0) for i in range(5)]
+        puffs += [(R * 0.26 * rng.uniform(0.8, 1.2), 2 * pi * (i + rng.uniform(-0.3, 0.3)) / 3 + 0.6, H * 0.55 * rng.uniform(0.9, 1.1),
+                   R * 0.42 * rng.uniform(0.9, 1.1), 1) for i in range(3)]
+        puffs.append((R * 0.06, 0.0, H * 0.78, R * 0.31, 2))
+        for r, a, z, size, level in puffs:
+            o = bpy.data.objects.new('FxPuff', me)
+            coll.objects.link(o)
+            delay, ph, pace, spin = 1.1 * level + rng.uniform(0, 1.0), rng.uniform(0, 2 * pi), rng.uniform(0.55, 0.95), rng.uniform(-0.09, 0.09)
+            rot = [rng.uniform(0, 2 * pi) for _ in range(3)]
+            fr = t0 - 1.0
+            while fr <= end + 1e-6:
+                u = max(0.0, fr - t0 - delay)
+                g = 1 - (1 - min(1.0, u / 5.0)) ** 2                       # bursts out, then eases
+                k = size * (0.2 + 0.8 * g) * (1 + 0.02 * u) * (1 + 0.13 * sin(ph + pace * u) * g)
+                out = r * (0.25 + 0.75 * g) * (1 + 0.015 * u)
+                o.location = V(at) + V((cos(a) * out + wind[0] * u / 10, sin(a) * out + wind[1] * u / 10, (z - at[2]) * g + 0.014 * u * (1 + level)))
+                o.scale = (k * 1.1, k * 1.1, k * (0.82 + 0.10 * sin(ph + 1.5 + pace * u)))
+                o.rotation_euler = (rot[0], rot[1], rot[2] + spin * u)
+                dens = max(0.0, min(1.0, u / 2.0, (end - fr) / PUFF_FADE))
+                o.color = (*tones[level], dens)
+                for path in ('location', 'scale', 'rotation_euler', 'color'):
+                    o.keyframe_insert(path, frame=fr)
+                fr += 0.5
+    return make
+
+PUFF_SOFT, PUFF_GLOW, PUFF_FADE = 1.5, 0.18, 4.0   # how fast a puff clears toward its outline; its own glow; frames of thinning out
 
 def cast_trails():
     f0 = C_REL + 1
@@ -837,10 +921,11 @@ def cast_trails():
     for a in (0.0, pi / 2):
         out.append(dict(seg=glob((cos(a), sin(a)), 0.16), window=(f0, f0 + GLOB_FLIGHT), reach=1.0, sparks=0, fade=2.4))
     out.append(dict(seg=glob((0.7, 0.7), 0.06), window=(f0, f0 + GLOB_FLIGHT), reach=1.0, sparks=0.10, fade=6.0, spark_size=1.3, color=CORE_C))
-    out.append(dict(seg=puff(1.1, 0.0, 0.10), window=(t0, end), reach=1.0, sparks=0.30, fade=2.4, spark_size=1.6))
-    out.append(dict(seg=puff(1.1, pi, 0.10), window=(t0, end), reach=1.0, sparks=0, fade=2.4))
-    out.append(dict(seg=puff(0.75, 1.4, 0.45, 2.0), window=(t0, end), reach=1.0, sparks=0.30, fade=2.0, spark_size=1.6))
-    out.append(dict(seg=puff(0.45, 3.0, 0.75, 1.75), window=(t0, end), reach=1.0, sparks=0, fade=1.8, color=CORE_C))
+    def motes(fr):   # a point circling in the cloud; no ribbon (reach 0), only its sparks
+        a = 2 * pi * fr / 2.5
+        p = CLOUD_AT + V((cos(a) * 0.55, sin(a) * 0.55, 0.35 + 0.25 * sin(2.3 * a)))
+        return p, p
+    out.append(dict(seg=motes, window=(t0 + 1, end - 1.0), reach=0.0, sparks=0.30, fade=1.0, spark_size=1.5, color=CORE_C))
     return out
 
 def red_bloom(path):
@@ -875,6 +960,7 @@ UNIT = dict(
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
            'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
            'Cast': dict(frames=CAST_FRAMES, pose=cast)},
-    fx=[FX, dict(clip='Cast', color=FXC, trails=cast_trails())],
+    fx=[FX, dict(clip='Cast', color=FXC, trails=cast_trails(),
+                 extra=cloud_puffs(CLOUD_AT, 0.78, 0.85, C_REL + 1 + GLOB_FLIGHT - 0.5, CAST_FRAMES + 1, CLOUD_TONES))],
 )
 run(UNIT, __file__)

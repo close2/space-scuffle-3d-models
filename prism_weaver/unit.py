@@ -421,9 +421,77 @@ def cast(f):
         fk['lens' + sfx] = (Matrix.Identity(4), eye_axis(s) * c([(7, 0.0, 's'), (10, 0.03, 'i'), (20, 0.02, 's')]))
     return fk, planted, {}
 
+# ------------------------------------------------------------------ effect objects of this unit's own
+# The kit's effects are ribbons and sparks. An effect may carry `extra=fn`: fn(coll) adds objects of its own to the
+# effect's collection (videos and strips only, never the .glb).
+_build_fx = unitkit.build_fx
+
+def _build_fx_extra(arm, spec):
+    coll = _build_fx(arm, spec)
+    if spec.get('extra'):
+        hidden_, coll.hide_render = coll.hide_render, False
+        spec['extra'](coll)
+        coll.hide_render = hidden_
+    return coll
+
+unitkit.build_fx = _build_fx_extra
+
+def _shade(name):
+    """A new material with helpers: returns (node tree, new(type), link, math(op, a, b))."""
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree
+
+    def math(op, a, b=0.0, clamp=False):
+        n = nt.nodes.new('ShaderNodeMath'); n.operation = op; n.use_clamp = clamp
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                nt.links.new(v, n.inputs[i])
+        return n.outputs[0]
+    return m, nt, nt.nodes.new, nt.links.new, math
+
+def shield_bubble(coll):
+    """The Guardian Shield: one smooth sphere round the machine in the unit's violet, clear in the middle (the
+    machine stays visible) and denser toward its outline, with a faint shimmer running up it. It swells from the
+    hoops to SH_R (pose frames SH_ON to SH_FULL), holds and fades out from SH_OFF. Scene frame = pose frame + 1."""
+    me = bpy.data.meshes.new('FxBubble')
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=64, v_segments=32, radius=1.0); bm.to_mesh(me); bm.free()
+    for poly in me.polygons:
+        poly.use_smooth = True
+    m, nt, new, link, math = _shade('FxBubble')
+    lw = new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.5
+    geo, oi, tc = new('ShaderNodeNewGeometry'), new('ShaderNodeObjectInfo'), new('ShaderNodeTexCoord')
+    xyz = new('ShaderNodeSeparateXYZ'); link(tc.outputs['Object'], xyz.inputs[0])
+    rim = math('POWER', lw.outputs[1], 2.2)                                   # 0 facing the viewer, 1 at the outline
+    wave = math('POWER', math('ADD', 0.5, math('MULTIPLY', 0.5, math('SINE', math('ADD', math('MULTIPLY', xyz.outputs['Z'], 9.0), oi.outputs['Random'])))), 6.0)
+    dens = math('ADD', math('ADD', BUBBLE_CLEAR, math('MULTIPLY', rim, BUBBLE_RIM)), math('MULTIPLY', wave, 0.05))
+    alpha = math('MULTIPLY', math('MULTIPLY', dens, oi.outputs['Alpha']), math('SUBTRACT', 1.0, geo.outputs['Backfacing']), clamp=True)
+    em = new('ShaderNodeEmission'); em.inputs['Color'].default_value = (*VIOLET, 1); em.inputs['Strength'].default_value = BUBBLE_GLOW
+    tr, mx = new('ShaderNodeBsdfTransparent'), new('ShaderNodeMixShader')
+    link(alpha, mx.inputs[0]); link(tr.outputs[0], mx.inputs[1]); link(em.outputs[0], mx.inputs[2])
+    link(mx.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
+    me.materials.append(m)
+    o = bpy.data.objects.new('FxBubble', me)
+    o.visible_shadow = False
+    o.location = C
+    coll.objects.link(o)
+    on, full, off, end = SH_ON + 1, SH_FULL + 1, SH_OFF + 1, CAST_FRAMES + 1
+    fr = on - 1.0
+    while fr <= end + 1e-6:
+        u = max(0.0, min(1.0, (fr - on) / (full - on)))
+        R = SH_R * (0.35 + 0.65 * (1 - (1 - u) ** 2)) * (1 + 0.025 * sin(0.9 * max(0.0, fr - full)))
+        a = max(0.0, min(1.0, (fr - on) / 2.5, (end - 1 - fr) / (end - 1 - off)))
+        o.scale = (R, R, R)
+        o.color = (1, 1, 1, a * a * (3 - 2 * a))
+        o.keyframe_insert('scale', frame=fr); o.keyframe_insert('color', frame=fr)
+        fr += 0.5
+
+BUBBLE_CLEAR, BUBBLE_RIM, BUBBLE_GLOW = 0.08, 0.62, 1.0   # density in the middle, added at the outline; emission strength
+
 def cast_trails():
-    """The glow gathering at both emitters, then the shield: bands of a sphere round the machine, each swept by a
-    chord that whirls about the vertical while the radius grows to SH_R. Scene frame = pose frame + 1."""
+    """The glow gathering at both emitters, then sparks thrown off the equator of the swelling shield (the shield
+    itself is `shield_bubble`). Scene frame = pose frame + 1."""
     out = []
     on, full, off = SH_ON + 1, SH_FULL + 1, SH_OFF + 1
     for s in (1, -1):
@@ -432,21 +500,15 @@ def cast_trails():
             a = 2 * pi * f / 1.5
             grow = min(1.0, max(0.15, (f - 4) / (on - 4)))
             return m, m + V((0.2 * cos(a), 0.2 * sin(a), 0)) * R + V((cos(a), 0, sin(a))) * R * grow
-        out.append(dict(seg=flash, window=(5, off), reach=1.0, fade=2.5, sparks=0.10, spark_size=1.2))
+        out.append(dict(seg=flash, window=(5, full + 1), reach=1.0, fade=2.5, sparks=0.10, spark_size=1.2))   # over once the bubble stands
 
-    def band(lat0, lat1, ph, turns=0.25):   # a quarter turn per frame: 16 facets, one layer of glow at a time
-        def seg(f):
-            u = max(0.0, min(1.0, (f - on) / (full - on)))
-            R = SH_R * (0.35 + 0.65 * (1 - (1 - u) ** 2))
-            a = 2 * pi * f * turns + ph
-            pt = lambda la: C + V((cos(a) * cos(la), sin(a) * cos(la), sin(la))) * R
-            return pt(radians(lat0)), pt(radians(lat1))
-        return seg
-    for lat0, lat1, ph, col in ((-38, 2, 0.0, None), (2, 40, pi, None), (40, 76, 0.5 * pi, VCORE)):
-        tr = dict(seg=band(lat0, lat1, ph), window=(on, off), reach=1.0, fade=4.2, sparks=0.5 if col is None else 0, spark_size=1.4)
-        if col is not None:
-            tr['color'] = col
-        out.append(tr)
+    def equator(f):   # a point whirling round the bubble's equator; no ribbon (reach 0), only its sparks
+        u = max(0.0, min(1.0, (f - on) / (full - on)))
+        R = SH_R * (0.35 + 0.65 * (1 - (1 - u) ** 2))
+        a = 2 * pi * f * 0.25
+        p = C + V((cos(a), sin(a), 0.25 * sin(3 * a))) * R
+        return p, p
+    out.append(dict(seg=equator, window=(on, full + 3), reach=0.0, fade=1.0, sparks=0.8, spark_size=1.3))
     return out
 
 unitkit.bloom = violet_bloom
@@ -464,6 +526,6 @@ UNIT = dict(
            'Attack': dict(frames=ATTACK_FRAMES, pose=attack),
            'Idle': dict(frames=IDLE_FRAMES, pose=idle, loop=True),
            'Cast': dict(frames=CAST_FRAMES, pose=cast)},
-    fx=[dict(clip='Attack', color=VIOLET, trails=fx_trails()), dict(clip='Cast', color=VIOLET, trails=cast_trails())],
+    fx=[dict(clip='Attack', color=VIOLET, trails=fx_trails()), dict(clip='Cast', color=VIOLET, trails=cast_trails(), extra=shield_bubble)],
 )
 run(UNIT, __file__)

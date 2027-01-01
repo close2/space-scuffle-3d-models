@@ -639,37 +639,40 @@ FX = dict(clip='Attack', color=PSI, trails=
 IDLE_FRAMES, CAST_FRAMES = 48, 32
 
 def idle(f):
-    """Levitation loop from and to the rest pose: the figure rises and sinks and rocks a little, breathes, turns the
-    head aside and back; the halo swells and closes once and its crystals drift, the two trident ornaments bob in
-    turn, skirts and tabard sway, and the fingers of the left hand lift off the knee and settle."""
+    """Levitation loop from and to the rest pose, sized to show at 30 pixels: the figure rises by a twelfth
+    of its height and sinks a little, rocks and turns from side to side, and looks far to one side and the other with a
+    nod; skirts, tabard and sleeves swing out and back twice, the halo swells, tilts and closes and its crystals
+    drift, the two trident ornaments lift in turn, and the fingers of the left hand lift off the knee
+    and settle. The arms stay on the knees and nothing surges upward: that is the cast."""
     w = 2 * pi * f / IDLE_FRAMES
     br = 0.5 - 0.5 * cos(w)
+    up2 = 0.5 - 0.5 * cos(2 * w)            # with it the bob is 0.20 up but only 0.05 down: nothing reaches the ground
     fk = {
-        'throne': (Ry(d(2.5) * osc(w, 0.8)) @ Rx(d(2.0) * sin(w)), (0, 0, 0.14 * sin(w))),
-        'spine': (Ry(-d(1.5) * br),),
-        'chest': (Ry(-d(2.5) * br),),
-        'neck': (Rz(d(5) * sin(w)),),
-        'head': (Rz(d(15) * sin(w)) @ Ry(d(3) * osc(2 * w, 0.6)),),
-        'tab2': (Ry(d(5) * osc(w, 1.4)),),
-        'tab3': (Ry(d(10) * osc(w, 2.2)),),
-        'robeB1': (Ry(d(4) * osc(w, 1.6)),),
-        'robeB2': (Ry(d(8) * osc(w, 2.4)),),
+        'throne': (Rz(d(7) * sin(w)) @ Ry(d(4.0) * osc(w, 0.8)) @ Rx(d(3.5) * sin(w)), (0, 0, 0.125 * sin(w) + 0.075 * up2)),
+        'spine': (Ry(-d(2.5) * br) @ Rx(-d(2.5) * sin(w)),),
+        'chest': (Ry(-d(3.5) * br) @ Rx(-d(2.5) * sin(w)),),
+        'neck': (Rz(d(9) * sin(w)),),
+        'head': (Rz(d(24) * sin(w)) @ Ry(d(8) * osc(2 * w, 0.6)) @ Rx(d(5) * sin(w)),),
+        'tab2': (Ry(d(9) * osc(2 * w, 0.5)),),
+        'tab3': (Ry(d(17) * osc(2 * w, 1.1)),),
+        'robeB1': (Ry(d(6) * osc(2 * w, 0.6)),),
+        'robeB2': (Ry(d(12) * osc(2 * w, 1.2)),),
     }
     for s, sfx in ((1, '.L'), (-1, '.R')):
         ph = 0.5 * s
-        fk['robeS1' + sfx] = (Ry(d(4) * osc(w, 1.5 + ph)) @ Rx(s * d(2.5) * br),)
-        fk['robeS2' + sfx] = (Ry(d(8) * osc(w, 2.3 + ph)),)
-        fk['robeF1' + sfx] = (Ry(d(1.5) * osc(w, 1.2 + ph)),)
-        fk['robeF2' + sfx] = (Ry(d(8) * osc(w, 2.2 + ph)),)
-        fk['sleeve' + sfx] = (Ry(d(7) * osc(w, 1.8 + ph)),)
-        fk['shoulder' + sfx] = (Rx(s * d(3) * br),)
-        fk['uarm' + sfx] = (Rx(s * d(2.5) * br),)
+        fk['robeS1' + sfx] = (Ry(d(8) * osc(2 * w, 0.7 + ph)) @ Rx(s * d(9) * br),)
+        fk['robeS2' + sfx] = (Ry(d(15) * osc(2 * w, 1.3 + ph)) @ Rx(s * d(8) * sin(w)),)
+        fk['robeF1' + sfx] = (Ry(d(3) * osc(2 * w, 0.6 + ph)),)
+        fk['robeF2' + sfx] = (Ry(d(15) * osc(2 * w, 1.2 + ph)) @ Rx(s * d(7) * sin(w)),)
+        fk['sleeve' + sfx] = (Ry(d(13) * osc(2 * w, 1.0 + ph)),)
+        fk['shoulder' + sfx] = (Rx(s * d(4) * br),)
+        fk['uarm' + sfx] = (Rx(s * d(3.5) * br),)
         fk['farm' + sfx] = (Ry(-d(14) * (0.5 - 0.5 * cos(2 * w)) if s > 0 else 0.0),)
         fk['hand' + sfx] = (Ry(-d(14) * (0.5 - 0.5 * cos(2 * w)) if s > 0 else 0.0),)
         fk['fingers' + sfx] = (Ry(-d(22) * (0.5 - 0.5 * cos(2 * w)) if s > 0 else d(4) * sin(2 * w)),)
-        fk['orn' + sfx] = (Ry(d(9) * osc(w, 1.0 + ph)) @ Rx(s * d(5) * sin(w)), (0, 0, 0.15 * sin(w - (0 if s > 0 else pi))))
+        fk['orn' + sfx] = (Ry(d(14) * osc(w, 1.0 + ph)) @ Rx(s * d(9) * sin(w)), (0, s * 0.06 * br, (0.30 if s > 0 else 0.14) * sin(w) ** 2 * (s * sin(w) < 0)))   # lift in turn: the left one while the figure is low
     drift(fk, w, flare=0.8 * br)     # as Attack and Walk: its small offsets at w = 0 are this unit's start pose
-    fk['halo'] = (Rx(d(7) * sin(w)), (0, 0, fk['halo'][1][2] + 0.04 * br))
+    fk['halo'] = (Rx(d(12) * sin(w)) @ Ry(d(6) * osc(2 * w, 0.8)), (0, 0, fk['halo'][1][2] + 0.07 * br))
     return fk, planted, {}
 
 # ------------------------------------------------------------------ Cast: Psionic Storm
