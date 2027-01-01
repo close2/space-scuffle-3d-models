@@ -344,7 +344,8 @@ def axis_rot(angle, axis):
 
 def walk(f):
     """Forward flight: the eye tilted into the motion, a slow bob and wobble, the crystal turning once, the iris
-    stepping three leaves and the gear four teeth the other way, the exhaust flame out of the rear port and
+    stepping three leaves, the gear working four teeth the other way and back (its painted teeth differ, so
+    it may not end a partial turn round), the exhaust flame out of the rear port and
     flickering, the nozzles swung back, the horns trailing."""
     w = 2 * pi * (f % NFRAMES) / NFRAMES if f != NFRAMES else 2 * pi
     u = f / NFRAMES
@@ -354,7 +355,7 @@ def walk(f):
         'body': (Rh, (0.03 * sin(w - 0.8), 0, 0.06 * sin(w))),
         'core': (about(Rh, Rz(2 * pi * u)),),
         'iris': (about(Rh, Rx(2 * pi * 3 / NIRIS * u)),),
-        'gear': (about(Rh, Rx(-2 * pi * 4 / NTEETH * u)),),
+        'gear': (about(Rh, Rx(-2 * pi * 4 / NTEETH * (0.5 - 0.5 * cos(w)))),),
         'halo': (about(Rh, Rx(d(3.0) * sin(w + 1.3)) @ Ry(d(2.0) * sin(w - 0.4))),),
         'flame': (Ry(d(3.0) * sin(2 * w)), Rh.to_3x3() @ V((-0.40, 0, 0))),
     }
@@ -386,15 +387,16 @@ def surveil(f):
     """Surveillance Mode: the orb draws back (0-3), then leans forward and rises while the sensor vanes fan out of
     the halo one after the other, the clamps lift off the geared ring, the iris opens six leaves and the lens
     swells (3-11); it holds and sweeps its gaze left and right while scan pulses leave the eye (9-20), then
-    everything folds back into the rest pose (20-30)."""
+    everything folds back into the rest pose (20-30), the geared ring running back the nine teeth it turned."""
     d = radians
     Rh, off, hold = surv_body(f)
     turn = curve([(0, 0, 's'), (3, 0, 's'), (24, 1, 's'), (SURV_FRAMES, 1, 's')], f)
+    gear = curve([(0, 0, 's'), (3, 0, 's'), (13, 1, 's'), (19, 1, 's'), (28, 0, 's'), (SURV_FRAMES, 0, 's')], f)
     fk = {
         'body': (Rh, off),
         'core': (about(Rh, Rz(2 * pi * turn)),),
         'iris': (about(Rh, Rx(2 * pi * 6 / NIRIS * turn)),),
-        'gear': (about(Rh, Rx(-2 * pi * 9 / NTEETH * turn)),),
+        'gear': (about(Rh, Rx(-2 * pi * 9 / NTEETH * gear)),),
         'flame': (Rx(0), (0, 0, 0)),
     }
     for name, s, ang, order, tax, tilt in VANES:

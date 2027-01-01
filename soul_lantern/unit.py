@@ -388,8 +388,8 @@ def flap(fk, a1, a2, a3, a4, spread=0.0, sweep=0.0, pitch=0.0):
             fk['fing%db%s' % (i, sfx)] = (Rx(s * d(a4)),)
 
 def fire(fk, sc, Rb, turn, flick, ph):
-    """The two flame layers turn against each other about the lantern's axis (a third of a turn per loop, which
-    maps each layer onto itself) and stretch a little as they flicker."""
+    """The two flame layers turn against each other about the lantern's axis (`turn` in thirds of a turn: the tongues
+    of a layer differ, so every loop passes 3, one whole turn) and stretch a little as they flicker."""
     ax = Rb.to_3x3() @ Z
     fk['fire'] = (about(ax, turn * 2 * pi / 3),)
     fk['fire2'] = (about(ax, -turn * 2 * pi / 3),)
@@ -412,7 +412,7 @@ def fly(f):
     fk = {'body': (Rb, (0.03 * sin(w - 1.2), 0, -0.085 * sin(w - 0.35))),
           'ring': (Ry(d(-9 + 7 * sin(w - 1.6))) @ Rx(d(3 * sin(w - 0.8))),)}
     sc = {}
-    fire(fk, sc, Rb, f / NF, 2 * w, 0.0)
+    fire(fk, sc, Rb, 3.0 * f / NF, 2 * w, 0.0)
     flap(fk, -8 + 25 * sin(w), -2 + 15 * sin(w - 0.9), 13 * sin(w - 1.6), 15 * sin(w - 2.3), spread=-2 + 7 * cos(w - 0.4),
          sweep=4 * cos(w), pitch=-0.8 * lean + 6 * cos(w))
     tatters(fk, (6, 9), (16, 13), lambda o: (sin(w - 1.4 - o), sin(w - 2.3 - o)))
@@ -426,7 +426,7 @@ def idle(f):
     fk = {'body': (Rb, (0, 0.02 * sin(w + 0.6), 0.03 * sin(w) - 0.035 * sin(2 * w - 0.35))),
           'ring': (Ry(d(5 * sin(w - 1.2))) @ Rx(d(4 * sin(2 * w - 0.9))),)}
     sc = {}
-    fire(fk, sc, Rb, f / IDLE_FRAMES, 3 * w, 0.7)
+    fire(fk, sc, Rb, 3.0 * f / IDLE_FRAMES, 3 * w, 0.7)
     flap(fk, 2 + 15 * sin(2 * w), -1 + 9 * sin(2 * w - 0.9), 8 * sin(2 * w - 1.6), 10 * sin(2 * w - 2.3), spread=-1 + 4 * cos(2 * w - 0.4),
          sweep=2 * cos(2 * w), pitch=3 * cos(2 * w))
     tatters(fk, (0, 6), (0, 9), lambda o: (sin(w - 1.0 - o), sin(w - 1.9 - o)))

@@ -1,2 +1,9 @@
 {
+  "sky_bastion": {"rotor.L": 12, "rotor.R": 12},
+  "railgun_crawler": {"kF_wf.L": 10, "kF_wf.R": 10, "kF_wr.L": 10, "kF_wr.R": 10, "kF_r0.L": 6, "kF_r0.R": 6, "kR_wf.L": 10, "kR_wf.R": 10, "kR_wr.L": 10, "kR_wr.R": 10, "kR_r0.L": 6, "kR_r0.R": 6},
+  "flying_saucer": {"ring": 8},
+  "saucer_interceptor": {"pod": 12},
+  "stealth_eye_orb": {"iris": 12},
+  "phase_prism_saucer": {"fan.L": 12, "fan.R": 12},
+  "prismatic_saucer": {"cage": 4, "crystal": 2, "ring": 4}
 }

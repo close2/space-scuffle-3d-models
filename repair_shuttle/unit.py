@@ -441,7 +441,7 @@ def common(fk, Rh, tilt, spin, Rarm, jaw, skid, fin):
 
 def walk(f):
     """Forward flight: nose down, a slow bob and roll, the nacelles tilted forward and nodding against each other,
-    fans turning 10 degrees a frame (sixteen blade steps per loop), skids trailing, fins working, the arms swaying under the hull."""
+    fans turning 15 degrees a frame (two whole turns per loop: the painted blades differ), skids trailing, fins working, the arms swaying under the hull."""
     w = 2 * pi * (f % NFRAMES) / NFRAMES if f != NFRAMES else 2 * pi
     d = radians
     Rh = Rx(d(1.8) * sin(w + 0.6)) @ Ry(d(6.5 + 1.4 * cos(w + 0.3)))
@@ -455,7 +455,7 @@ def walk(f):
         scales['glow' + sfx] = 0.90 + 0.08 * sin(2 * w + 0.8 * s)
     common(fk, Rh,
            tilt=lambda s: d(11.0 + 3.0 * sin(w + 0.9) + 1.5 * s * sin(w + 0.6)),
-           spin=radians(10.0) * f, Rarm=Rarm,
+           spin=radians(15.0) * f, Rarm=Rarm,
            jaw=lambda s: d(4.0 + 3.0 * sin(2 * w + s)),
            skid=lambda s, x: d(9.0 + 2.5 * sin(w - 0.6 - x)),
            fin=lambda s: d(5.0) * sin(w + 0.6) + d(1.5) * s * sin(2 * w))
@@ -514,7 +514,7 @@ def attack(f):
     """Heal: the arms lift a little (0-2), then swing down and inward onto the ground ahead while the nose dips,
     the emitters telescope out and the claws open (2-6.5); the two repair beams burn from 7 to 19 with the green
     tubes swollen and the hull trembling; claws close, arms fold back, the hull levels into the rest pose at 24
-    (the fans have turned eight blade steps, which looks the same)."""
+    (the fans have made one whole turn)."""
     d = radians
     Rh, off, arms, on, ext, aim, dip = heal_state(f)
     fk = {'hull': (Rh, off)}
@@ -527,7 +527,7 @@ def attack(f):
         scales['glow' + sfx] = 0.90 - 0.22 * ext - 0.06 * on * sin(f * 2.9 + s)
     common(fk, Rh,
            tilt=lambda s: d(-6.0 * dip + 0.8 * on * sin(f * 2.0 + s)),
-           spin=radians(10.0) * f, Rarm={s: arms[s][0] for s, _ in SIDES},
+           spin=radians(15.0) * f, Rarm={s: arms[s][0] for s, _ in SIDES},
            jaw=lambda s: d(4.0 + 24.0 * ext + 2.0 * on * sin(f * 3.3 + s)),
            skid=lambda s, x: d(-5.0 * dip),
            fin=lambda s: d(-4.0) * s * max(dip, 0.0))

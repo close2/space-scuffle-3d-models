@@ -346,7 +346,8 @@ def about(Rh, R):
 def walk(f):
     """Forward flight: nose tilted into the motion, a slow bob and roll, the lift turbines tilted forward with
     their fans turning sixteen blade steps per loop, stern flames long and flickering, fins trembling, and the
-    shard ring turning a quarter per loop (four identical shards) while the shards bob in pairs."""
+    shard ring making one whole turn per loop (the four shards are painted differently, so a quarter turn would
+    show at the loop) while the shards bob in opposite pairs, twice per loop."""
     w = 2 * pi * (f % NFRAMES) / NFRAMES if f != NFRAMES else 2 * pi
     d = radians
     Rh = Rx(d(1.8) * sin(w + 0.6)) @ Ry(d(6.5 + 1.3 * cos(w + 0.6)))
@@ -354,11 +355,10 @@ def walk(f):
     fk = {'hull': (Rh, (0.03 * sin(w - 0.8), 0, bob)),
           'crest': (Ry(d(1.5) * sin(2 * w + 0.4)),)}
     scales = {'crystal': 1 + 0.03 * sin(2 * w), 'lens': 1 + 0.2 * sin(3 * w + 1.0)}
-    turn = pi / 2 * f / NFRAMES
+    turn = 2 * pi * f / NFRAMES
     fk['halo'] = (Rz(turn), (-0.05, 0, 0.05 * sin(w - 0.9)))
     for i in range(NSH):
-        th = radians(45 + 90 * i) + turn
-        fk['shard.%d' % i] = (Ry(d(7.0)), (0, 0, 0.08 * sin(w + 2 * th)))
+        fk['shard.%d' % i] = (Ry(d(7.0)), (0, 0, 0.08 * sin(2 * w + radians(90 + 180 * i))))
     for s, sfx in SIDES:
         o = 0.0 if s > 0 else 1.7
         Rp = Ry(d(17 + 3.5 * sin(w + 0.9 + o)))

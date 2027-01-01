@@ -481,12 +481,12 @@ def full(body, glow, fire_turn, fire_k, ring, cage, cage_k, wing, tip, sweep, sh
 
 def idle(f):
     """Hovering in place: one slow wing stroke per loop with the tips lagging and the lantern bobbing on it, the
-    soul-fire turning a third of a turn and beating twice (the glass swells and the shroud lifts with each beat),
+    soul-fire making one whole turn and beating twice (the glass swells and the shroud lifts with each beat),
     the bone cage and the ring handle swinging behind the bob."""
     w = 2 * pi * (f % IDLE_FRAMES) / IDLE_FRAMES
     beat = (0.5 - 0.5 * cos(2 * w)) ** 2
     Rb = Ry(d(1.6 * sin(w + 0.5))) @ Rx(d(1.3 * sin(w - 0.4)))
-    return full((Rb, (0, 0, 0.065 * sin(w - 0.5))), 1 - 0.07 * beat, f / IDLE_FRAMES, 1 + 0.05 * sin(2 * w + 0.8),
+    return full((Rb, (0, 0, 0.065 * sin(w - 0.5))), 1 - 0.07 * beat, 3.0 * f / IDLE_FRAMES, 1 + 0.05 * sin(2 * w + 0.8),
                 7 * sin(w - 1.8), (Ry(d(3.0 * sin(w - 1.6))) @ Rx(d(2.2 * sin(w - 2.3))), (0, 0, 0)), 1 + 0.025 * sin(w - 1.9),
                 2 + 11 * sin(w), 9 * sin(w - 1.1), 2.5 * cos(w), (3.0 * beat, (0, 0, 0), 1.0), (3.0 * beat, (0, 0, 0), 1.0))
 

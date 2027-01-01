@@ -323,3 +323,9 @@ Leftovers of the trial, for the improvement round:
   Leftovers: the clouds exist only in the last 13 frames and the lasher's touches the frame edge; the top puff reads
   as a ball; a pale flash on the weaver's hoop at the release; the elder's second half of the loop is calmer. The
   bubble and puffs are extra effect objects made by wrapping `unitkit.build_fx` in each `unit.py`: a kit candidate.
+- U1, done: turning parts. In `kit/symmetry.json` (measured on mesh and paint): `flying_saucer` ring, `saucer_interceptor`
+  pod, `stealth_eye_orb` iris, `phase_prism_saucer` fans, `prismatic_saucer` cage, crystal, ring. Clips changed to
+  whole turns: `repair_shuttle` fans, `soul_ferry`, `soul_lantern`, `soul_ferry_shroud` flames, `stealth_eye_orb`
+  gear (works back and forth), `phase_prism_saucer` halo and shards. Leftovers: fans and flames turn faster in
+  Walk (15° a frame) and the shard orbit is four times faster: look at them in motion; the orb's gear is barely
+  readable at game size; `soul_ferry`/`soul_lantern` export warns "more than 4 joint vertex influences".

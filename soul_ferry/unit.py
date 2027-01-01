@@ -520,8 +520,8 @@ def flap(fk, a1, a2, a3, a4, spread=0.0, sweep=0.0, pitch=0.0):
             fk['fing%db%s' % (i, sfx)] = (Rx(s * d(a4)),)
 
 def fire(fk, sc, Rb, turn, k1, k2):
-    """The two flame layers turn against each other about the lantern's axis (a third of a turn maps each layer
-    onto itself) and stretch as they flicker."""
+    """The two flame layers turn against each other about the lantern's axis (`turn` in thirds of a turn: the
+    tongues of a layer differ, so every clip passes a multiple of 3) and stretch as they flicker."""
     ax = Rb.to_3x3() @ Z
     fk['fire'] = (about(ax, turn * 2 * pi / 3),)
     fk['fire2'] = (about(ax, -turn * 2 * pi / 3),)
@@ -538,14 +538,14 @@ def dangle(fk, flag, lamp, ring):
 def fly(f):
     """Flying, one wing beat per loop: the lantern leans into the motion and rises on the downstroke; the bone cage
     hangs nearly level under it, trailing a little and swinging behind the beat; rags, the small lantern and the
-    ring handle trail and swing; the soul-fire turns and flickers."""
+    ring handle trail and swing; the soul-fire makes one whole turn and flickers."""
     w = 2 * pi * (f % NF) / NF
     lean = 11 + 2.5 * sin(w - 0.9)
     Rb = Ry(d(lean)) @ Rx(d(1.5 * sin(w)))
     fk, sc = {}, {}
     hang(fk, sc, Rb, (0.03 * sin(w - 1.2), 0, -0.09 * sin(w - 0.35)),
          Ry(d(-0.72 * lean + 3.0 + 3.5 * sin(w - 1.9))) @ Rx(d(2.0 * sin(w - 1.2))), 0.02 * sin(w - 1.5))
-    fire(fk, sc, Rb, f / NF, 1 + 0.045 * sin(2 * w), 1 + 0.05 * sin(2 * w + 2.1))
+    fire(fk, sc, Rb, 3.0 * f / NF, 1 + 0.045 * sin(2 * w), 1 + 0.05 * sin(2 * w + 2.1))
     flap(fk, -6 + 27 * sin(w), -2 + 16 * sin(w - 0.9), 13 * sin(w - 1.6), 15 * sin(w - 2.3), spread=-2 + 7 * cos(w - 0.4),
          sweep=4 * cos(w), pitch=-0.8 * lean + 6 * cos(w))
     dangle(fk, lambda o: 16 + 12 * sin(w - 2.2 - 0.9 * o), 12 + 9 * sin(w - 2.6), -8 + 7 * sin(w - 1.6))
@@ -586,7 +586,7 @@ def attack(f):
     Rb = Ry(d(lean)) @ Rx(d(0.8 * on * sin(f * 2.6)))
     fk, sc = {}, {}
     hang(fk, sc, Rb, (0, 0, bz + 0.012 * on * sin(f * 2.9)), Ry(d(-0.7 * lean + sway)), drop)
-    turn = curve([(0, 0, 's'), (AF, 2, 's')], f)       # two thirds of a turn: the layers end where they began
+    turn = curve([(0, 0, 's'), (AF, 3, 's')], f)       # one whole turn: the layers end where they began
     fire(fk, sc, Rb, turn, flare * (1 + 0.05 * on * sin(f * 2.3)), flare * (1 + 0.06 * on * sin(f * 2.3 + 2.1)))
     flap(fk, a1 + 2.5 * on * sin(f * 2.2), 0.5 * a1, a3, 1.2 * a3, spread=4 * on, pitch=-0.8 * lean)
     dangle(fk, lambda o: curve([(0, 0, 's'), (8, -14, 's'), (12, 16, 's'), (16, -9, 's'), (20, 6, 's'), (25, -5, 's'), (AF, 0, 's')], f - 0.6 * o),
