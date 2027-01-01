@@ -86,16 +86,95 @@ def clod_pose(fk, scales, name, f, launch, flight, p0, apex=0.5, spin=5.0):
         fk[name] = (Matrix.Identity(4), (0, 0, 0))
         scales[name] = HIDE
 
-def mound(b, name, c, rx, ry, h, mats, parent='root', lumps=5, pebbles=2, seed=1, k=1.0):
+MOUND_TOP = {}                 # mound bone -> height of its highest point above the ground (world units), for sink_pose
+
+def _rough_heap(b, name, c, rx, ry, h, mats, rng, lumps, pebbles, rough, k):
+    """The heap of mound(rough > 0): a low uneven base with a ragged outline (37 vertices, plain earth) that is
+    almost covered by `lumps` half-sunk angular clods of very different sizes and random tones, spread over the
+    heap without a pattern (17 vertices for the bigger third, 14 for the rest), and `pebbles` crumbs on and round
+    the edge (10 each)."""
+    earth, light, dark = mats
+    N, RINGS, HT = 12, (1.0, 0.76, 0.46), (0.0, 0.55, 0.92)
+    ph = [rng.uniform(0, 2 * pi) for _ in range(4)]
+    col = (0.3, 0.2, 0.1)
+
+    def outline(th):   # 0.79 .. 1.05 at rough = 1
+        return 0.92 + rough * (0.06 * sin(2 * th + ph[0]) + 0.04 * sin(3 * th + ph[1]) + 0.03 * sin(5 * th + ph[2]))
+
+    def height(r):     # of the base at relative radius r (1 = the outline)
+        for (r0, z0), (r1, z1) in zip(zip(RINGS, HT), zip(RINGS[1:], HT[1:])):
+            if r1 <= r <= r0:
+                return h * (z0 + (z1 - z0) * (r0 - r) / (r0 - r1))
+        return h * 0.95 if r < 0.5 else 0.0
+    b.charts.append([0.0, 0.0, []])
+    rows = []
+    for i, r in enumerate(RINGS):
+        row = []
+        for j in range(N):
+            th = 2 * pi * (j + rough * rng.uniform(-0.25, 0.25)) / N
+            rr = r * outline(th) * (1 + rough * rng.uniform(-0.07, 0.03))
+            z = -0.03 if i == 0 else h * HT[i] * (1 + rough * rng.uniform(-0.18, 0.08))
+            row.append(b.vert((c + V((rx * rr * cos(th), ry * rr * sin(th), z))) * k, col, name, 0.0))
+        rows.append(row)
+    top = b.vert((c + V((0, 0, h * 0.95))) * k, col, name, 0.0)
+    z2, z3 = ((0, 0),) * 4, ((0, 0),) * 3
+    for o, n_ in zip(rows, rows[1:]):
+        for j in range(N):
+            b.face((o[j], o[(j + 1) % N], n_[(j + 1) % N], n_[j]), z2, earth, z2)
+    for j in range(N):
+        b.face((rows[-1][j], rows[-1][(j + 1) % N], top), z3, earth, z3)
+    base = 0.17 * (rx + ry) / 2
+    for i in range(lumps + pebbles):
+        big = i < lumps
+        if big:      # one per sector, on three staggered rings, all well jittered: even cover without a pattern
+            a = 2 * pi * (i + rng.uniform(-0.35, 0.35)) / lumps + ph[3]
+            r = (0.58, 0.93, 0.75)[i % 3] + rng.uniform(-0.08, 0.08)
+            s = base * rng.uniform(0.55, 1.0) * (1.25 if i % 3 == 2 else 1.0)
+        else:        # crumbs on the rim, which break the outline, and just outside it
+            a = 2 * pi * (i + rng.uniform(-0.4, 0.4)) / max(pebbles, 1)
+            r, s = rng.uniform(0.90, 1.16), base * rng.uniform(0.24, 0.42)
+        ro = min(r * outline(a), 1.0)
+        z = height(min(r, 1.0)) + s * rng.uniform(0.15, 0.35)
+        p = c + V((rx * ro * cos(a), ry * ro * sin(a), z))
+        ax = V((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.3, 0.3))).normalized()
+        b.blob(p * k, ax * s * (rng.uniform(1.05, 1.5) if big else 1.2) * k, s * k, s * rng.uniform(0.6, 0.85) * k, name, col,
+               n=5 if big and i % 3 == 2 else 4, k=3 if big else 2,
+               mat=rng.choice((light, light, light, earth, earth, dark, dark)), e=1.7)
+
+def sink_pose(fk, scales, name, u, spread=0.85, squash=0.5):
+    """Keys the mound bone `name` so that the heap goes away without a pop: from u = 0 (full size) it crumbles into
+    the ground, narrowing to `spread` and flattening to `squash` while it sinks, until at u = 1 its highest point
+    is under the ground (which is opaque); from then on it is hidden. Use it for the end of `<Mode>Leave`, with u
+    rising smoothly over 8 to 12 frames; before that key the mound as usual."""
+    if u >= 1.0:
+        fk[name] = (Matrix.Identity(4), (0, 0, 0))
+        scales[name] = HIDE
+        return
+    u = max(0.0, u)
+    hs, r = 1 + (squash - 1) * u, 1 + (spread - 1) * u
+    fk[name] = (Matrix.Identity(4), (0, 0, -u * (MOUND_TOP.get(name, 1.0) * squash + 0.03)))
+    scales[name] = (r, hs, r)
+
+def mound(b, name, c, rx, ry, h, mats, parent='root', lumps=5, pebbles=2, seed=1, k=1.0, rough=0.0):
     """A low heap of loose earth on its own bone `name`: a lumpy dome of radii rx (along X), ry and height h around
     the ground point c, with lighter clumps on it and a few pebbles around it. World units; k rescales for a unit
     whose Builder scales its vertices (pass 1 / that scale). mats = material indices (earth, light, dark).
     About 100 + 26 per clump or pebble vertices. The bone's head is 0.04 below the ground, so the hidden speck is
-    out of sight; scale the bone (x, height, y) in clips: in bone space the height is the second value."""
+    out of sight; scale the bone (x, height, y) in clips: in bone space the height is the second value.
+    rough > 0 (1.0 is the standard) builds the rough heap instead: a low base with a ragged outline between about
+    0.79 and 1.05 of the radii (nothing beyond 1.09), covered by `lumps` angular clods of different sizes and
+    tones, with `pebbles` crumbs on and round the edge. Ask for lumps=13, pebbles=10: 37 + about 15 per lump + 10
+    per pebble vertices (with four rough clods: 390). The highest point is recorded for `sink_pose`."""
     import random
     rng = random.Random(seed)
     c = V(c)
     bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), parent)
+    v0 = len(b.bm.verts)
+    if rough > 0:
+        _rough_heap(b, name, c, rx, ry, h, mats, rng, lumps, pebbles, rough, k)
+        b.bm.verts.ensure_lookup_table()
+        MOUND_TOP[name] = max(b.bm.verts[i].co.z for i in range(v0, len(b.bm.verts))) / k
+        return
     earth, light, dark = mats
     prof = [(0.0, 1.00), (0.30, 0.90), (0.62, 0.68), (0.86, 0.42), (1.0, 0.16)]
     p1, p2 = rng.uniform(0, 6.28), rng.uniform(0, 6.28)
@@ -119,10 +198,12 @@ def mound(b, name, c, rx, ry, h, mats, parent='root', lumps=5, pebbles=2, seed=1
         b.blob(p * k, ax * s * 1.3 * k, s * k, s * 0.75 * k, name, (0.4, 0.3, 0.2), n=6, k=4,
                mat=light if i % 3 else dark, e=2.6)
 
-def clods(b, names, c, radius, size, mats, parent='root', seed=2, k=1.0):
-    """Loose clods for throwing, one bone each (`names`), resting where they land: on a ring of `radius` around c."""
+def clods(b, names, c, radius, size, mats, parent='root', seed=2, k=1.0, rough=0.0):
+    """Loose clods for throwing, one bone each (`names`), resting where they land: on a ring of `radius` around c.
+    rough > 0: angular clods (14 vertices instead of 26) of more different sizes, in a random one of `mats` each; the
+    bones are where they are without it, so clips of a unit that changes over keep their clod channels."""
     import random
-    rng = random.Random(seed)
+    rng, rr = random.Random(seed), random.Random(seed + 1000)
     c = V(c)
     for i, name in enumerate(names):
         a = 2 * pi * (i + rng.uniform(-0.25, 0.25)) / len(names) + 0.6
@@ -130,4 +211,9 @@ def clods(b, names, c, radius, size, mats, parent='root', seed=2, k=1.0):
         bone(name, p, p + V((0, 0, 0.2)), parent)
         s = size * rng.uniform(0.75, 1.25)
         ax = V((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.5, 0.5))).normalized()
+        if rough > 0:   # a generator of its own: the bones stay exactly where the smooth clods have them
+            s = size * (0.55 + 0.7 * rough * rr.random())
+            b.blob(p * k, ax * s * rr.uniform(1.0, 1.25) * k, s * k, s * rr.uniform(0.6, 0.85) * k, name, (0.4, 0.3, 0.2),
+                   n=4, k=3, mat=rr.choice(mats), e=1.7)
+            continue
         b.blob(p * k, ax * s * 1.25 * k, s * k, s * 0.8 * k, name, (0.4, 0.3, 0.2), n=6, k=4, mat=mats[i % len(mats)], e=2.6)

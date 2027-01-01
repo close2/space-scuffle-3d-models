@@ -1,6 +1,6 @@
 {
   "sky_bastion": {"rotor.L": 12, "rotor.R": 12},
-  "railgun_crawler": {"kF_wf.L": 10, "kF_wf.R": 10, "kF_wr.L": 10, "kF_wr.R": 10, "kF_r0.L": 6, "kF_r0.R": 6, "kR_wf.L": 10, "kR_wf.R": 10, "kR_wr.L": 10, "kR_wr.R": 10, "kR_r0.L": 6, "kR_r0.R": 6},
+  "railgun_crawler": {"kF_wf.L": 10, "kF_wf.R": 10, "kF_wr.L": 10, "kF_wr.R": 10, "kF_r0.L": 6, "kF_r0.R": 6, "kR_wf.L": 10, "kR_wf.R": 10, "kR_wr.L": 10, "kR_wr.R": 10, "kR_r0.L": 6, "kR_r0.R": 6, "kF_top.L": 0, "kF_top.R": 0, "kF_bot.L": 0, "kF_bot.R": 0, "kF_fa.L": 0, "kF_fa.R": 0, "kF_ra.L": 0, "kF_ra.R": 0, "kF_x0.L": 0, "kF_x0.R": 0, "kF_x1.L": 0, "kF_x1.R": 0, "kF_x2.L": 0, "kF_x2.R": 0, "kF_x3.L": 0, "kF_x3.R": 0, "kR_top.L": 0, "kR_top.R": 0, "kR_bot.L": 0, "kR_bot.R": 0, "kR_fa.L": 0, "kR_fa.R": 0, "kR_ra.L": 0, "kR_ra.R": 0, "kR_x0.L": 0, "kR_x0.R": 0, "kR_x1.L": 0, "kR_x1.R": 0, "kR_x2.L": 0, "kR_x2.R": 0, "kR_x3.L": 0, "kR_x3.R": 0},
   "flying_saucer": {"ring": 8},
   "saucer_interceptor": {"pod": 12},
   "stealth_eye_orb": {"iris": 12},

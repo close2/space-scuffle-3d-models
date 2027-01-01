@@ -29,8 +29,10 @@ MATS = [
     dict(name='Track', rough=0.55, coat=0.0, metallic=0.6, paint=False),
     dict(name='Strut', color=L(0.27, 0.27, 0.29), rough=0.45, coat=0.0, metallic=0.7),          # siege mode geometry (unpainted)
     dict(name='StrutPaint', color=L(0.70, 0.52, 0.13), rough=0.55, coat=0.0, metallic=0.3),
+    dict(name='StrutBlue', color=L(0.20, 0.30, 0.50), rough=0.55, coat=0.0, metallic=0.3),
+    dict(name='Mantlet', color=L(0.34, 0.40, 0.50), rough=0.5, coat=0.0, metallic=0.45),
 ]
-STRUT, STRUTP = 4, 5
+STRUT, STRUTP, STRUTB, MANT = 4, 5, 6, 7
 Y = V((0, 1, 0)); X = V((1, 0, 0))
 
 def hazard(freq=7.0, a=YEL, c=BLACK):
@@ -347,18 +349,23 @@ def build(b):
     if mode_geometry():
         build_struts(b)
 
-# ------------------------------------------------------------------ siege mode: four outrigger struts
-# One strut per track pod, hinged on the pod's outer armour plate: an arm out to a knee and a shin down to a foot
-# pad. Their bones hang on the root (the feet stay planted while the hull rocks) and sort after every old bone.
+# ------------------------------------------------------------------ siege mode: four outrigger legs, tilting mantlet
+# One leg per track pod, hinged on the pod's outer armour plate (artwork railgun_crawler-siege_mode.png): two
+# parallel rams up and out to a knee, an armoured shin (yellow above, blue below) down to a foot pad with upturned
+# ends. Their bones hang on the root (the feet stay planted while the hull rocks) and sort after every old bone.
+# The mantlet sleeve is a blue-grey housing around both breeches; it follows the rails' elevation (keyed by
+# `siege`), because the painted mantlet block belongs to the turret and cannot tilt.
 STRUTS = [(tag, e, s) for tag, e in (('F', 1), ('R', -1)) for s in (1, -1)]
+MBONE = 'zmantlet'                  # on the root and last by name, so the old joints keep their places
+MHEAD = V((1.20, 0, 1.36))          # inside the painted mantlet block: the hidden speck and the folded sleeve are out of sight
 
 def strut_geo(e, s):
     """Hip, knee, foot (on the ground) and the horizontal direction of a deployed strut; e = 1 front, -1 rear."""
     xc = TRACKS[0][1] if e > 0 else TRACKS[1][1]
     h = V((0.6 * e, 0.8 * s, 0))
     hip = V((xc + 0.10 * e, s * 1.33, 0.67))
-    knee = hip + h * 0.50 + Z * 0.12
-    foot = knee + h * 0.36 - Z * 0.79
+    knee = hip + h * 0.46 + Z * 0.24
+    foot = knee + h * 0.36 - Z * 0.91
     return hip, knee, foot, h
 
 def bar(b, p0, p1, a, c, bone, up, mat, n=8):
@@ -370,15 +377,21 @@ def build_struts(b):
             sfx = '.L' if s > 0 else '.R'
             hip, knee, foot, h = strut_geo(e, s)
             A, B = 'strutA_%s%s' % (tag, sfx), 'strutB_%s%s' % (tag, sfx)
-            bone(A, hip, knee, 'root')
-            bone(B, knee, foot, A)
+            k0 = hip + h * 0.50 + Z * 0.12           # the bones keep their first places (old joints, old default clips):
+            bone(A, hip, k0, 'root')                 # the shin folds about a point 0.13 from the drawn knee
+            bone(B, k0, k0 + h * 0.36 - Z * 0.79, A)
             side = h.cross(Z)
-            bar(b, hip - h * 0.05, knee + h * 0.03, 0.10, 0.085, A, Z, STRUT)
-            bar(b, knee - side * 0.10, knee + side * 0.13, 0.115, 0.115, A, Z, STRUT)                # knee hinge
-            ank = foot + Z * 0.09
-            bar(b, knee + (ank - knee) * 0.04, ank, 0.12, 0.095, B, h, STRUTP)                      # shin
-            bar(b, hip + h * 0.22 + Z * 0.02, knee + (ank - knee) * 0.45 - h * 0.05, 0.04, 0.04, B, Z, STRUT, n=6)   # brace
-            bar(b, foot - h * 0.21 + Z * 0.05, foot + h * 0.21 + Z * 0.05, 0.20, 0.05, B, Z, STRUT)   # foot pad
+            for q in (-0.085, 0.085):                                                                # two rams
+                bar(b, hip - h * 0.05 + side * q, knee + side * q, 0.05, 0.05, A, Z, STRUT, n=4)
+            bar(b, knee - side * 0.17, knee + side * 0.17, 0.12, 0.12, A, Z, STRUT, n=6)              # knee hinge
+            ank = foot + Z * 0.12
+            d = (ank - knee).normalized()
+            b.tube([knee - d * 0.10, knee.lerp(ank, 0.5), ank], [(0.165, 0.115), (0.145, 0.10), (0.10, 0.075)], B, (0.3, 0.3, 0.3),
+                   n=8, up=h, e=6, mat=lambda t, th: STRUTP if t < 0.5 else STRUTB, capk=0.03)      # armoured shin
+            b.tube([foot - h * 0.25 + Z * 0.16, foot - h * 0.14 + Z * 0.045, foot + h * 0.14 + Z * 0.045, foot + h * 0.25 + Z * 0.16],
+                   [(0.19, 0.04)] * 4, B, (0.3, 0.3, 0.3), n=8, up=Z, e=6, mat=STRUT, capk=0.03)    # foot pad, both ends turned up
+        bone(MBONE, MHEAD, MHEAD + X * 0.3, 'root')
+        bar(b, (1.12, 0, BZ), (1.68, 0, BZ), 0.575, 0.262, MBONE, Z, MANT)
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 10, 26
@@ -568,6 +581,22 @@ def strut_pose(fk, scales, u):
         scales['strutA_%s%s' % (tag, sfx)] = (k, k, k)
         scales['strutB_%s%s' % (tag, sfx)] = (1, 1, 1) if u > 0 else HIDE     # hidden like its parent, as hidden() keys it
 
+def under(parent, head, entry):
+    """World transform a bone with this rest head gets from its fk entry under its parent's transform (as Rig.solve)."""
+    r, t = (tuple(entry) + ((0, 0, 0),))[:2]
+    h = parent @ V(head)
+    return Matrix.Translation(V(t) + h) @ r @ Matrix.Translation(-h) @ parent
+
+def mantlet_pose(fk, scales, u, elev):
+    """Keys the mantlet sleeve: it rides on hull and turret and pitches with the rails (elev degrees) about their
+    trunnion, without their recoil slide. It slides out of the painted mantlet block over the first part of u."""
+    m = under(Matrix.Identity(4), (0, 0, 0.42), fk['hull'])
+    m = under(m, (TX, 0, TZ), fk['turret'])
+    m = under(m, (BX0, 0, BZ), rail(elev))
+    fk[MBONE] = (m.to_3x3().to_4x4(), tuple(m @ MHEAD - MHEAD))
+    g = min(1.0, u / 0.35)
+    scales[MBONE] = (0.8 + 0.2 * g, max(g, 0.02), 0.8 + 0.2 * g) if u > 0 else HIDE
+
 def rail(elev, slide=0.0, dip=0.0):
     """fk entry of a railgun pitched up by elev degrees about the mantlet collar and slid along its own axis."""
     r = Ry(radians(-elev + dip))
@@ -587,6 +616,7 @@ def siege(u, gun=None, squat=None, pitch=0.0, yaw=0.0, dx=0.0, dz=0.0, slide=(0.
     fk['barrel.R'] = rail(ELEV * gun, slide[1], sway[1])
     drive_fk(fk, 0.0)
     strut_pose(fk, scales, u)
+    mantlet_pose(fk, scales, u, ELEV * gun - (sway[0] + sway[1]) / 2)
     return fk, planted, scales
 
 def siege_enter(f):

@@ -414,6 +414,9 @@ def build_tubes(b):
             ring(TLEN - 0.02, TLEN + 0.012, 0.085, TUBE, 8)    # bore
             for i in (0, 1):
                 ring(1.25 + 0.12 * i, 1.31 + 0.12 * i, 0.125, TUBEL, 8)
+            # shutter over the pod's mouth: it rides out with the barrel and covers the eight missile tubes
+            up = V((-0.10, 0, 0.97)).normalized()
+            b.tube([P(0.43), P(0.495)], [(0.285 * PS, 0.20 * PS)] * 2, n, (0.2, 0.2, 0.2), n=8, up=up, e=5.5, mat=TUBE, capk=0.03)
         b.side = 1
 
 # ------------------------------------------------------------------ clips
@@ -558,8 +561,22 @@ def idle_fk(w, k=1.0):
         fk['pod' + sfx] = (Ry(d(1.5 * k) * osc(w, 1.4 + o)),)
     return fk
 
+IDLE_K = 2.4                         # the breathing is scaled up: at 0.9 degrees the tall machine looked frozen
+
+def shift(fk, w):
+    """Adds the weight shift of the idle loops: the hips move over one planted leg and back, the torso turns
+    against it and the pods swing with the turn."""
+    d = radians
+    r, o = fk['pelvis']
+    fk['pelvis'] = (Rx(d(-1.6) * sin(w)) @ r, (o[0], 0.075 * sin(w), o[2]))
+    fk['torso'] = (Rz(d(3.5) * sin(w)) @ fk['torso'][0],)
+    for sfx in ('.L', '.R'):
+        fk['pod' + sfx] = (Rz(d(2.5) * osc(w, 0.7)) @ fk['pod' + sfx][0],)
+    return fk
+
 def idle(f):
-    return idle_fk(2 * pi * f / IDLE_FRAMES), planted, {}
+    w = 2 * pi * f / IDLE_FRAMES
+    return shift(idle_fk(w, IDLE_K), w), planted, {}
 
 # ------------------------------------------------------------------ high impact mode clips
 # High Impact Payload: both pods tip up and a long barrel telescopes out of each. The machine walks in this mode.
@@ -605,7 +622,7 @@ def high_enter(f):
 
 def high_idle(f):
     w = 2 * pi * f / HIDLE
-    fk = idle_fk(w)
+    fk = shift(idle_fk(w, IDLE_K), w)
     return fk, planted, impact(fk, 1.0)
 
 def high_walk(f):

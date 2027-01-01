@@ -24,8 +24,9 @@ MATS = [
     dict(name='Flame', emit=2.0, rough=0.3, paint=False),
     dict(name='Leg', color=L(0.20, 0.205, 0.22), rough=0.45, coat=0.0, metallic=0.7),          # assault mode geometry (unpainted)
     dict(name='LegPaint', color=L(0.72, 0.52, 0.12), rough=0.55, coat=0.0, metallic=0.3),
+    dict(name='LegBlue', color=L(0.19, 0.30, 0.52), rough=0.55, coat=0.0, metallic=0.3),
 ]
-LEGM, LEGP = 4, 5
+LEGM, LEGP, LEGB = 4, 5, 6
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 
 # ------------------------------------------------------------------ primitives (as in ../jet_jumper)
@@ -332,8 +333,8 @@ def build(b):
 # twin gatling under the nose. All seven bones hang on the root, so that they sort after every old bone; the clips
 # key them by world matrices (legs by a two-bone solve from hip to ankle).
 HIP0 = V((-0.10, NY, 1.22))          # hip under the nacelle; the leg is modelled hanging from the craft in flight
-KNEE0 = HIP0 + V((0.16, 0, -0.50))
-ANK0 = KNEE0 + V((-0.20, 0, -0.50))
+KNEE0 = HIP0 + V((-0.52, 0, -0.46))  # the long leg is modelled bent double, so that it stays inside the old bounds
+ANK0 = KNEE0 + V((0.44, 0, -0.54))
 SOLE = 0.12                          # the sole lies this far below the ankle
 GUN0 = V((1.50, 0, 1.33))            # the gun's bone, inside the chin block
 GMUZ = V((2.12, 0.085, 1.205))       # left muzzle
@@ -349,12 +350,14 @@ def build_assault(b):
             bone(th, HIP0, KNEE0, 'root', s)
             bone(sh, KNEE0, ANK0, 'root', s)
             bone(ft, ANK0, ANK0 + V((0.25, 0, -0.08)), 'root', s)
-            b.tube([HIP0 - Y * 0.19, HIP0 + Y * 0.19], [0.19, 0.19], th, (0.3, 0.3, 0.3), n=8, up=X, mat=LEGM, capk=0.03)     # hip drum
-            lbar(b, HIP0.lerp(KNEE0, 0.10), HIP0.lerp(KNEE0, 0.95), 0.165, 0.14, th, X, LEGP)
-            b.tube([KNEE0 - Y * 0.175, KNEE0 + Y * 0.175], [0.145, 0.145], sh, (0.3, 0.3, 0.3), n=8, up=X, mat=LEGM, capk=0.03)  # knee drum
-            lbar(b, KNEE0.lerp(ANK0, 0.12), ANK0 + Z * 0.02, 0.135, 0.115, sh, X, LEGP)
-            lbar(b, ANK0 + V((0, 0, 0.06)), ANK0 + V((0, 0, -0.06)), 0.13, 0.12, ft, X, LEGM)                                 # ankle block
-            lbar(b, ANK0 + V((-0.17, 0, -0.075)), ANK0 + V((0.38, 0, -0.075)), 0.20, 0.045, ft, Z, LEGM)                      # foot plate
+            sd, fd = (KNEE0 - HIP0).normalized(), (ANK0 - KNEE0).normalized()
+            b.tube([HIP0 - Y * 0.21, HIP0 + Y * 0.21], [0.20, 0.20], th, (0.3, 0.3, 0.3), n=8, up=X, mat=LEGM, capk=0.03)     # hip drum
+            lbar(b, HIP0.lerp(KNEE0, 0.10), HIP0.lerp(KNEE0, 0.92), 0.185, 0.155, th, sd.cross(Y), LEGP)
+            b.tube([KNEE0 - Y * 0.20, KNEE0 + Y * 0.20], [0.165, 0.165], sh, (0.3, 0.3, 0.3), n=8, up=X, mat=LEGM, capk=0.03)  # knee drum
+            lbar(b, KNEE0.lerp(ANK0, 0.10), KNEE0.lerp(ANK0, 0.55), 0.175, 0.15, sh, fd.cross(Y), LEGB)                       # blue knee guard
+            lbar(b, KNEE0.lerp(ANK0, 0.45), ANK0 + Z * 0.02, 0.15, 0.125, sh, fd.cross(Y), LEGP)
+            lbar(b, ANK0 + V((0, 0, 0.07)), ANK0 + V((0, 0, -0.06)), 0.15, 0.14, ft, X, LEGM)                                 # ankle block
+            lbar(b, ANK0 + V((-0.22, 0, -0.075)), ANK0 + V((0.46, 0, -0.075)), 0.24, 0.045, ft, Z, LEGM)                      # foot plate
         b.side = 1
         bone('vgun', GUN0, GUN0 + X * 0.5, 'root')
         lbar(b, (1.22, 0, 1.225), (1.66, 0, 1.225), 0.17, 0.085, 'vgun', Z, LEGM)
@@ -607,13 +610,21 @@ def idle(f):
 # ------------------------------------------------------------------ assault mode clips
 # Assault mode: the craft sets down on two legs that unfold from under the nacelles, folds its wings up and back,
 # throttles the engines down and lowers a twin gatling from the chin. It walks in this mode.
-DROP, NOSE = 0.22, 2.0               # how far the hull comes down from its flight height, nose-down pitch (degrees)
+DROP, NOSE = -0.12, 2.0              # hull height change from flight to standing (negative: it stands up on its legs), nose-down pitch (degrees)
+SQ = 0.22                            # depth of a full squat: land beyond 1 (or below 0) moves the hull by this per unit
+STX = -0.14                          # x of the standing ankle
+REACH = V((STX + 0.10, 0, -1.30))    # from the hip to where the unfolding leg reaches for the ground
+
+def hz(land):
+    """Hull height offset for the landing parameter: 0 in flight, -DROP standing, squats and hops beyond."""
+    return -DROP * max(0.0, min(1.0, land)) - SQ * (max(0.0, land - 1.0) + min(0.0, land))
+
 WUP, WBACK = 34.0, 12.0              # degrees the wings fold up and sweep back
 ANK = SOLE + 0.0                     # ankle height with the sole on the ground (rest sole is at ANK0.z - SOLE)
 L1, L2 = (KNEE0 - HIP0).length, (ANK0 - KNEE0).length
 FOLD = V((0.03, 0, -0.20))           # ankle against the hip: the folded leg lies forward along the nacelle's belly
 AENTER, ALEAVE, AIDLE, AWALK, AATTACK = 36, 30, 48, 24, 24
-ASTRIDE, ADUTY, ALIFT = 0.46, 0.60, 0.17
+ASTRIDE, ADUTY, ALIFT = 0.62, 0.60, 0.24
 
 def side_v(v, s):
     return V((v.x, v.y * s, v.z))
@@ -646,7 +657,17 @@ def leg_keys(fk, scales, M, s, sfx, ankle, k, droop=0.0):
 
 def stance(s, dx=0.0, dz=0.0):
     """World place of side s's ankle when it stands under the landed craft."""
-    return V((ANK0.x + dx, s * ANK0.y, ANK + dz))
+    return V((STX + dx, s * ANK0.y, ANK + dz))
+
+def armed(pose):
+    """Wraps a clip of the default state: the torpedoes, which assault mode hides, are keyed at full size."""
+    def wrapped(f):
+        fk, foot, scales = pose(f)
+        scales = dict(scales)
+        for _, sfx in SIDES:
+            scales['torp' + sfx] = (1, 1, 1)
+        return fk, foot, scales
+    return wrapped
 
 def assault(wing, land, ext, gun, pitch=0.0, roll=0.0, yaw=0.0, off=(0, 0, 0), flame=None, ankles=None, droop=(0, 0),
             slide=0.0, gpitch=0.0, lens=1.0, flex=0.0):
@@ -656,7 +677,7 @@ def assault(wing, land, ext, gun, pitch=0.0, roll=0.0, yaw=0.0, off=(0, 0, 0), f
     and offset, the flame scale, explicit ankle points (walking), toe droop, gun slide and pitch, lens scale, and a
     flex of the wing tips (degrees)."""
     Rh = Rz(d(yaw)) @ Rx(d(roll)) @ Ry(d(pitch))
-    off = (off[0], off[1], off[2] - DROP * land)
+    off = (off[0], off[1], off[2] + hz(land))
     fk, scales = {'hull': (Rh, off)}, {}
     M = hull_m(Rh, off)
     wc = max(0.0, min(1.0, wing))
@@ -670,7 +691,9 @@ def assault(wing, land, ext, gun, pitch=0.0, roll=0.0, yaw=0.0, off=(0, 0, 0), f
         fk['tail' + sfx] = (Ry(d(-8.0 * wing)),)
         fk['fin' + sfx] = (Rz(0.0),)
         fk['nozzle' + sfx] = (Ry(d(-14.0 * wing)),)
-        fk['torp' + sfx] = rigid(wing_m(M, s, Rw), thead(s))
+        # the torpedo draws back into its tube as the wings start to fold and is gone while they are folded
+        fk['torp' + sfx] = rigid(wing_m(M, s, Rw) @ Matrix.Translation((-0.42 * min(1.0, wc / 0.3), 0, 0)), thead(s))
+        scales['torp' + sfx] = HIDE if wc >= 0.3 else (1, 1, 1)
         fl = (1 - 0.94 * wc) if flame is None else flame
         scales['flame' + sfx] = (fl, fl, fl)             # uniform: a scalar would stretch it into a disc
         scales['lens.f' + sfx[1]] = lens
@@ -678,7 +701,7 @@ def assault(wing, land, ext, gun, pitch=0.0, roll=0.0, yaw=0.0, off=(0, 0, 0), f
         if ankles is not None:
             a = ankles[i]
         else:
-            a = M @ side_v(HIP0, s) + side_v(FOLD.lerp(ANK0 - HIP0, e), s)
+            a = M @ side_v(HIP0, s) + side_v(FOLD.lerp(REACH, e), s)
             if a.z <= ANK:
                 a = stance(s)
         leg_keys(fk, scales, M, s, sfx, a, k, droop[i])
@@ -723,7 +746,7 @@ def assault_walk(f):
     sway = cos(w - 0.6 * pi)                      # +1 while the left leg carries
     al, dl = astep(phi, 1)
     ar, dr_ = astep(phi, -1)
-    return assault(1, 1 + (0.02 + 0.035 * cos(2 * w - 0.9)) / DROP, 1, 1, pitch=NOSE + 1.2 * sin(2 * w - 1.4), roll=1.6 * sway,
+    return assault(1, 1 + (0.02 + 0.035 * cos(2 * w - 0.9)) / SQ, 1, 1, pitch=NOSE + 1.2 * sin(2 * w - 1.4), roll=1.6 * sway,
                    yaw=2.0 * sin(w + 0.3), off=(0, 0.045 * sway, 0), ankles=(al, ar), droop=(dl, dr_),
                    gpitch=1.5 * sin(2 * w - 2.2), flex=2.0 * sin(2 * w - 2.0))
 
@@ -757,7 +780,7 @@ def assault_leave(f):
 def gat_m(f):
     """World matrix of the gun at pose frame f of the assault attack (as assault() keys it)."""
     kw, land = attack_args(f)
-    M = hull_m(Rz(0.0) @ Rx(d(kw['roll'])) @ Ry(d(kw['pitch'])), (kw['off'][0], 0, -DROP * land))
+    M = hull_m(Rz(0.0) @ Rx(d(kw['roll'])) @ Ry(d(kw['pitch'])), (kw['off'][0], 0, hz(land)))
     return M @ Matrix.Translation(GUN0) @ Ry(d(kw['gpitch'])) @ Matrix.Translation(-GUN0) @ Matrix.Translation((kw['slide'], 0, 0))
 
 def gat_seg(t0, s, across, half, speed, flash=False):
@@ -790,9 +813,9 @@ UNIT = dict(
     build=build,
     legs=[],
     frame=FRAME,
-    clips={'Walk': dict(frames=NFRAMES, pose=hidden(fly), loop=True, travel=TRAVEL),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
-           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(armed(fly)), loop=True, travel=TRAVEL),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(armed(attack))),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(armed(idle)), loop=True),
            'AssaultModeEnter': dict(frames=AENTER, pose=assault_enter),
            'AssaultModeIdle': dict(frames=AIDLE, pose=assault_idle, loop=True),
            'AssaultModeWalk': dict(frames=AWALK, pose=assault_walk, loop=True, travel=ASTRIDE / ADUTY),

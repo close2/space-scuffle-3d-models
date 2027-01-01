@@ -334,3 +334,11 @@ Leftovers of the trial, for the improvement round:
   rest). Leftovers: the wheeler has no pilot-flame bone and its shake is a pixel; the matriarch's gesture stays a
   few pixels; the goliath's ribs stand slightly outside the collar at full swell; the fiend hovers on nearly
   still wings; the leviathan's outer joints run slower in the first beat than in the second.
+- U4, done: machine modes. `railgun_crawler` siege legs (rams, knee, shin, pad) and a mantlet sleeve that pitches
+  with the rails; `colossus_mech` shutters close the missile pods behind the high-impact barrels, Idle stronger;
+  `vector_interceptor` longer legs, stands above flight height, missiles drawn in; `sky_bastion` cannon under the
+  right shoulder, bore dim. The crawler's tread advances exactly one cleat pitch per loop, which the checker cannot
+  compare: its tread bones are listed with n = 0 in `kit/symmetry.json` (skipped). Leftovers: the crawler's sleeve
+  is a plain box; the mech's shutter appears only in the last frames of the barrel's travel; the interceptor's
+  empty launch tubes and pylons remain (painted wing mesh); the bastion's cannon appears near full size within a
+  few frames.

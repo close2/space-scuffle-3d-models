@@ -32,7 +32,7 @@ MATS = [
     dict(name='GlowCore', color=CYAN_L, emit=3.5, rough=0.3),
     dict(name='Mount', color=L(0.20, 0.205, 0.22), rough=0.42, coat=0.0, metallic=0.8),        # defender mode geometry (unpainted)
     dict(name='MountPaint', color=L(0.72, 0.52, 0.12), rough=0.55, coat=0.0, metallic=0.3),
-    dict(name='MountGlow', color=CYAN_L, emit=3.5, rough=0.3),          # as GlowCore, but a primitive of its own
+    dict(name='MountGlow', color=L(0.10, 0.50, 0.62), emit=0.9, rough=0.3),   # the bore: dim, or it blooms into a white dot while the cannon grows
 ]
 MOUNT, MOUNTP, MGLOW = 5, 6, 7
 X, Y = V((1, 0, 0)), V((0, 1, 0))
@@ -366,11 +366,11 @@ def build(b):
         build_cannon(b)
 
 # ------------------------------------------------------------------ defender mode: the belly cannon
-# Mode geometry (artwork sky_bastion-defender_mode.png): a heavy cannon on a strut that swings down from the belly
+# Mode geometry (artwork sky_bastion-defender_mode.png): a heavy cannon on a strut that swings down from under the right shoulder
 # and points at the ground ahead. Both bones hang on the root, so that they sort after every old bone; the clips
 # key them by world transforms that follow the hull.
-PIV = V((0.0, 0, ZC - 0.56))         # the strut's hinge on the belly pan
-CAN = PIV + V((0.05, 0, -0.45))      # the cannon's trunnion at the strut's end
+PIV = V((0.0, -0.72, ZC - 0.44))     # the strut's hinge under the right shoulder box (artwork: the cannon hangs off to that side)
+CAN = PIV + V((0.05, 0, -0.57))      # the cannon's trunnion at the strut's end
 DEPR = 28.0                          # degrees the deployed cannon points below the horizon
 CAX = V((cos(radians(DEPR)), 0, -sin(radians(DEPR))))
 CLEN = 1.40                          # trunnion to muzzle
@@ -389,7 +389,7 @@ def build_cannon(b):
         t2(CAN - CAX * 0.50, CAN - CAX * 0.30, (0.245, 0.215), 'mgun', MOUNT, upv=up, e=5)            # breech block
         t2(CAN + CAX * 0.40, CAN + CAX * (CLEN - 0.05), 0.11, 'mgun', MOUNT, upv=up)                # barrel
         t2(CAN + CAX * (CLEN - 0.34), CAN + CAX * CLEN, 0.16, 'mgun', MOUNTP, upv=up)               # muzzle sleeve
-        t2(CAN + CAX * (CLEN - 0.02), CAN + CAX * (CLEN + 0.015), 0.10, 'mgun', MGLOW, upv=up)        # glowing bore
+        t2(CAN + CAX * (CLEN - 0.02), CAN + CAX * (CLEN + 0.015), 0.085, 'mgun', MGLOW, upv=up)        # glowing bore
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 48, 24

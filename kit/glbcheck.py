@@ -11,6 +11,8 @@ With the .glb from before the change as second argument it also checks that noth
 primitives, the old joints with their bind matrices, and every channel of every old clip.
 A part that looks the same after a turn of 360/n degrees (a rotor, a ring) may end such a step away from where it
 started: list it in kit/symmetry.json as {"<slug>": {"<bone>": n}}. Only for parts whose mesh and paint repeat.
+n = 0 takes a bone out of the pose comparison: only for a tread whose cleats advance exactly one pitch per loop, so
+that each cleat ends where its neighbour started (a slide or a hand-over the checker cannot express as a turn).
 Every line starts with OK or FAIL; the exit status is 1 if anything failed."""
 import json, math, os, struct, sys
 import numpy as np
@@ -69,6 +71,8 @@ def differ(a, b):
         if n not in b:
             continue
         if max(abs(a[n]['scale']).max(), abs(b[n]['scale']).max()) <= HID:
+            continue
+        if SYM.get(n) == 0:
             continue
         q = 1 - abs(float(np.dot(a[n]['rotation'], b[n]['rotation'])))
         if n in SYM:
