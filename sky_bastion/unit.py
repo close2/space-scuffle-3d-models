@@ -11,6 +11,7 @@ steps per loop and a projected painting would differ from blade to blade and pop
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import hypot, degrees
 
@@ -29,7 +30,11 @@ MATS = [
     dict(name='Glow', color=L(0.22, 0.74, 0.86), emit=2.0, rough=0.3),     # dimmed: flat neon beside the painted plates
     dict(name='Rotor', rough=0.4, coat=0.1, metallic=0.8, paint=False),
     dict(name='GlowCore', color=CYAN_L, emit=3.5, rough=0.3),
+    dict(name='Mount', color=L(0.20, 0.205, 0.22), rough=0.42, coat=0.0, metallic=0.8),        # defender mode geometry (unpainted)
+    dict(name='MountPaint', color=L(0.72, 0.52, 0.12), rough=0.55, coat=0.0, metallic=0.3),
+    dict(name='MountGlow', color=CYAN_L, emit=3.5, rough=0.3),          # as GlowCore, but a primitive of its own
 ]
+MOUNT, MOUNTP, MGLOW = 5, 6, 7
 X, Y = V((1, 0, 0)), V((0, 1, 0))
 ZC = 2.2            # height of the fuselage axis: the skids hover about 1.35 above the ground
 
@@ -357,6 +362,34 @@ def build(b):
         build_side(b, s)
         build_pod(b, s)
         build_fan(b, s)
+    if mode_geometry():
+        build_cannon(b)
+
+# ------------------------------------------------------------------ defender mode: the belly cannon
+# Mode geometry (artwork sky_bastion-defender_mode.png): a heavy cannon on a strut that swings down from the belly
+# and points at the ground ahead. Both bones hang on the root, so that they sort after every old bone; the clips
+# key them by world transforms that follow the hull.
+PIV = V((0.0, 0, ZC - 0.56))         # the strut's hinge on the belly pan
+CAN = PIV + V((0.05, 0, -0.45))      # the cannon's trunnion at the strut's end
+DEPR = 28.0                          # degrees the deployed cannon points below the horizon
+CAX = V((cos(radians(DEPR)), 0, -sin(radians(DEPR))))
+CLEN = 1.40                          # trunnion to muzzle
+
+def build_cannon(b):
+    with extras(b):
+        b.side = 1
+        bone('mstrut', PIV, CAN, 'root')
+        bone('mgun', CAN, CAN + CAX * CLEN, 'root')
+        up = CAX.cross(Y)
+        t2 = lambda p0, p1, rad, bn, mat, n=8, upv=X, e=2: b.tube([V(p0), V(p1)], [rad, rad], bn, (0.3, 0.3, 0.3), n=n, up=upv, e=e, mat=mat, capk=0.03)
+        t2(PIV - Y * 0.22, PIV + Y * 0.22, 0.13, 'mstrut', MOUNT)                                  # hinge drum
+        t2(PIV + (CAN - PIV) * 0.1, CAN, (0.14, 0.10), 'mstrut', MOUNT, upv=X, e=5)                  # strut
+        t2(CAN - Y * 0.27, CAN + Y * 0.27, 0.15, 'mgun', MOUNT)                                   # trunnion
+        t2(CAN - CAX * 0.42, CAN + CAX * 0.50, (0.22, 0.19), 'mgun', MOUNTP, upv=up, e=5)           # receiver
+        t2(CAN - CAX * 0.50, CAN - CAX * 0.30, (0.245, 0.215), 'mgun', MOUNT, upv=up, e=5)            # breech block
+        t2(CAN + CAX * 0.40, CAN + CAX * (CLEN - 0.05), 0.11, 'mgun', MOUNT, upv=up)                # barrel
+        t2(CAN + CAX * (CLEN - 0.34), CAN + CAX * CLEN, 0.16, 'mgun', MOUNTP, upv=up)               # muzzle sleeve
+        t2(CAN + CAX * (CLEN - 0.02), CAN + CAX * (CLEN + 0.015), 0.10, 'mgun', MGLOW, upv=up)        # glowing bore
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 48, 24
@@ -597,6 +630,150 @@ def load_painted(name):
 
 unitkit.set_views, unitkit.write_jobs, unitkit.load_painted = set_views, write_jobs, load_painted
 
+# ------------------------------------------------------------------ Idle (default state)
+IDLE_FRAMES = 48
+
+def hover(Rh, Th, w, steps, phase, fan=0.0, flame=1.0, k=1.0, sensor=0.0, elevon=0.0):
+    """fk and scales of the hovering craft for the hull pose (Rh, Th): fans held `fan` degrees against the hull's
+    pitch and trimming, rotors turned `steps` blade steps at `phase` (0..1), tail and sensors trimming (k scales the
+    small motion, w is its phase)."""
+    d = radians
+    fk = {'hull': (Rh, tuple(Th)), 'chin': (about(Rh, Ry(d(1.5 * k) * osc(w, 0.7))),)}
+    scales = {}
+    for s, sfx in SIDES:
+        o = 0.0 if s > 0 else 1.4
+        Rf = about(Rh, Ry(d(fan + 2.0 * k * osc(w, 1.0 + o))))
+        fk['fan' + sfx] = (Rf,)
+        fk['rotor' + sfx] = (about(Rf @ Rh, Rz(s * 2 * pi * steps / NBLADE * phase)),)
+        fk['elevon' + sfx] = (about(Rh, Ry(d(elevon + 4.0 * k * osc(w, 1.2)) + d(2.5 * k) * s * sin(w))),)
+        fk['rudder' + sfx] = (about(Rh, Rz(d(3.0 * k) * sin(w))),)
+        fk['sensor' + sfx] = (about(Rh, Rz(d(5.0 * k) * osc(w, o)) @ Ry(d(sensor))),)
+        fk['pod' + sfx] = (about(Rh, Ry(d(1.0 * k) * osc(2 * w, o))),)
+        fk['rocket' + sfx] = (I4, (0, 0, 0))
+        fk['flame' + sfx] = (about(Rh, Ry(d(2.0 * k) * osc(2 * w, o))),)
+        scales['flame' + sfx] = flame * (1.0 + 0.12 * k * sin(4 * w) + 0.06 * k * (sin(6 * w + o) - sin(o)))
+    return fk, scales
+
+def idle(f):
+    """Hover loop from and to the rest pose: a slow bob and roll, the fans trimming, the rotors making one turn,
+    the sensors scanning, the flames flickering."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    Rh = Rx(d(1.4) * sin(w)) @ Ry(d(0.9) * osc(w, 0.8))
+    fk, scales = hover(Rh, (0, -0.015 * sin(w), 0.045 * sin(w)), w, NBLADE, f / IDLE_FRAMES)
+    return fk, planted, scales
+
+# ------------------------------------------------------------------ defender mode clips
+# Defender mode: the gunship stops, noses down a little with its fans held level, and a heavy cannon swings down
+# from the belly and locks pointing at the ground ahead. It does not move in this mode.
+DNOSE, DSINK = 4.0, 0.10             # nose-down pitch (degrees) and how far the hull comes down
+STOW = 72.0                          # degrees the strut folds back against the belly
+DENTER, DLEAVE, DIDLE, DATTACK = 36, 30, 48, 26
+
+def cannon(fk, scales, Rh, Th, u, gun=None, aim=0.0, slide=0.0, flex=0.0):
+    """Keys the cannon under the hull posed by (Rh, Th): u = 0 hidden; up to 0.15 it grows out of the belly, stowed;
+    then the strut swings down (u = 1). gun (default u) lowers the barrel from level to DEPR; aim (degrees, positive
+    down), slide (along the barrel) and flex (degrees of the strut) come on top."""
+    d = radians
+    gun = u if gun is None else gun
+    H = delta(I4, HH, Rh, Th)
+    k = max(HIDE[0], min(1.0, u / 0.15))
+    fold = 1.0 - max(0.0, (u - 0.12) / 0.88)
+    Ws = delta(H, PIV, about(Rh, Ry(d(STOW * fold + flex))))
+    hinge = Ws @ PIV
+    pos = hinge + (Ws @ CAN - hinge) * k
+    Ra = Rh @ Ry(d(-DEPR * (1.0 - gun) + aim))
+    Wg = Matrix.Translation(pos + (Ra.to_3x3() @ CAX) * slide) @ Ra @ Matrix.Translation(-CAN)
+    fk['mstrut'] = to_fk(I4, PIV, Ws)
+    fk['mgun'] = to_fk(I4, CAN, Wg)
+    scales['mstrut'] = scales['mgun'] = HIDE if u <= 0 else (k, k, k)
+
+def defender(u, gun=None, w=0.0, steps=NBLADE, phase=0.0, pitch=0.0, roll=0.0, off=(0, 0, 0), k=0.0, aim=0.0, slide=0.0,
+             flex=0.0, fan=0.0, flame=None, body=None):
+    """The pose between the rest pose (u = 0) and the defender pose (u = 1): the hull noses down and sinks, fans
+    stay level, the cannon deploys (gun: its barrel, default u). On top: hull pitch and roll (degrees) and offset,
+    hover motion k at phase w, rotor steps at `phase`, cannon aim, slide and flex, extra fan tilt."""
+    d = radians
+    body = u if body is None else body
+    Rh = Rx(d(roll)) @ Ry(d(DNOSE * body + pitch))
+    Th = V((off[0], off[1], off[2] - DSINK * body))
+    fk, scales = hover(Rh, Th, w, steps, phase, fan=-(DNOSE * body + pitch) + fan, k=k, sensor=9.0 * body, elevon=10.0 * body,
+                       flame=(1.0 - 0.45 * max(0.0, min(1.0, body))) if flame is None else flame)
+    cannon(fk, scales, Rh, Th, u, gun, aim, slide, flex)
+    for sfx in ('.L', '.R'):                 # uniform flame scale: a scalar stretches along the bone and fattens it
+        scales['flame' + sfx] = (scales['flame' + sfx],) * 3
+    return fk, planted, scales
+
+def defender_enter(f):
+    """From the rest pose: the craft brakes nose up, then noses down and sinks while the cannon drops out of the
+    belly, its strut swings down and locks (22) with a jolt, and the barrel lowers onto the target (20-31)."""
+    body = curve([(0, 0, 's'), (6, -0.5, 's'), (20, 1.1, 's'), (26, 1, 's')], f)
+    u = curve([(5, 0, 's'), (10, 0.2, 's'), (22, 1, 'i')], f)
+    gun = curve([(19, 0, 's'), (29, 1.08, 's'), (33, 1, 's')], f)
+    jolt = curve([(21, 0, 's'), (23, 1, 'o'), (30, 0, 's')], f)
+    return defender(u, gun, phase=f / DENTER, body=body, pitch=0.8 * jolt, off=(0, 0, -0.03 * jolt), flex=-5.0 * jolt)
+
+def defender_idle(f):
+    """Loop in the defender pose: the craft hovers almost still, the cannon searches a little up and down."""
+    w = 2 * pi * f / DIDLE
+    return defender(1.0, w=w, phase=f / DIDLE, k=0.6, roll=0.8 * sin(w), off=(0, 0, 0.025 * sin(w)), aim=1.5 * osc(w, 0.6))
+
+DFIRE = 8.0                          # pose frame at which the cannon fires
+
+def defender_attack(f):
+    """Concord Cannon from the defender pose: the barrel creeps forward as it charges and the craft leans on it
+    (0-7), it fires at 8: the cannon slams back and its strut gives, the hull is thrown up and back with the fans
+    swinging after it, and everything settles by 26."""
+    N = DATTACK
+    charge = curve([(0, 0, 's'), (DFIRE - 1, 1, 's'), (DFIRE, 0, 'i')], f)
+    kick = curve([(DFIRE, 0, 's'), (DFIRE + 1.3, 1, 'o'), (DFIRE + 9, 0, 's')], f)
+    rock = kick - 0.22 * curve([(DFIRE + 9, 0, 's'), (DFIRE + 13, 1, 's'), (N, 0, 's')], f)
+    lag = curve([(DFIRE + 1.5, 0, 's'), (DFIRE + 3.5, 1, 'o'), (DFIRE + 11, 0, 's')], f)
+    slide = 0.04 * charge - 0.24 * curve([(DFIRE, 0, 's'), (DFIRE + 1, 1, 'o'), (DFIRE + 11, 0, 's')], f)
+    return defender(1.0, phase=f / N, pitch=1.0 * charge - 3.2 * rock, off=(-0.07 * rock, 0, 0.05 * rock - 0.015 * charge),
+                    aim=-3.5 * kick + 0.8 * charge, slide=slide, flex=4.0 * kick, fan=5.0 * lag,
+                    flame=0.55 * (1 + 0.5 * kick))
+
+def defender_leave(f):
+    """From the defender pose: the barrel levels, the strut folds back and the cannon vanishes into the belly
+    (0-18), the engines pick up and the craft rises and levels out into the rest pose."""
+    gun = curve([(0, 1, 's'), (9, 0, 's')], f)
+    u = curve([(5, 1, 's'), (8, 0.95, 's'), (19, 0, 's')], f)
+    body = curve([(8, 1, 's'), (20, -0.25, 's'), (26, 0.04, 's'), (DLEAVE, 0, 's')], f)
+    flame = curve([(6, 0.55, 's'), (14, 1.5, 's'), (24, 1.1, 's'), (DLEAVE, 1, 's')], f)
+    return defender(u, gun, phase=f / DLEAVE, body=body, flame=flame)
+
+_dshot = {}
+
+def dshot():
+    if 'm' not in _dshot:
+        sc = bpy.context.scene
+        keep = (sc.frame_current, sc.frame_subframe)
+        sc.frame_set(int(DFIRE) + 1)
+        pb = rig().pose.bones['mgun']
+        _dshot['m'] = (pb.tail.copy(), (pb.tail - pb.head).normalized())
+        sc.frame_set(keep[0], subframe=keep[1])
+    return _dshot['m']
+
+def dseg(across, half, speed, grow=0.0, lead=0.05):
+    def seg(fr):
+        m, dr_ = dshot()
+        t = max(0.0, fr - (DFIRE + 1))
+        a = (V(across) - dr_ * V(across).dot(dr_)).normalized() * half * (1.0 if not grow else 0.25 + grow * sin(pi * min(t / 1.4 * 1.1, 1.0)))
+        p = m + dr_ * (lead + speed * (min(t / 1.4, 1.0) if grow else t))
+        return p - a, p + a
+    return seg
+
+def defender_trails():
+    out = []
+    t0 = DFIRE + 1
+    for across in ((1, 0, 1), (0, 1, 0)):
+        up = not across[1]
+        out.append(dict(seg=dseg(across, 0.34, 0.8, grow=1.3, lead=0.02), window=(t0 - 1.2, t0 + 1.5), reach=1.0, fade=2.6,
+                        sparks=0.06 if up else 0, spark_size=1.4, color=(0.35, 0.92, 1.0)))
+        out.append(dict(seg=dseg(across, 0.10, 0.55), window=(t0 - 6, t0 + 4), reach=1.0, fade=5.0, sparks=0.2 if up else 0, color=(0.30, 0.90, 1.0)))
+        out.append(dict(seg=dseg(across, 0.045, 0.55), window=(t0 - 6, t0 + 4), reach=1.0, fade=2.4, sparks=0, color=(0.8, 1.0, 1.0)))
+    return out
+
 UNIT = dict(
     slug='sky_bastion',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/sky_bastion_idle.png',
@@ -607,8 +784,14 @@ UNIT = dict(
     limb_bones=('fan', 'rotor'),
     frame=((0.0, 0.0, ZC - 0.05), 3.6),     # the kit's own framing leaves the craft small in every picture
     legs=[],
-    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=3.0),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=FIRE_C, trails=fx_trails()),
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(walk), loop=True, travel=3.0),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+           'DefenderModeEnter': dict(frames=DENTER, pose=defender_enter),
+           'DefenderModeIdle': dict(frames=DIDLE, pose=defender_idle, loop=True),
+           'DefenderModeAttack': dict(frames=DATTACK, pose=defender_attack),
+           'DefenderModeLeave': dict(frames=DLEAVE, pose=defender_leave)},
+    fx=[dict(clip='Attack', color=FIRE_C, trails=fx_trails()),
+        dict(clip='DefenderModeAttack', color=(0.25, 0.88, 1.0), trails=defender_trails())],
 )
 run(UNIT, __file__)

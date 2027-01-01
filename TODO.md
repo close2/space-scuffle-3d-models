@@ -255,3 +255,8 @@ Leftovers of the trial, for the improvement round:
   Cast glow barely visible, old `Attack` ends off rest (ant3 0.004); `ghoul_thrall` heap wider than old bounds;
   `grave_cairn` shows two skulls more than the artwork; building heaps reach 0.18 beyond the footprint.
   Buildings: `Enter`/`Leave` start and end in Idle's first pose, which is not the bind pose.
+- Batch 6 leftovers: `railgun_crawler` struts plainer than the artwork's legs, mantlet does not tilt with the rails;
+  `colossus_mech` missile tubes stay visible around the high-impact barrels, Idle subtle; `vector_interceptor`
+  legs short and half hidden, torpedo pods stay on the wings; `sky_bastion` cannon on the centre line (artwork: off
+  to one side), bore shows as a white dot while growing. Checker FAILs on old clips: crawler `Walk` (tread pitch),
+  bastion `Walk`/`Attack` (rotor steps).

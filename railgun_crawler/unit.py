@@ -9,6 +9,7 @@ cleat and pop at every loop."""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit
 from math import hypot
 
@@ -26,7 +27,10 @@ MATS = [
     dict(name='Gunmetal', rough=0.38, coat=0.1, metallic=0.85),
     dict(name='Glow', color=CYAN, emit=2.0, rough=0.3),
     dict(name='Track', rough=0.55, coat=0.0, metallic=0.6, paint=False),
+    dict(name='Strut', color=L(0.27, 0.27, 0.29), rough=0.45, coat=0.0, metallic=0.7),          # siege mode geometry (unpainted)
+    dict(name='StrutPaint', color=L(0.70, 0.52, 0.13), rough=0.55, coat=0.0, metallic=0.3),
 ]
+STRUT, STRUTP = 4, 5
 Y = V((0, 1, 0)); X = V((1, 0, 0))
 
 def hazard(freq=7.0, a=YEL, c=BLACK):
@@ -340,6 +344,41 @@ def build(b):
         for s in (1, -1):
             plate = edge(YEL, YEL_D) if name == 'kF' else edge(NAVY)
             build_track(b, name, xc, yc, s, plate)
+    if mode_geometry():
+        build_struts(b)
+
+# ------------------------------------------------------------------ siege mode: four outrigger struts
+# One strut per track pod, hinged on the pod's outer armour plate: an arm out to a knee and a shin down to a foot
+# pad. Their bones hang on the root (the feet stay planted while the hull rocks) and sort after every old bone.
+STRUTS = [(tag, e, s) for tag, e in (('F', 1), ('R', -1)) for s in (1, -1)]
+
+def strut_geo(e, s):
+    """Hip, knee, foot (on the ground) and the horizontal direction of a deployed strut; e = 1 front, -1 rear."""
+    xc = TRACKS[0][1] if e > 0 else TRACKS[1][1]
+    h = V((0.6 * e, 0.8 * s, 0))
+    hip = V((xc + 0.10 * e, s * 1.33, 0.67))
+    knee = hip + h * 0.50 + Z * 0.12
+    foot = knee + h * 0.36 - Z * 0.79
+    return hip, knee, foot, h
+
+def bar(b, p0, p1, a, c, bone, up, mat, n=8):
+    b.tube([V(p0), V(p1)], [(a, c)] * 2, bone, (0.3, 0.3, 0.3), n=n, up=up, e=6, mat=mat, capk=0.03)
+
+def build_struts(b):
+    with extras(b):
+        for tag, e, s in STRUTS:
+            sfx = '.L' if s > 0 else '.R'
+            hip, knee, foot, h = strut_geo(e, s)
+            A, B = 'strutA_%s%s' % (tag, sfx), 'strutB_%s%s' % (tag, sfx)
+            bone(A, hip, knee, 'root')
+            bone(B, knee, foot, A)
+            side = h.cross(Z)
+            bar(b, hip - h * 0.05, knee + h * 0.03, 0.10, 0.085, A, Z, STRUT)
+            bar(b, knee - side * 0.10, knee + side * 0.13, 0.115, 0.115, A, Z, STRUT)                # knee hinge
+            ank = foot + Z * 0.09
+            bar(b, knee + (ank - knee) * 0.04, ank, 0.12, 0.095, B, h, STRUTP)                      # shin
+            bar(b, hip + h * 0.22 + Z * 0.02, knee + (ank - knee) * 0.45 - h * 0.05, 0.04, 0.04, B, Z, STRUT, n=6)   # brace
+            bar(b, foot - h * 0.21 + Z * 0.05, foot + h * 0.21 + Z * 0.05, 0.20, 0.05, B, Z, STRUT)   # foot pad
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 10, 26
@@ -490,6 +529,138 @@ def scroll_ground(clip):
 
 unitkit.scroll_ground = scroll_ground
 
+# ------------------------------------------------------------------ Idle (default state)
+IDLE_FRAMES = 48
+
+def idle(f):
+    """Loop from and to the rest pose: the engine makes the hull breathe, the turret scans a little to one side
+    and back, the two rails sway out of step."""
+    d, w = radians, 2 * pi * f / IDLE_FRAMES
+    fk = {
+        'hull': (Ry(d(0.3) * sin(w)), (0, 0, 0.008 * sin(w))),
+        'turret': (Rz(d(3.0) * sin(w)) @ Ry(d(0.3) * osc(w, 0.8)),),
+        'barrel.L': (Ry(d(-0.9) * osc(w, 0.6)),),
+        'barrel.R': (Ry(d(-0.9) * osc(w, 1.5)),),
+    }
+    drive_fk(fk, 0.0)
+    return fk, planted, {}
+
+# ------------------------------------------------------------------ siege mode clips
+# Siege mode (artwork railgun_crawler-siege_mode.png): four outrigger struts swing out from the track pods and
+# brace on the ground, the hull settles on them and both rails elevate. The tank does not move in this mode.
+ELEV, SQUAT = 22.0, 0.035           # rail elevation in degrees, how far the hull settles
+TRUNNION = 1.28 - BX0               # the rails pitch about the mantlet collar, this far ahead of their bone
+ENTER_FRAMES, LEAVE_FRAMES, SIDLE_FRAMES, SATTACK_FRAMES = 36, 30, 48, 28
+
+def strut_pose(fk, scales, u):
+    """Keys the four struts: u = 0 hidden, up to 0.12 they grow out of the pod folded up, then swing out and
+    down; u = 1 braced on the ground."""
+    k = max(HIDE[0], min(1.0, u / 0.12))
+    g = 1.0 - max(0.0, (u - 0.10) / 0.90)            # 1 folded .. 0 deployed
+    if u <= 0:
+        g = 0.0                                      # hidden: no rotation, as in the default clips
+    for tag, e, s in STRUTS:
+        sfx = '.L' if s > 0 else '.R'
+        hip, knee, foot, h = strut_geo(e, s)
+        ax = h.cross(Z).normalized()                 # a positive turn about it lifts the arm
+        fk['strutA_%s%s' % (tag, sfx)] = (Matrix.Rotation(radians(72) * g, 4, ax), (0, 0, 0))
+        fk['strutB_%s%s' % (tag, sfx)] = (Matrix.Rotation(radians(-105) * g, 4, ax), (0, 0, 0))
+        scales['strutA_%s%s' % (tag, sfx)] = (k, k, k)
+        scales['strutB_%s%s' % (tag, sfx)] = (1, 1, 1) if u > 0 else HIDE     # hidden like its parent, as hidden() keys it
+
+def rail(elev, slide=0.0, dip=0.0):
+    """fk entry of a railgun pitched up by elev degrees about the mantlet collar and slid along its own axis."""
+    r = Ry(radians(-elev + dip))
+    p = V((TRUNNION, 0, 0))
+    return (r, tuple(p - r @ p + (r @ X) * slide))
+
+def siege(u, gun=None, squat=None, pitch=0.0, yaw=0.0, dx=0.0, dz=0.0, slide=(0.0, 0.0), sway=(0.0, 0.0)):
+    """The pose between the rest pose (u = 0) and the siege pose (u = 1): u deploys the struts, gun (default u)
+    elevates the rails, squat (default u) settles the hull. On top: hull pitch (degrees, positive nose down) and
+    offsets, turret yaw (degrees), a slide and a sway (degrees) per rail."""
+    gun = u if gun is None else gun
+    squat = u if squat is None else squat
+    fk, scales = {}, {}
+    fk['hull'] = (Ry(radians(pitch)), (dx, 0, dz - SQUAT * squat))
+    fk['turret'] = (Rz(radians(yaw)),)
+    fk['barrel.L'] = rail(ELEV * gun, slide[0], sway[0])
+    fk['barrel.R'] = rail(ELEV * gun, slide[1], sway[1])
+    drive_fk(fk, 0.0)
+    strut_pose(fk, scales, u)
+    return fk, planted, scales
+
+def siege_enter(f):
+    """From the rest pose: the hull lifts a little as the struts unfold from the pods, they swing out and slam
+    down (20), the hull drops onto them and rocks, then the rails dip, elevate and lock with a small overshoot."""
+    u = curve([(2, 0, 's'), (9, 0.3, 's'), (20, 1, 'i')], f)
+    squat = curve([(0, 0, 's'), (6, -0.6, 's'), (19, -0.6, 's'), (22, 1.7, 'i'), (26, 0.8, 's'), (30, 1, 's')], f)
+    pitch = curve([(19, 0, 's'), (22, 0.9, 'o'), (26, -0.4, 's'), (31, 0, 's')], f)
+    gun = curve([(13, 0, 's'), (17, -0.09, 's'), (29, 1.07, 's'), (33, 1, 's')], f)
+    return siege(u, gun, squat, pitch=pitch)
+
+def siege_idle(f):
+    """Loop in the siege pose: the turret scans slowly, the rails breathe up and down, the hull barely moves."""
+    w = 2 * pi * f / SIDLE_FRAMES
+    return siege(1.0, pitch=0.2 * sin(w), dz=0.004 * sin(w), yaw=2.5 * sin(w), sway=(0.8 * osc(w, 0.5), 0.8 * osc(w, 1.3)))
+
+SFIRE = 8.0                          # pose frame at which the siege cannon fires (both rails at once)
+
+def siege_attack(f):
+    """Crucio Shock Cannon from the locked stance: the rails creep forward while charging and the hull presses
+    down (0-7), both fire at 8 and slam back along their axis, the hull is driven down and back between the planted
+    struts, rebounds once and is back in the siege pose at 28."""
+    N = SATTACK_FRAMES
+    c = lambda keys: curve([(0, 0, 's')] + keys + [(N, 0, 's')], f)
+    kick = curve([(SFIRE, 0, 's'), (SFIRE + 1.2, 1, 'o'), (SFIRE + 9, 0, 's')], f)
+    rock = kick - 0.25 * curve([(SFIRE + 9, 0, 's'), (SFIRE + 13, 1, 's'), (N, 0, 's')], f)
+    charge = c([(SFIRE - 1, 1, 's'), (SFIRE, 0, 'i')])
+    slide = 0.06 * charge - 0.55 * curve([(SFIRE, 0, 's'), (SFIRE + 1, 1, 'o'), (SFIRE + 12, 0, 's')], f)
+    dip = -1.8 * curve([(SFIRE, 0, 's'), (SFIRE + 1.2, 1, 'o'), (SFIRE + 7, 0, 's')], f) + 0.6 * charge
+    return siege(1.0, pitch=-3.0 * rock + 0.5 * charge, dx=-0.08 * rock, dz=-0.045 * rock - 0.012 * charge,
+                 slide=(slide, slide), sway=(dip, dip))
+
+def siege_leave(f):
+    """From the siege pose: the rails lower and bounce on their stops, the struts lift off, fold up and vanish into
+    the pods while the hull springs up on its suspension and settles exactly into the rest pose."""
+    gun = curve([(0, 1, 's'), (3, 1.05, 's'), (14, -0.06, 's'), (18, 0.02, 's'), (22, 0, 's')], f)
+    u = curve([(6, 1, 's'), (9, 0.94, 's'), (22, 0, 's')], f)
+    squat = curve([(6, 1, 's'), (11, -0.9, 's'), (16, 0.5, 's'), (22, -0.2, 's'), (LEAVE_FRAMES, 0, 's')], f)
+    pitch = curve([(6, 0, 's'), (11, -0.7, 's'), (17, 0.4, 's'), (24, 0, 's')], f)
+    return siege(u, gun, squat, pitch=pitch)
+
+# the siege shot: both rails at once, a wider flash and thicker slugs than in tank mode
+_mshot = {}
+
+def mshot(sfx):
+    if sfx not in _mshot:
+        sc = bpy.context.scene
+        keep = (sc.frame_current, sc.frame_subframe)
+        sc.frame_set(int(SFIRE) + 1)
+        pb = bpy.data.objects['railgun_crawlerRig'].pose.bones['barrel' + sfx]
+        _mshot[sfx] = (pb.tail.copy(), (pb.tail - pb.head).normalized())
+        sc.frame_set(keep[0], subframe=keep[1])
+    return _mshot[sfx]
+
+def mseg(sfx, across, half, speed, grow=0.0, lead=0.05):
+    def seg(fr):
+        m, dr_ = mshot(sfx)
+        t = max(0.0, fr - (SFIRE + 1))
+        a = (V(across) - dr_ * V(across).dot(dr_)).normalized() * half * (1.0 if not grow else 0.2 + grow * sin(pi * min(t * 1.15, 1.0)))
+        p = m + dr_ * (lead + speed * (min(t, 1.0) if grow else t))
+        return p - a, p + a
+    return seg
+
+def siege_trails():
+    out = []
+    t0 = SFIRE + 1
+    for sfx in ('.L', '.R'):
+        for across in ((0, 0, 1), (0, 1, 0)):
+            out.append(dict(seg=mseg(sfx, across, 0.40, 0.7, grow=1.4, lead=0.02), window=(t0 - 1.0, t0 + 1.2), reach=1.0,
+                            sparks=0.08 if across[2] else 0, fade=2.5, color=(0.35, 0.95, 1.0), spark_size=1.5))
+            out.append(dict(seg=mseg(sfx, across, 0.04, SPEED), window=(t0 - 6, t0 + 6), reach=1.0, sparks=0, fade=3.0, color=(0.55, 1.0, 1.0)))
+            out.append(dict(seg=mseg(sfx, across, 0.10, SPEED), window=(t0 - 6, t0 + 6), reach=1.0, sparks=0.5 if across[2] else 0, fade=6.0))
+    return out
+
 UNIT = dict(
     slug='railgun_crawler',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/railgun_crawler_idle.png',
@@ -498,9 +669,15 @@ UNIT = dict(
     build=build,
     materials=MATS,
     legs=lambda: [],
-    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=PITCH),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(walk), loop=True, travel=PITCH),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+           'SiegeModeEnter': dict(frames=ENTER_FRAMES, pose=siege_enter),
+           'SiegeModeIdle': dict(frames=SIDLE_FRAMES, pose=siege_idle, loop=True),
+           'SiegeModeAttack': dict(frames=SATTACK_FRAMES, pose=siege_attack),
+           'SiegeModeLeave': dict(frames=LEAVE_FRAMES, pose=siege_leave)},
     frame=((1.1, 0, 0.6), 4.4),   # the body with the whole length of the rails
-    fx=dict(clip='Attack', color=(0.20, 0.85, 1.0), trails=fx_trails()),
+    fx=[dict(clip='Attack', color=(0.20, 0.85, 1.0), trails=fx_trails()),
+        dict(clip='SiegeModeAttack', color=(0.20, 0.85, 1.0), trails=siege_trails())],
 )
 run(UNIT, __file__)

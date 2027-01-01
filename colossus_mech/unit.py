@@ -4,6 +4,7 @@ Run: ../kit/unit.sh colossus_mech stills clip=Walk clip=Attack"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
+from clipkit import *
 import unitkit as K, json
 
 # ------------------------------------------------------------------ paint views: the two arms differ, so each side has its own view
@@ -57,7 +58,10 @@ MATS = [
     dict(name='Plate', rough=0.5, coat=0.1, metallic=0.4),
     dict(name='Gunmetal', rough=0.38, coat=0.1, metallic=0.85),
     dict(name='Glow', color=CYAN, emit=1.8, rough=0.3),
+    dict(name='Tube', color=L(0.17, 0.17, 0.19), rough=0.38, coat=0.0, metallic=0.85),      # high impact mode geometry (unpainted)
+    dict(name='TubeLight', color=L(0.34, 0.34, 0.36), rough=0.42, coat=0.0, metallic=0.8),
 ]
+TUBE, TUBEL = 3, 4
 
 def hazard(freq=7.0, a=YEL, c=BLACK, ax=(1, 0, 1)):
     """Diagonal warning stripes in world space (the paint-over sharpens them)."""
@@ -384,6 +388,33 @@ def build(b):
     lift[0] = 0.0
     for s in (1, -1):
         build_leg(b, s)
+    if mode_geometry():
+        lift[0] = DZ
+        build_tubes(b)
+        lift[0] = 0.0
+
+# ------------------------------------------------------------------ high impact mode: a heavy gun out of each pod
+# Mode geometry (artwork colossus_mech-high_impact.png): a long barrel that telescopes out of the front of each
+# missile pod. The bones hang on the root, so that they sort after every old bone, and follow the pod in the clips.
+TAX = V((0.97, 0, 0.10)).normalized()      # pod axis at rest
+TLEN = 2.20                                # barrel length from the pod centre
+
+def build_tubes(b):
+    with extras(b):
+        for s, sfx in ((1, '.L'), (-1, '.R')):
+            b.side = s
+            n = 'tube' + sfx
+            ubone(n, PODC, PODC + TAX * TLEN, 'root', s)
+            P = lambda f: PODC + TAX * f
+            ring = lambda f0, f1, r, mat, k=10: b.tube([P(f0), P(f1)], [r, r], n, (0.2, 0.2, 0.2), n=k, up=(0, 1, 0), mat=mat, capk=0.03)
+            ring(0.30, 0.90, 0.18, TUBEL)                     # recoil sleeve at the pod's mouth
+            ring(0.84, 1.06, 0.14, TUBE)
+            ring(0.10, TLEN - 0.20, 0.10, TUBE)               # barrel
+            ring(TLEN - 0.36, TLEN, 0.15, TUBEL)              # muzzle brake
+            ring(TLEN - 0.02, TLEN + 0.012, 0.085, TUBE, 8)    # bore
+            for i in (0, 1):
+                ring(1.25 + 0.12 * i, 1.31 + 0.12 * i, 0.125, TUBEL, 8)
+        b.side = 1
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 40, 26
@@ -500,6 +531,155 @@ def fx_trails():
             out.append(dict(seg=bolt(sfx, across, 0.27), window=(t0 - 7, t0 + 9), reach=1.0, sparks=0, fade=1.6, color=(0.8, 1.0, 1.0)))
     return out
 
+# ------------------------------------------------------------------ Idle (default state)
+IDLE_FRAMES = 48
+
+def rest_fk():
+    fk = {'pelvis': (Matrix.Identity(4), (0, 0, 0)), 'torso': (Matrix.Identity(4),), 'head': (Matrix.Identity(4),)}
+    for sfx in ('.L', '.R'):
+        for n in ('uarm', 'pauld', 'farm', 'pod'):
+            fk[n + sfx] = (Matrix.Identity(4),)
+        fk['barrel' + sfx] = (Matrix.Identity(4), (0, 0, 0))
+    return fk
+
+def idle_fk(w, k=1.0):
+    """The standing machine breathing (w = loop phase): it sinks a little on its legs, the torso nods, the head scans
+    to one side and back, the hanging cannons and the pods sway."""
+    d = radians
+    fk = rest_fk()
+    fk['pelvis'] = (Ry(d(0.4 * k) * sin(w)), (0, 0, -0.022 * k * (0.5 - 0.5 * cos(w))))
+    fk['torso'] = (Ry(d(0.9 * k) * sin(w)) @ Rz(d(0.8 * k) * osc(w, 0.9)),)
+    fk['head'] = (Rz(d(7.0 * k) * sin(w)) @ Ry(d(1.5 * k) * osc(2 * w, 0.6)),)
+    for s, sfx in ((1, '.L'), (-1, '.R')):
+        o = 0.0 if s > 0 else 0.9
+        fk['uarm' + sfx] = (Ry(d(1.6 * k) * osc(w, 0.5 + o)),)
+        fk['pauld' + sfx] = (Rx(s * d(-1.2 * k) * (0.5 - 0.5 * cos(w))),)
+        fk['farm' + sfx] = (Ry(d(1.8 * k) * osc(w, 1.1 + o)),)
+        fk['pod' + sfx] = (Ry(d(1.5 * k) * osc(w, 1.4 + o)),)
+    return fk
+
+def idle(f):
+    return idle_fk(2 * pi * f / IDLE_FRAMES), planted, {}
+
+# ------------------------------------------------------------------ high impact mode clips
+# High Impact Payload: both pods tip up and a long barrel telescopes out of each. The machine walks in this mode.
+TILT = 32.0                          # degrees the pods tip up
+HENTER, HLEAVE, HIDLE, HATTACK = 36, 30, 48, 26
+HEADS = {'pelvis': V((0, 0, 1.52 + DZ)), 'torso': V((0, 0, 1.78 + DZ))}
+
+def posed(parent, head, rot, off=(0, 0, 0)):
+    """World transform (rest -> posed) of a bone under a parent posed by `parent`, for the fk entry (rot, off): the
+    rotation is in world axes about the bone's posed head, after everything inherited (as the kit's rig solves it)."""
+    h = parent @ V(head)
+    return Matrix.Translation(V(off) + h) @ rot.to_4x4() @ Matrix.Translation(-h) @ parent
+
+def impact(fk, u, ext=None, kick=(0.0, 0.0), slide=(0.0, 0.0)):
+    """Puts the high impact pose on a body pose fk (in place) and returns the scales: u tips the pods up (0..1),
+    ext (default u) telescopes the barrels out; kick (degrees) and slide (along the barrel) per side for the
+    recoil. The barrels are keyed to follow their pods through pelvis and torso."""
+    ext = u if ext is None else ext
+    scales = {}
+    body = posed(posed(Matrix.Identity(4), HEADS['pelvis'], fk['pelvis'][0], fk['pelvis'][1]), HEADS['torso'], fk['torso'][0])
+    for i, (s, sfx) in enumerate(((1, '.L'), (-1, '.R'))):
+        fk['pod' + sfx] = (Ry(radians(-TILT * u - kick[i])) @ fk['pod' + sfx][0],)
+        m = posed(body, V((-0.30, s * 0.68, 3.24 + DZ)), fk['pod' + sfx][0])
+        h = V((PODC.x, s * PODC.y, PODC.z + DZ))
+        r = m.to_3x3()
+        fk['tube' + sfx] = (r.to_4x4(), tuple(m @ h - h + (r @ TAX) * slide[i]))
+        k = min(1.0, ext / 0.08)
+        scales['tube' + sfx] = HIDE if ext <= 0 else (k, max(0.05, ext), k)
+    return scales
+
+def high_enter(f):
+    """From the rest pose: the machine braces, both pods tip up and lock (4-17), then the barrels telescope out of
+    them (15-28) and seat with a jolt that rocks the torso."""
+    u = curve([(3, 0, 's'), (6, -0.08, 's'), (16, 1.06, 's'), (20, 1, 's')], f)
+    ext = curve([(15, 0, 's'), (27, 1, 'i'), (29, 0.96, 'o'), (32, 1, 's')], f)
+    jolt = curve([(26, 0, 's'), (28, 1, 'o'), (HENTER, 0, 's')], f)
+    brace = curve([(0, 0, 's'), (5, 1, 's'), (24, 1, 's'), (HENTER, 0, 's')], f)
+    fk = rest_fk()
+    fk['pelvis'] = (Matrix.Identity(4), (-0.02 * jolt, 0, -0.05 * brace - 0.02 * jolt))
+    fk['torso'] = (Ry(radians(1.5 * brace - 2.5 * jolt)),)
+    fk['head'] = (Ry(radians(-3.0 * brace)),)
+    return fk, planted, impact(fk, u, ext)
+
+def high_idle(f):
+    w = 2 * pi * f / HIDLE
+    fk = idle_fk(w)
+    return fk, planted, impact(fk, 1.0)
+
+def high_walk(f):
+    """The heavy walk with the pods up and the barrels out."""
+    fk, foot, _ = walk(f)
+    fk = dict(fk)
+    for sfx in ('.L', '.R'):
+        fk['barrel' + sfx] = (Matrix.Identity(4), (0, 0, 0))
+    return fk, foot, impact(fk, 1.0)
+
+HFIRE = (7.0, 10.0)                  # pose frames at which the left and the right barrel fire
+
+def high_attack(f):
+    """High Impact Payload from the mode pose: the machine sinks and leans into it (0-6), the left barrel fires at 7
+    and the right at 10: each slams back into its pod, the pod kicks up, the torso rocks back; settled at 26."""
+    N = HATTACK
+    c = lambda keys: curve([(0, 0, 's')] + keys + [(N, 0, 's')], f)
+    kick = lambda t0, rise=1.3, fall=8.0: curve([(t0, 0, 's'), (t0 + rise, 1, 'o'), (t0 + rise + fall, 0, 's')], f)
+    kl, kr = kick(HFIRE[0]), kick(HFIRE[1])
+    rock = 0.8 * (kl + kr)
+    hold = c([(5, 1, 's'), (15, 1, 's')])
+    fk = rest_fk()
+    fk['pelvis'] = (Ry(radians(-1.5 * rock)), (-0.02 * hold - 0.07 * rock, 0, -0.08 * hold - 0.03 * rock))
+    fk['torso'] = (Ry(radians(3.0 * hold - 4.5 * rock)) @ Rz(radians(2.5) * (kl - kr)),)
+    fk['head'] = (Ry(radians(-5.0 * hold)),)
+    for i, sfx in enumerate(('.L', '.R')):
+        fk['uarm' + sfx] = (Ry(radians(3.0 * hold - 3.0 * (kl, kr)[i])),)
+        fk['farm' + sfx] = (Ry(radians(-4.0 * rock)),)
+    sl = lambda t0: -0.45 * curve([(t0, 0, 's'), (t0 + 1, 1, 'o'), (t0 + 10, 0, 's')], f)
+    return fk, planted, impact(fk, 1.0, kick=(5.0 * kl, 5.0 * kr), slide=(sl(HFIRE[0]), sl(HFIRE[1])))
+
+def high_leave(f):
+    """From the mode pose: the barrels draw back into the pods (0-12), the pods swing down and bounce on their
+    stops, the machine straightens into the rest pose."""
+    ext = curve([(0, 1, 's'), (2, 1.03, 's'), (12, 0, 'i')], f)
+    u = curve([(9, 1, 's'), (11, 1.05, 's'), (21, -0.07, 's'), (25, 0.02, 's'), (28, 0, 's')], f)
+    dip = curve([(8, 0, 's'), (14, 1, 's'), (22, 1, 's'), (HLEAVE, 0, 's')], f)
+    fk = rest_fk()
+    fk['pelvis'] = (Matrix.Identity(4), (0, 0, -0.04 * dip))
+    fk['torso'] = (Ry(radians(1.5 * dip)),)
+    return fk, planted, impact(fk, u, ext)
+
+_hshot = {}
+
+def hshot(i):
+    if i not in _hshot:
+        sc = bpy.context.scene
+        keep = (sc.frame_current, sc.frame_subframe)
+        sc.frame_set(int(HFIRE[i]) + 1)
+        pb = bpy.data.objects['colossus_mechRig'].pose.bones['tube' + ('.L', '.R')[i]]
+        _hshot[i] = (pb.tail.copy(), (pb.tail - pb.head).normalized())
+        sc.frame_set(keep[0], subframe=keep[1])
+    return _hshot[i]
+
+def hseg(i, across, half, speed, grow=0.0, lead=0.1):
+    def seg(fr):
+        m, dr_ = hshot(i)
+        t = max(0.0, fr - (HFIRE[i] + 1))
+        a = (V(across) - dr_ * V(across).dot(dr_)).normalized() * half * (1.0 if not grow else 0.25 + grow * sin(pi * min(t / 1.5 * 1.1, 1.0)))
+        p = m + dr_ * (lead + speed * (min(t / 1.5, 1.0) if grow else t))
+        return p - a, p + a
+    return seg
+
+def high_trails():
+    out = []
+    for i in (0, 1):
+        t0 = HFIRE[i] + 1
+        for across in ((1, 0, 0), (0, 1, 0)):
+            out.append(dict(seg=hseg(i, across, 0.45, 0.8, grow=1.2, lead=0.02), window=(t0 - 1.5, t0 + 1.5), reach=1.0,
+                            sparks=0.05 if across[0] else 0, fade=2.6, color=(0.35, 0.95, 1.0), spark_size=1.6))
+            out.append(dict(seg=hseg(i, across, 0.11, 0.75), window=(t0 - 7, t0 + 9), reach=1.0, sparks=0.12 if across[0] else 0, fade=6.0))
+            out.append(dict(seg=hseg(i, across, 0.22, 0.75), window=(t0 - 7, t0 + 9), reach=1.0, sparks=0, fade=1.6, color=(0.8, 1.0, 1.0)))
+    return out
+
 UNIT = dict(
     slug='colossus_mech',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/colossus_mech_idle.png',
@@ -510,8 +690,15 @@ UNIT = dict(
     materials=MATS,
     limb_bones=('pauld', 'uarm', 'farm', 'barrel', 'thigh', 'shin', 'foot'),
     legs=legs,
-    clips={'Walk': dict(frames=NFRAMES, pose=walk, loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=attack)},
-    fx=dict(clip='Attack', color=(0.20, 0.85, 1.0), trails=fx_trails()),
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(walk), loop=True, travel=STRIDE / DUTY),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+           'HighImpactEnter': dict(frames=HENTER, pose=high_enter),
+           'HighImpactIdle': dict(frames=HIDLE, pose=high_idle, loop=True),
+           'HighImpactWalk': dict(frames=NFRAMES, pose=high_walk, loop=True, travel=STRIDE / DUTY),
+           'HighImpactAttack': dict(frames=HATTACK, pose=high_attack),
+           'HighImpactLeave': dict(frames=HLEAVE, pose=high_leave)},
+    fx=[dict(clip='Attack', color=(0.20, 0.85, 1.0), trails=fx_trails()),
+        dict(clip='HighImpactAttack', color=(0.20, 0.85, 1.0), trails=high_trails())],
 )
 run(UNIT, __file__)
