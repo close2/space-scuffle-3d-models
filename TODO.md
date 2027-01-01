@@ -351,3 +351,10 @@ Leftovers of the trial, for the improvement round:
   take about 100 minutes, so two commands. Leftovers: on the large heaps (mantis, behemoth) the base is a flat
   plain brown disc with a 12-sided outline and few dark clods, far from the artwork's lumpy cone; more of the
   behemoth's rear plates stand out. A second heap version (U9) comes before the other burrowers adopt it.
+- U7, done: `grav_harvester` gems make whole turns in Walk and Attack, Cast is a new motion (rises, swings, four
+  pulses in turn); `mothership_carrier` crown makes a whole turn in Walk, Idle sends four drones out of the front
+  bays; `star_dreadnought` radar makes a whole turn in Walk, Cast ends in a short bolt inside the picture;
+  `prismatic_saucer` Idle rings at Walk's speed. Leftovers: the harvester's Cast pulses run out of the strip at the
+  lower right and its rising strands are thin dotted arcs; the carrier's door panels stay barely visible (the
+  drones carry it); the dreadnought's shot reads as a short bolt, and its side strips cut the nose; the saucer's
+  crystal turns a full turn in Idle against half in Walk.

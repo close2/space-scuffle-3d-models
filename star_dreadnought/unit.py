@@ -420,12 +420,12 @@ def about(Rh, R):
 
 def walk(f):
     """Slow cruise: nose slightly down, a heavy bob and roll, engine flames flickering, turrets scanning, the radar
-    bar making half a turn per loop (it is symmetric), crane hooks swinging."""
+    bar making one full turn per loop (as in Idle), crane hooks swinging."""
     w = 2 * pi * (f % NFRAMES) / NFRAMES if f != NFRAMES else 2 * pi
     d = radians
     Rh = Rx(d(1.6) * sin(w + 0.9)) @ Ry(d(2.6 + 0.9 * cos(w + 0.4)))
     fk = {'hull': (Rh, (0.02 * sin(w - 0.6), 0, 0.055 * sin(w))),
-          'radar': (about(Rh, Rz(pi * f / NFRAMES)),),
+          'radar': (about(Rh, Rz(2 * pi * f / NFRAMES)),),
           'cannon': (Rh, (0, 0, 0)) if False else (Matrix.Identity(4),)}
     scales = {}
     for i, (name, base, yaw) in enumerate(CRANES):
@@ -589,7 +589,8 @@ def idle(f):
 # ------------------------------------------------------------------ Cast: Singularity Cannon (the nose gun)
 CHARGE, FIRE_F = 3.0, 12.0          # pose frames: the charge starts to gather; the shot leaves
 MUZZLE = V((2.05, 0, ZC - 0.02))    # mouth of the nose cannon, rest pose
-BEAM_LEN, BEAM_FRAMES = 5.0, 6.0    # the shot's beam: length, and how many frames it burns
+BEAM_LEN, BEAM_FRAMES = 0.72, 6.0   # the shot's beam: length (it ends in a burst that stays inside the game picture;
+                                    # 5.0 ran out of the frame), and how many frames it burns
 
 def cast_hull(f):
     """The hull's attitude in the cast: it settles back and lifts its nose while the charge builds, is thrown back
@@ -638,8 +639,9 @@ def cast(f):
     return fk, planted, scales
 
 def cast_trails():
-    """Streaks drawn into the cannon's mouth and a growing ball of charge there, a flash, then the shot: a thick beam
-    with a pale core straight ahead. Scene frame = pose frame + 1."""
+    """Streaks drawn into the cannon's mouth and a growing ball of charge there, a flash, then the shot: a short
+    thick beam with a pale core straight ahead, which ends in a spinning burst at a fixed point BEAM_LEN ahead of
+    where the mouth was when it fired. Scene frame = pose frame + 1."""
     g0, g1 = CHARGE + 1, FIRE_F + 1
 
     def mouth(f):
@@ -671,18 +673,32 @@ def cast_trails():
             a = radians(a0 + 30 * ((f - (g1 - 0.5)) / 1.5 * 2 - 1))
             return P0, P0 + (ax * 0.25 + V((0, cos(a), sin(a)))).normalized() * r
         out.append(dict(seg=petal, window=(g1 - 0.5, g1 + 1.0), reach=0.85, sparks=0, fade=3.0, color=CCORE))
-    # the shot: a thick beam from the mouth that lasts a quarter of a second and follows the recoiling ship
+    # the shot: a thick beam that lasts a quarter of a second, from the mouth of the recoiling ship to the near point
+    # HIT, where it bursts: the whole effect stays inside the game camera's picture
+    HIT = P0 + ax * BEAM_LEN
+
     def helix(R, ph, flip):
         def seg(f):
             m, a_ = mouth(f)
+            a_ = (HIT - m).normalized()
             p = a_.cross(Y).normalized()
             q = a_.cross(p)
             a = pi * f + ph
             o = (p * cos(a) + q * sin(a)) * R
-            far = m + a_ * BEAM_LEN + o * 1.3
+            far = HIT + o * 1.3
             return (far, m + o) if flip else (m + o, far)
         return seg
     b0, b1 = g1, g1 + BEAM_FRAMES
+
+    def burst(R, ph, rate):
+        def seg(f):
+            a = 2 * pi * f / rate + ph
+            k = min(1.0, 0.35 + (f - b0) / 2.5)
+            return HIT, HIT + (ax * 0.12 * cos(2 * a) + Y * cos(a) + Z * sin(a)) * R * k
+        return seg
+    out.append(dict(seg=burst(0.30, 0.0, 1.5), window=(b0 + 0.5, b1 + 1.5), reach=1.0, fade=2.2, sparks=0.10, spark_size=1.5))
+    out.append(dict(seg=burst(0.30, pi, 1.5), window=(b0 + 0.5, b1 + 1.5), reach=1.0, fade=2.2, sparks=0))
+    out.append(dict(seg=burst(0.15, 1.0, 1.25), window=(b0 + 0.5, b1 + 1.5), reach=1.0, fade=1.8, sparks=0, color=CCORE))
     out.append(dict(seg=helix(0.20, 0.0, True), window=(b0, b1), reach=1.0, fade=1.8, sparks=0.10, spark_size=1.6))
     out.append(dict(seg=helix(0.20, pi, False), window=(b0, b1), reach=1.0, fade=1.8, sparks=0))
     for ph in (0.7, 0.7 + pi):

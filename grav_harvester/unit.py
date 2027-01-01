@@ -292,7 +292,7 @@ def mirror(v, s):
 
 def walk(f):
     """Forward hover glide, one second: the ball leans into the motion with a quick small bob (twice a loop) and a
-    roll wobble, the gems turn two facets, the fins flutter behind the motion and the guns trail and sway."""
+    roll wobble, the gems turn once, the fins flutter behind the motion and the guns trail and sway."""
     w = 2 * pi * (f % NFRAMES) / NFRAMES
     d = radians
     fk = {
@@ -303,7 +303,7 @@ def walk(f):
     }
     for s, sfx in PARTS:
         ph = 0.6 * s
-        fk['gem' + sfx] = (Matrix.Rotation(s * (pi / 2) * f / NFRAMES, 4, mirror(SOCK, s)),)
+        fk['gem' + sfx] = (Matrix.Rotation(s * 2 * pi * f / NFRAMES, 4, mirror(SOCK, s)),)
         fk['lens' + sfx] = (Matrix.Identity(4), mirror(DOME, s) * 0.01 * sin(2 * w + 1.0))
         fk['finU' + sfx] = (Ry(d(-4 + 4 * sin(2 * w - 1.6 + ph))) @ Rz(d(s * (3 + 3 * sin(2 * w - 2.0 + ph)))),)
         fk['finL' + sfx] = (Ry(d(4 + 4 * sin(2 * w - 2.2 + ph))) @ Rz(d(s * (3 + 3 * sin(2 * w - 2.6 + ph)))),)
@@ -327,7 +327,7 @@ def attack(f):
         'prow': (Ry(d(c([(8, 3, 's'), (16, 3, 's')]))),),
         'crest': (Ry(d(c([(5, 6, 's'), (9, -9, 'i'), (12, -3, 's'), (16, -4, 's')], 0.5))),),
     }
-    spin = curve([(0, 0, 's'), (4, 0.02, 's'), (17, 0.98, 's'), (ATTACK_FRAMES, 1, 's')], f) * pi
+    spin = curve([(0, 0, 's'), (4, 0.02, 's'), (17, 0.98, 's'), (ATTACK_FRAMES, 1, 's')], f) * 2 * pi
     for s, sfx in PARTS:
         fk['gem' + sfx] = (Matrix.Rotation(s * spin, 4, mirror(SOCK, s)),)
         fk['lens' + sfx] = (Matrix.Identity(4), mirror(DOME, s) * c([(7, 0.02, 's'), (16, 0.015, 's')]))
@@ -404,8 +404,10 @@ unitkit.bloom = violet_bloom
 
 # ------------------------------------------------------------------ Idle and Cast
 IDLE_FRAMES, CAST_FRAMES = 48, 30
-C_ON, C_OFF = 9, 23            # the gathering beams are on between these pose frames
-SWEEP = 0.58                   # how far to each side of the centre line the beams sweep on the ground
+PULSES = [(7, 1), (12, -1), (17, 1), (22, -1)]   # Cast: (pose frame a pulse starts, side): left and right in turn
+PULSE = 3.5                    # frames a pulse burns
+WORK = V((1.02, 0.44, 0.03))   # ground point the left gun works on; the right one is mirrored
+INTAKE = V((0.30, 0, 0.78))    # under the ball, between the guns: where what is gathered goes
 
 def idle(f):
     """Hovering loop from and to the rest pose: a slow bob and tilt, the gems turning once, the domes breathing,
@@ -427,77 +429,82 @@ def idle(f):
         fk['gun' + sfx] = (Ry(d(4.0) * osc(w, 2.7 + ph) - d(7.0) * abs(look)),)
     return fk, planted, {}
 
-def sweep(f):
-    """1 = the gathering beams are far apart on the ground, 0 = they meet on the centre line: one sweep in and out."""
-    return 0.5 + 0.5 * cos(2 * pi * (f - C_ON) / (C_OFF - C_ON))
+def rock(f):
+    """Cast: -1..1, the side the drone turns to (1 = left). It peaks in the middle of each pulse, on that pulse's
+    side, and is 0 at both ends of the clip."""
+    env = curve([(3, 0, 's'), (7, 1, 's'), (24, 1, 's'), (CAST_FRAMES - 2, 0, 's')], f)
+    return env * sin(2 * pi * (f - PULSES[0][0] - PULSE / 2 + 2.5) / 10.0)
+
+def pulse_on(f, s):
+    """Cast: 0..1, how strongly the gun of side s fires at pose frame f."""
+    return max(curve([(t - 1, 0, 's'), (t, 1, 's'), (t + PULSE, 1, 's'), (t + PULSE + 1, 0, 's')], f) for t, side in PULSES if side == s)
 
 def cast(f):
-    """Gathering (harvesting, building; repeats while the work lasts): the drone rises and leans over the ground
-    ahead with its fins spread wide and its guns swung apart (0-8), then both beams rake the ground from the
-    sides to the middle and out again while the gems spin and the domes swell (9-23), and it sinks back
-    into the rest pose (23-30). The attack dips and stabs one point; this hovers high and sweeps."""
+    """Gathering (harvesting, building; repeats while the work lasts): the drone rises level with its nose a little
+    up (0-7) and works the ground ahead from side to side: it turns and rolls to the left and the left gun stabs a
+    short pulse into the ground there (7-10), then to the right (12-15), left (17-20) and right (22-25), the fins
+    of the working side flaring and its dome swelling each time, the gems spinning; then it sinks back into the
+    rest pose (25-30). The attack dips the nose and holds both beams on one point; this stays high, swings from
+    side to side and fires the guns in turn."""
     d, N = radians, CAST_FRAMES
 
     def c(keys, lag=0.0):
         return curve([(0, 0, 's')] + keys + [(N, 0, 's')], f - lag)
-    up = c([(8, 1, 'o'), (23, 1, 's')])
-    on = curve([(C_ON - 1, 0, 's'), (C_ON, 1, 's'), (C_OFF, 1, 's'), (C_OFF + 1, 0, 's')], f)
-    sw = sweep(min(max(f, C_ON), C_OFF))
-    yaw = c([(4, -8, 's'), (C_ON, AIM_YAW * (1 - sweep(C_ON)), 's')]) if f <= C_ON else \
-        (AIM_YAW * (1 - sw) if f <= C_OFF else curve([(C_OFF, AIM_YAW * (1 - sweep(C_OFF)), 's'), (N, 0, 's')], f))
-    fk = {'body': (Ry(d(8.0 * up + 0.8 * on * sin(f * 2.1))) @ Rx(d(2.5) * on * sin(2 * pi * (f - C_ON) / (C_OFF - C_ON))),
-                   (-0.04 * up, 0, 0.11 * up + 0.012 * on * sin(f * 1.7))),
-          'prow': (Ry(d(-4.0) * up),),
-          'crest': (Ry(d(c([(6, 9, 's'), (23, 7, 's')], 0.5))),)}
+    up = c([(7, 1, 'o'), (24, 1, 's')])
+    r = rock(f)
+    fk = {'body': (Rz(d(15.0) * r) @ Rx(d(-7.0) * r) @ Ry(d(-5.0) * up),
+                   (-0.03 * up, 0.03 * r, 0.12 * up - 0.025 * abs(r))),
+          'prow': (Ry(d(-3.0) * up),),
+          'crest': (Ry(d(c([(6, 8, 's'), (24, 6, 's')], 0.5))) @ Rx(d(-5.0) * rock(f - 1.0)),)}
     spin = 2 * pi * curve([(0, 0, 's'), (4, 0.02, 's'), (24, 0.98, 's'), (N, 1, 's')], f)
     for s, sfx in PARTS:
+        lean = max(0.0, s * r)
+        lean = lean * lean * (3 - 2 * lean)                 # 1 while this side works, 0 while the other does
+        late = max(0.0, s * rock(f - 1.0))
+        on = pulse_on(f, s)
         fk['gem' + sfx] = (Matrix.Rotation(-s * spin, 4, mirror(SOCK, s)),)
-        fk['lens' + sfx] = (Matrix.Identity(4), mirror(DOME, s) * (0.03 * up + 0.012 * on * sin(f * 2.4 + s)))
-        op = c([(4, -4, 's'), (9, 15, 'o'), (23, 13, 's'), (27, -3, 's')], 0.6) + 3.0 * on * sin(2 * pi * 2 * (f - C_ON) / (C_OFF - C_ON))
+        fk['lens' + sfx] = (Matrix.Identity(4), mirror(DOME, s) * (0.012 * up + 0.022 * on))
+        op = 4.0 * up + 13.0 * late
         fk['finU' + sfx] = (Ry(d(-op)) @ Rz(d(s * op)),)
         fk['finL' + sfx] = (Ry(d(op)) @ Rz(d(s * op)),)
-        fk['vfin' + sfx] = (Ry(d(c([(4, 8, 's'), (9, -14, 'o'), (23, -12, 's')], 0.8))),)
-        fk['arm' + sfx] = (Rz(d(-s * yaw)),)
-        fk['gun' + sfx] = (Ry(d(c([(4, -10, 's'), (9, 9, 's'), (23, 9, 's')]))),)
+        fk['vfin' + sfx] = (Ry(d(-6.0 * up - 10.0 * late)),)
+        fk['arm' + sfx] = (Rz(d(s * (3.0 * up + 9.0 * lean))),)
+        fk['gun' + sfx] = (Ry(d(7.0 * up + 17.0 * lean - 5.0 * on + 0.8 * on * sin(f * 2.6))),)
     return fk, planted, {}
 
 def cast_trails():
-    """Per gun a soft beam down to its sweeping ground point with a flat flare there, and pale strands that wind
-    up from the ground between the beams to the drone's belly: what it gathers. Scene frame = pose frame + 1."""
+    """Per pulse: a short beam from the working gun down to its ground point with a flat flare and sparks there, and
+    after it a pale strand that climbs from that point to the drone's belly: what it gathers. Scene frame = pose
+    frame + 1."""
     out = []
-    on, off = C_ON + 1, C_OFF + 1
+    for t, s in PULSES:
+        on, off = t + 1, t + PULSE + 1
+        G = mirror(WORK, s)
 
-    def ground(f, s):
-        return V((1.0, s * SWEEP * sweep(f - 1), 0.03))
-    for s in (1, -1):
-        def helix(R, ph, flip, s=s):
+        def helix(R, ph, flip, s=s, G=G):
             def seg(f):
-                m, G = muzzle(s), ground(f, s)
+                m = muzzle(s)
                 ax = (G - m).normalized()
                 p = ax.cross(Z).normalized()
                 a = pi * f * 0.6 + ph
                 o = (p * cos(a) + ax.cross(p) * sin(a)) * R
-                return (G + o * 1.6, m + ax * 0.02 + o) if flip else (m + ax * 0.02 + o, G + o * 1.6)
+                return (G + o * 1.4, m + ax * 0.02 + o) if flip else (m + ax * 0.02 + o, G + o * 1.4)
             return seg
-        out.append(dict(seg=helix(0.06, 0.0, True), window=(on, off), reach=1.0, fade=1.7, sparks=0))
-        out.append(dict(seg=helix(0.06, pi, False), window=(on, off), reach=1.0, fade=1.7, sparks=0))
+        out.append(dict(seg=helix(0.07, 0.0, True), window=(on, off), reach=1.0, fade=1.6, sparks=0))
+        out.append(dict(seg=helix(0.07, pi, False), window=(on, off), reach=1.0, fade=1.6, sparks=0))
+        out.append(dict(seg=helix(0.03, 0.7, True), window=(on, off), reach=1.0, fade=1.4, sparks=0, color=VCORE))
 
-        def flare(f, s=s, R=0.20):
-            G = ground(f, s)
+        def flare(f, s=s, G=G, R=0.22):
             a = 2 * pi * f / 1.5 + s
-            return G, G + V((cos(a) * R, sin(a) * R, 0.04))
-        out.append(dict(seg=flare, window=(on, off + 1.0), reach=1.0, fade=2.2, sparks=0.08, spark_size=0.9))
+            return G, G + V((cos(a) * R, sin(a) * R, 0.04 + 0.06 * abs(sin(a * 1.5))))
+        out.append(dict(seg=flare, window=(on, off + 1.0), reach=1.0, fade=2.2, sparks=0.07, spark_size=0.9))
 
-    def strand(ph, R=0.16):
-        def seg(f):
-            a = 2 * pi * f / 6.0 + ph
-            u = ((f - on) / 7.0 + ph / (2 * pi)) % 1.0          # each strand climbs, again and again
-            lo, hi = 0.05 + 0.55 * u, 0.25 + 0.60 * u
-            return (V((0.85 + R * (1 - u) * cos(a), R * (1 - u) * sin(a), lo)),
-                    V((0.80 - 0.25 * u + R * (1 - u) * cos(a + 0.9), R * (1 - u) * sin(a + 0.9), hi)))
-        return seg
-    for i in range(3):
-        out.append(dict(seg=strand(2 * pi * i / 3), window=(on + 1, off + 1), reach=0.5, fade=3.0, sparks=0.03, spark_size=0.8, color=VCORE))
+        def strand(f, s=s, G=G, off=off):
+            u = min(1.0, max(0.0, (f - off + 1) / 4.5))
+            p = G.lerp(INTAKE, u) + V((0.10, 0, 0.12)) * sin(pi * u)
+            q = G.lerp(INTAKE, max(0.0, u - 0.22)) + V((0.10, 0, 0.12)) * sin(pi * max(0.0, u - 0.22))
+            return q, p
+        out.append(dict(seg=strand, window=(off - 1, off + 3.5), reach=1.0, fade=2.6, sparks=0.05, spark_size=0.8, color=VCORE))
     return out
 
 UNIT = dict(

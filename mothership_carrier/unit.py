@@ -393,7 +393,7 @@ def build(b):
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 48, 24
-CROWN_STEPS = 2                  # eighths of a turn the crown makes per Walk loop
+CROWN_STEPS = 8                  # eighths of a turn the crown makes per Walk loop: one whole turn, as in Idle (its paint does not repeat)
 HH = V((0, 0, ZC))
 FLAMES = [('flame.%d%s' % (j, sfx), j, s) for j in range(len(THR)) for s, sfx in ((1, '.L'), (-1, '.R'))]
 
@@ -406,7 +406,7 @@ def about(Rh, R):
 PARKED = {n: (Matrix.Identity(4), (0, 0, 0)) for n in ['door.L', 'door.R'] + ['drone.%d' % i for i in range(NDRONE)]}
 
 def walk(f):
-    """Forward flight: nose tilted into the motion, a slow heavy bob and roll, the crown turning a quarter per loop,
+    """Forward flight: nose tilted into the motion, a slow heavy bob and roll, the crown turning once per loop,
     thruster flames out and flickering, a wave of light running round the rim crystals."""
     w = 2 * pi * (f % NFRAMES) / NFRAMES if f != NFRAMES else 2 * pi
     d = radians
@@ -519,19 +519,41 @@ unitkit.bloom = warm_bloom
 # ------------------------------------------------------------------ Idle
 IDLE_FRAMES = 48
 
+SORTIE_R, SORTIE_Z = 1.90, 0.22   # where an idling drone hovers: radius from the axis, height over the rim plane
+
+def idle_sortie(i, f):
+    """Idle: how far drone i is from its parking place at pose frame f (hull coordinates). The first two drones of
+    each front bay leave through their door one after the other, rise over the rim hoop, hover outside it with a
+    small sideways drift and return; the third stays parked."""
+    s, j = (1 if i % 2 == 0 else -1), i // 2
+    if j > 1:
+        return V((0, 0, 0))
+    t0 = 15 + 4 * j
+    u = curve([(0, 0, 's'), (t0, 0, 's'), (t0 + 8, 1, 's'), (t0 + 13, 1, 's'), (t0 + 21, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    deg = s * (22.5 + (-8.5, 8.5)[j])
+    p0 = drone_path(i)[0]
+    lift = curve([(0, 0, 's'), (0.25, 0, 's'), (0.7, 1, 's'), (1, 1, 's')], u)     # level through the door, then up
+    hover = u * u * sin(2 * pi * (f - t0) / 10.0)
+    p = polar(p0.to_2d().length + (SORTIE_R - p0.to_2d().length) * u, deg + s * 2.5 * hover, 0.08 + (SORTIE_Z - 0.08) * lift + 0.02 * hover)
+    return p - p0
+
 def idle(f):
     """Hover loop from and to the rest pose: a slow heavy bob with the disc rocking in a figure of eight, the crown
     making one full turn, a wave of light running round the rim crystals, the core pulsing, the thruster flames
-    trimming, and once per loop the two front bay doors drop and close again (frames 16-38). The drones stay parked."""
+    trimming, and once per loop the two front bays work: their doors drop (11-15), two drones from each glide out
+    under the arch to hover just outside the rim and glide back in (15-40), and the doors close (40-45). The door
+    panels sit deep in the shadowed back wall and hardly show from the game camera; the drones do."""
     w = 2 * pi * f / IDLE_FRAMES
     d = radians
     Rh = Rx(d(4.0) * sin(w)) @ Ry(d(3.0) * sin(2 * w))
     R3 = Rh.to_3x3()
-    doors = curve([(0, 0, 's'), (16, 0, 's'), (22, 1, 's'), (32, 1, 's'), (38, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    doors = curve([(0, 0, 's'), (11, 0, 's'), (15, 1, 's'), (40, 1, 's'), (45, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
     puff = 0.5 - 0.5 * cos(2 * w)
     fk = {'hull': (Rh, (0, 0, 0.11 * sin(w))),
           'crown': (about(Rh, Rz(w)),)}
     fk.update(PARKED)
+    for i in range(NDRONE):
+        fk['drone.%d' % i] = (Matrix.Identity(4), R3 @ idle_sortie(i, f))
     for sfx in ('.L', '.R'):
         fk['door' + sfx] = (Matrix.Identity(4), R3 @ V((0, 0, -(DOOR_H + 0.02) * doors)))
     scales = {'core': 1 + 0.30 * sin(2 * w)}

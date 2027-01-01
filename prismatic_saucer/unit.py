@@ -558,8 +558,8 @@ unitkit.bloom = violet_bloom
 IDLE_FRAMES = 48
 
 def idle(f):
-    """Hover loop from and to the rest pose: the ship bobs and rocks in a figure of eight, the outer ring makes one
-    full turn and the inner one a full turn the other way, the crystal turns and bobs in its collar and pulses,
+    """Hover loop from and to the rest pose: the ship bobs and rocks in a figure of eight, the outer ring turns one
+    quarter and the inner one a quarter the other way (Walk's speed), the crystal turns and bobs in its collar and pulses,
     the four horns lift like petals one after the other with their blades swinging out and their gems flaring,
     the guns nod in turn and the rear flames puff."""
     w = 2 * pi * f / IDLE_FRAMES
@@ -569,8 +569,8 @@ def idle(f):
     puff = 0.5 - 0.5 * cos(2 * w)
     fk = {
         'hull': (Rh, (0, 0, 0.10 * sin(w))),
-        'ring': (about(Rh, Rz(w)),),
-        'cage': (about(Rh, Rz(-w)),),
+        'ring': (about(Rh, Rz(w / 4)),),
+        'cage': (about(Rh, Rz(-w / 4)),),
         'crystal': (about(Rh, Rz(-w)), R3 @ V((0, 0, 0.06 * sin(2 * w)))),
     }
     scales = {'crystal': 1 + 0.07 * sin(2 * w)}
