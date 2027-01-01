@@ -416,7 +416,9 @@ def attack(f):
     }
     scales = {}
     for s, sfx in ((1, '.L'), (-1, '.R')):
-        lag = 0.0 if s > 0 else 3.0
+        # the right blade follows three frames late; the delay runs out over the last frames (17-24), so that the
+        # right arm too is exactly back in the rest pose at the end
+        lag = 0.0 if s > 0 else 3.0 * (1 - ss(17, ATTACK_FRAMES, f))
         up = c([(6, -128, 's'), (10, -58, 'i'), (13, -34, 'o')], lag)
         side = c([(6, 24, 's'), (10, -30, 'i'), (13, -36, 'o')], lag)
         fk['shoulder' + sfx] = (Ry(d(up * 0.3)),)
@@ -476,29 +478,30 @@ K.bake_atlas, K.use_atlas = bake_atlas, use_atlas
 IDLE_FRAMES = 48
 
 def idle(f):
-    """Standing loop from and to the rest pose: the weight shifts from foot to foot, the chest breathes, the big
-    head turns left and right and nods, the right arm sways, and once per loop the left forearm is lifted half way, the hand
-    closes and its psi-blade flares and flickers before it is lowered again (frames 8-38). Feet planted."""
+    """Standing loop from and to the rest pose, both blades low at the sides all the way: the weight shifts from
+    foot to foot, the chest breathes, the big head turns left and right and nods, the hanging arms sway, the blades
+    pulse faintly, and once per loop the left wrist turns its blade a little outward and back (frames 10-34).
+    Feet planted."""
     w = 2 * pi * f / IDLE_FRAMES
     d = radians
     sway, breath = sin(w), 0.5 - 0.5 * cos(2 * w)
-    flex = curve([(0, 0, 's'), (8, 0, 's'), (17, 1, 'o'), (28, 1, 's'), (38, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    turn = curve([(0, 0, 's'), (10, 0, 's'), (18, 1, 's'), (26, 1, 's'), (34, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
     fk = {
-        'pelvis': (Rx(d(-3.0) * sway), (0, 0.05 * sway, -0.04 * breath)),
-        'spine': (Rx(d(1.5) * sway) @ Rz(d(4.0) * sway),),
-        'chest': (Rx(d(1.5) * sway) @ Rz(d(5.0) * sway) @ Ry(d(-3.0) * breath),),
+        'pelvis': (Rx(d(-4.0) * sway), (0, 0.065 * sway, -0.045 * breath)),
+        'spine': (Rx(d(2.0) * sway) @ Rz(d(4.0) * sway),),
+        'chest': (Rx(d(2.0) * sway) @ Rz(d(5.0) * sway) @ Ry(d(-3.0) * breath),),
         'neck': (Rz(d(7.0) * osc(w, 0.3)),),
         'head': (Rz(d(13.0) * osc(w, 0.5)) @ Ry(d(5.0) * sin(2 * w)),),
     }
     scales = {}
     for s, sfx in ((1, '.L'), (-1, '.R')):
-        up = flex if s > 0 else 0.0
-        fk['shoulder' + sfx] = (Ry(d(-12) * up - d(3.0) * breath),)
-        fk['uarm' + sfx] = (Ry(d(-12) * up + d(5.0) * osc(w, 0.9 + 0.6 * s)),)
-        fk['farm' + sfx] = (Ry(d(-52) * up + d(7.0) * osc(w, 1.6 + 0.6 * s)),)
-        fk['hand' + sfx] = (Ry(d(-8) * up),)
-        fk['fingers' + sfx] = (Rx(s * d(45 * up + 12 * breath)),)
-        scales['blade' + sfx] = 1 + 0.30 * up * (0.75 + 0.25 * sin(6 * w)) + 0.06 * breath
+        tn = turn if s > 0 else 0.0
+        fk['shoulder' + sfx] = (Ry(-d(3.0) * breath),)
+        fk['uarm' + sfx] = (Ry(d(5.0) * osc(w, 0.9 + 0.6 * s)) @ Rx(-s * d(4.0) * breath - d(5.0) * tn),)
+        fk['farm' + sfx] = (Rz(d(16) * tn) @ Ry(d(7.0) * osc(w, 1.6 + 0.6 * s) - d(6) * tn),)
+        fk['hand' + sfx] = (Ry(d(-6) * tn),)
+        fk['fingers' + sfx] = (Rx(s * d(20 * tn + 12 * breath)),)
+        scales['blade' + sfx] = 1 + 0.08 * breath + 0.06 * tn
     return fk, planted, scales
 
 UNIT = dict(

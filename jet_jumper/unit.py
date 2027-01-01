@@ -511,25 +511,26 @@ unitkit.bloom = cyan_bloom
 IDLE_FRAMES = 48
 
 def idle(f):
-    """Standing loop from and to the rest pose: the weight shifts onto the left leg and back over the right, the
-    chest breathes, the head looks left and then right, the thruster pods and antennae flex, and once per loop the
-    left pistol is raised muzzle up beside the shoulder, looked at and lowered again (frames 8-32). The feet stay planted."""
+    """Standing loop from and to the rest pose, pistols low at the hips all the way: the weight shifts onto the left
+    leg and back over the right, the chest breathes, the head looks left and then right, the thruster pods and
+    antennae flex, the hanging arms sway a little, and once per loop the left wrist turns the pistol a few degrees
+    out and back (frames 10-30) without lifting it. The feet stay planted."""
     w = 2 * pi * f / IDLE_FRAMES
     sway, breath = sin(w), 0.5 - 0.5 * cos(2 * w)
     look = curve([(0, 0, 's'), (13, 1, 's'), (23, 1, 's'), (34, -0.8, 's'), (40, -0.8, 's'), (IDLE_FRAMES, 0, 's')], f)
-    lift = curve([(0, 0, 's'), (8, 0, 's'), (15, 1, 'o'), (24, 1, 's'), (32, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
+    turn = curve([(0, 0, 's'), (10, 0, 's'), (17, 1, 's'), (23, 1, 's'), (30, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
     fk = {
-        'pelvis': (Rx(d(-3.0) * sway), (0, 0.06 * sway, -0.045 * breath)),
-        'waist': (Rx(d(2.0) * sway) @ Rz(d(5.0) * look),),
-        'chest': (Rx(d(2.0) * sway) @ Rz(d(7.0) * look) @ Ry(d(-3.0) * breath),),
-        'head': (Rz(d(24.0) * look) @ Ry(d(7.0) * lift),),
+        'pelvis': (Rx(d(-4.0) * sway) @ Rz(d(3.0) * look), (0, 0.075 * sway, -0.05 * breath)),
+        'waist': (Rx(d(2.5) * sway) @ Rz(d(5.0) * look),),
+        'chest': (Rx(d(2.5) * sway) @ Rz(d(7.0) * look) @ Ry(d(-3.0) * breath),),
+        'head': (Rz(d(24.0) * look) @ Ry(d(4.0) * turn),),
     }
     for s, sfx in ((1, '.L'), (-1, '.R')):
-        up = lift if s > 0 else 0.0
-        fk['pauld' + sfx] = (Ry(d(-10) * up + d(2.0) * osc(w, 0.8)),)
-        fk['uarm' + sfx] = (Ry(d(-8) * up + d(5.0) * osc(w, 0.8 + 0.5 * s)),)
-        fk['farm' + sfx] = (Ry(d(-118) * up + d(7.0) * osc(w, 1.5 + 0.5 * s)),)
-        fk['hand' + sfx] = (Ry(d(-12) * up * sin(2 * pi * (f - 8) / 12)),)
+        tn = turn if s > 0 else 0.0
+        fk['pauld' + sfx] = (Ry(d(2.0) * osc(w, 0.8)) @ Rx(d(-3.0) * s * breath),)
+        fk['uarm' + sfx] = (Ry(d(5.0) * osc(w, 0.8 + 0.5 * s)) @ Rx(d(-3.0) * s * breath - d(4.0) * tn),)
+        fk['farm' + sfx] = (Ry(d(7.0) * osc(w, 1.5 + 0.5 * s) - d(10) * tn),)
+        fk['hand' + sfx] = (Rz(d(22) * tn) @ Ry(d(-6) * tn),)
         fk['pistol' + sfx] = (Ry(0.0), (0, 0, 0))
         fk['pod' + sfx] = (Ry(d(7.0) * osc(2 * w, 0.7)) @ Rx(d(5.0) * s * breath),)
         fk['ant' + sfx] = (Ry(d(12) * osc(2 * w, 1.3 + 0.5 * s)),)

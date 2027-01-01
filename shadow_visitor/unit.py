@@ -422,6 +422,7 @@ def idle(f):
     w = 2 * pi * f / IDLE_FRAMES
     d = radians
     br = 0.5 - 0.5 * cos(2 * w)
+    lag = ss(0, 14, f) * (1 - ss(IDLE_FRAMES - 14, IDLE_FRAMES, f))
     lift = curve([(0, 0, 's'), (14, 0, 's'), (22, 1, 's'), (28, 0.9, 's'), (36, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
     fk = {
         'pelvis': (Rz(d(5.0) * sin(w)) @ Rx(d(-3.0) * sin(w)), (-0.02 * br, 0.06 * sin(w), -0.07 * br)),
@@ -429,9 +430,11 @@ def idle(f):
         'chest': (Rz(d(4.0) * osc(w, 0.8)) @ Ry(d(-6.0) * br) @ Rx(d(3.0) * sin(w)),),
         'neck': (Rz(d(10.0) * osc(w, 1.0)) @ Ry(d(3.0) * br),),
         'head': (Rz(d(14.0) * osc(w, 1.3)) @ Ry(d(-4.0) * br + d(5.0) * lift),),
-        'cape1': (Ry(d(3.0) * osc(2 * w, 0.6)) @ Rx(d(6.0) * osc(w, 0.9)),),
-        'cape2': (Ry(d(4.0) * osc(2 * w, 1.5)) @ Rx(d(8.0) * osc(w, 1.7)),),
-        'cape3': (Ry(d(5.0) * osc(2 * w, 2.4)) @ Rx(d(10.0) * osc(w, 2.5)),),
+        # the cape's wave lags from segment to segment; the lag builds up and runs out (lag = 0 at both ends), so each
+        # segment swings evenly to both sides of its rest place and the loop closes exactly
+        'cape1': (Ry(d(3.0) * sin(2 * w - 0.5 * lag)) @ Rx(d(6.0) * sin(w - 0.5 * lag)),),
+        'cape2': (Ry(d(4.0) * sin(2 * w - 1.1 * lag)) @ Rx(d(8.0) * sin(w - 1.0 * lag)),),
+        'cape3': (Ry(d(5.0) * sin(2 * w - 1.7 * lag)) @ Rx(d(10.0) * sin(w - 1.5 * lag)),),
         'shoulder.L': (Ry(d(-4.0) * br),),
         'uarm.L': (Ry(d(6.0) * osc(w, 1.8)) @ Rx(d(-4.0) * br),),
         'farm.L': (Ry(d(-10.0) * br + d(5.0) * osc(w, 2.4)),),

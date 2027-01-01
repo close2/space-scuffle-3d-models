@@ -528,22 +528,24 @@ def walk(f):
 IDLE_FRAMES = 48
 
 def idle(f):
-    """Standing guard, from and to the rest pose: the weight shifts onto one leg and back while the chest breathes
-    twice, the head scans to one side and then to the other, and the rifle, still in both hands, dips and lifts its
-    muzzle. One small gesture: the head tilts as it checks the scope side (frames 26-40). The feet stay planted."""
+    """Standing guard, from and to the rest pose, the rifle low in both hands all the way: the weight shifts onto one
+    leg and over to the other with a dip of the hips, the trunk turns with it so that the long rifle sweeps slowly
+    to one side and then the other, its muzzle sinking at each end of the sweep; the head looks ahead of the turn.
+    One small gesture: the head tilts as it checks the scope side (frames 26-40). The feet stay planted."""
     d = radians
     w = 2 * pi * f / IDLE_FRAMES
-    br = 0.5 - 0.5 * cos(2 * w)
+    sw, br = sin(w), 0.5 - 0.5 * cos(2 * w)
+    lag = ss(0, 12, f) * (1 - ss(IDLE_FRAMES - 12, IDLE_FRAMES, f))     # the lags build up and run out: exact rest pose at both ends
     tilt = curve([(0, 0, 's'), (26, 0, 's'), (31, 1, 's'), (35, 1, 's'), (40, 0, 's'), (IDLE_FRAMES, 0, 's')], f)
     fk = {
-        'pelvis': (Rz(d(5) * sin(w)) @ Rx(d(3) * sin(w)), (0, 0.055 * sin(w), -0.03 * br - 0.02 * (0.5 - 0.5 * cos(w)))),
-        'waist': (Rx(-d(3) * sin(w)) @ Ry(-d(2) * br),),
-        'chest': (Rz(d(5) * osc(w, 0.6)) @ Ry(-d(3.5) * br),),
-        'head': (Rz(d(24) * osc(w, 0.5)) @ Rx(d(9) * tilt) @ Ry(d(3) * br),),
+        'pelvis': (Rz(d(5) * sw) @ Rx(d(4) * sw), (0, 0.085 * sw, -0.06 * br)),
+        'waist': (Rz(d(5) * sin(w - 0.3 * lag)) @ Rx(-d(4) * sw) @ Ry(-d(2) * br),),
+        'chest': (Rz(d(7) * sin(w - 0.6 * lag)) @ Ry(-d(3.5) * br),),
+        'head': (Rz(d(16) * sin(w + 0.5 * lag)) @ Rx(d(9) * tilt) @ Ry(d(3) * br),),
     }
     Mc = body(fk)
     p = Mc @ R0
-    G = T4(p) @ Rz(d(4) * osc(w, 1.1)) @ Ry(d(7) * osc(w, 0.9) + d(2) * br) @ T4(-p) @ Mc
+    G = T4(p) @ Rz(d(7) * sin(w - 1.0 * lag)) @ Ry(d(7) * br) @ T4(-p) @ Mc
     hold(fk, G)
     fk['barrel'] = (Ry(0.0),)
     return fk, planted, {}

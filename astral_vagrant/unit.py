@@ -546,19 +546,20 @@ def legs():
     return [dict(bones=tuple(n + sfx for n in ('thigh', 'shin', 'foot')), pole=(1, 0, 0), ph=ph, lift=0.17, s=s, droop=22)
             for s, sfx, ph in ((1, '.L', 0.0), (-1, '.R', 0.5))]
 
-def halo_pose(fk, w, flare=0.0):
-    """The halo floats: it bobs, the crescents breathe out and in, the shards drift. flare pushes everything outward."""
-    fk['halo'] = (hturn(Rx(d(1.5) * sin(w))), (0, 0, 0.022 * sin(2 * w + 0.6)))
+def halo_pose(fk, w, flare=0.0, k=1.0):
+    """The halo floats: it bobs, the crescents breathe out and in, the shards drift. flare pushes everything outward.
+    k scales the floating (not the flare): 0 leaves every part in its rest place."""
+    fk['halo'] = (hturn(Rx(d(1.5) * k * sin(w))), (0, 0, 0.022 * k * sin(2 * w + 0.6)))
     for s, sfx in ((1, '.L'), (-1, '.R')):
         for i, (name, a0, a1, _) in enumerate(HALO):
             am = d((a0 + a1) / 2)
             out = HQ @ V((0, s * sin(am), cos(am)))
-            fk[name + sfx] = (hturn(Rx(s * d(3.0) * sin(w + i * 1.6) + s * d(10) * flare * (1 if i else -1))),
-                              out * (0.016 * sin(2 * w + i * 2.1 + s) + 0.16 * flare))
+            fk[name + sfx] = (hturn(Rx(s * d(3.0) * k * sin(w + i * 1.6) + s * d(10) * flare * (1 if i else -1))),
+                              out * (0.016 * k * sin(2 * w + i * 2.1 + s) + 0.16 * flare))
         am = d(SHARDS[1][1])
-        fk['shardS' + sfx] = (hturn(Rx(s * d(8) * sin(w + 1.0))),
-                              HQ @ V((0, s * sin(am), cos(am))) * (0.02 * sin(2 * w + 2.5 + s) + 0.22 * flare))
-    fk['shardT'] = (hturn(Rx(d(6) * sin(w))), HQ @ V((0, 0, 1)) * (0.025 * sin(2 * w + 1.4) + 0.22 * flare))
+        fk['shardS' + sfx] = (hturn(Rx(s * d(8) * k * sin(w + 1.0))),
+                              HQ @ V((0, s * sin(am), cos(am))) * (0.02 * k * sin(2 * w + 2.5 + s) + 0.22 * flare))
+    fk['shardT'] = (hturn(Rx(d(6) * k * sin(w))), HQ @ V((0, 0, 1)) * (0.025 * k * sin(2 * w + 1.4) + 0.22 * flare))
 
 def walk(f):
     phi = (f % NFRAMES) / NFRAMES
@@ -661,7 +662,9 @@ def attack(f):
     fk['hand.L'] = (Ry(d(c([(7, -30, 's'), (9.5, -34, 's'), (12, 0, 'i')]))),)
     fk['fingers.L'] = (Ry(d(c([(7, -18, 's'), (9.5, -20, 's'), (12, 10, 'i'), (15, 6, 's')]))),)
     flare = c([(5, 0.0, 's'), (10, 1.0, 'i'), (12.5, -0.25, 'o'), (16, 0.05, 's')])
-    halo_pose(fk, 2 * pi * f / ATTACK_FRAMES, flare)
+    # the halo's floating fades in over the first four frames and out over the last four: the clip starts and ends
+    # with every crescent and shard exactly in its rest place, as Idle does
+    halo_pose(fk, 2 * pi * f / ATTACK_FRAMES, flare, ss(0, 4, f) * (1 - ss(ATTACK_FRAMES - 4, ATTACK_FRAMES, f)))
     scales = {'blade': 1 + c([(6.5, 0.0, 's'), (10.5, 0.42, 'i'), (12, -0.12, 'o'), (15, 0.0, 's')])}
     return fk, planted, scales
 
