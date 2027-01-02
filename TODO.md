@@ -386,3 +386,7 @@ Candidates so far: `twin_soul_avatar` (light body and two faces, two passes plus
   of the mech's missile pods and the rim of the saucer's engine pod; the saucer's centre disc underneath is flat
   violet; the mech's `stills` run ends with `KeyError "tube.L"` in the HighImpact effect after the stills are
   written (mode geometry is left out of stills runs).
+- U12, done: kit heap on `blighted_bloater` (bone `soil`, seed 9), `mortar_stag` (seed 1), `necro_mortar` (seed 3),
+  `abomination_behemoth` (`soil`, seed 12, `rx` 1.46, `ry` 1.58). Leftovers: the abomination's skull lies at the
+  heap's front foot and its rear iron plate and far shoulder plate stand out (artwork: spine and tusks only); the
+  bloater's heap is slightly smaller in x. Fast previews take over two minutes per clip; a one-frame probe is quicker.
