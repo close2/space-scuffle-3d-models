@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 from unitkit import *
 import unitkit
 from math import acos, atan2, exp
+import random
 
 d = radians
 I4 = Matrix.Identity(4)
@@ -22,8 +23,11 @@ MATS = [
     dict(name='Sac', rough=0.30, coat=0.7),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.3, coat=0.5, tile=0.35),
     dict(name='Plate', rough=0.34, coat=0.6),
+    # hidden in every paint view (the new balloon under the husk, the husk's inner skin): inside_texels writes their texels
+    dict(name='Core', rough=0.28, coat=0.8, emit=0.12, paint=False),
+    dict(name='Lining', rough=0.35, coat=0.6, emit=0.10, paint=False),
 ]
-CHITIN, EYE, GLOW, WING, SAC, HORN, PLATE = range(7)
+CHITIN, EYE, GLOW, WING, SAC, HORN, PLATE, CORM, LINM = range(9)
 
 AMB = L(1.0, 0.68, 0.16); AMB_L = L(1.0, 0.88, 0.46); AMB_D = L(0.92, 0.46, 0.08); UNDER = L(0.90, 0.50, 0.12)
 VEIN_G = L(0.56, 0.78, 0.24); VEIN_D = L(0.36, 0.50, 0.14)
@@ -185,7 +189,7 @@ def build_husk(b):
             for i in range(NA):
                 for j in range(NT):
                     q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
-                    b.face([grid[a] for a in q], [(a[0] / NA * 5, a[1] / NT * 3) for a in q], SAC,
+                    b.face([grid[a] for a in q], [(a[0] / NA * 5, a[1] / NT * 3) for a in q], LINM if inner else SAC,
                            [(a[1] / NT * pi * RZ, a[0] / NA * (PS1 - PS0) * RX) for a in q])
         # brown creepers over the flank
         for path in (((70, -20), (95, -6), (120, 4), (140, 22)), ((75, -24), (100, -30), (128, -22), (150, -4)),
@@ -214,29 +218,69 @@ def build_husk(b):
                                mat=SAC, up=on_dir(run[len(run) // 2])[1], capk=0.3)
                     run = []
 
+# ------------------------------------------------------------------ the new balloon under the husk
+CP0, CP1 = d(3), d(177)
+DS0, DS1, DSN = d(26), d(112), 8       # the row of back scales on the new balloon: from, to (phi), how many
+DSW = 0.50                             # its half width in th (radians)
+
+def core_k(phi):
+    return 0.87 + 0.13 * ss(d(108), d(128), phi)       # full size under the thorax plates
+
+def core_groove(phi, th):
+    """Radius factor of the new balloon: sacs that bulge between deep creases, and along the back a row of scales
+    that overlap toward the rear."""
+    dn, edge, _ = cell(udir(phi, th))
+    g = 0.93 - 0.15 * (1 - ss(0.0, 0.16, edge)) + 0.09 * sqrt(max(0.0, 1 - min(dn, 1.0) ** 2))
+    band = ss(DSW, DSW - 0.12, abs(th - pi / 2)) * ss(DS0, DS0 + d(3), phi) * ss(DS1, DS1 - d(3), phi)
+    f = ((phi - DS0) / (DS1 - DS0) * DSN) % 1.0
+    return g * (1 - band) + band * (0.975 + 0.045 * (1 - f) ** 0.8)
+
+def core_pt(u, lift=0.0):
+    """Point of the new balloon in the unit direction u."""
+    phi, th = acos(max(-1, min(1, -u.x))), atan2(u.z, -u.y)
+    k = core_k(phi)
+    g = core_groove(phi, th) * k
+    return C + V((-RX * cos(phi) * k, -RY * sin(phi) * cos(th) * g, RZ * sin(phi) * sin(th) * g)) + u * lift
+
+def junctions():
+    """Directions where three sacs meet, on the flanks and the back under the husk: the pustules sit there."""
+    rng, out = random.Random(4), []
+    for _ in range(5000):
+        v = V((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.45, 1))).normalized()
+        phi = acos(max(-1, min(1, -v.x)))
+        if not (d(30) < phi < d(108)) or abs(atan2(v.z, -v.y) - pi / 2) < DSW + 0.1:
+            continue
+        ds = sorted(acos(max(-1.0, min(1.0, v.dot(c)))) / r for c, r in CELLS)
+        if ds[2] - ds[0] < 0.035 and all(v.angle(o) > 0.42 for o in out):
+            out.append(v)
+    return out
+PUST = junctions()
+
 def build_core(b):
-    """What stays after the hatch: the new balloon (amber sacs in a dark web) and, in front, the thorax."""
-    P0, P1 = d(3), d(177)
-    m = 72      # dense enough for the vertex-coloured web, which no paint view reaches
-    phis = [P0 + (P1 - P0) * i / (m - 1) for i in range(m)]
-    kf = lambda phi: 0.87 + 0.13 * ss(d(108), d(128), phi)       # full size under the thorax plates
+    """What stays after the hatch: the new balloon and, in front, the thorax. Under the husk no paint view sees it:
+    there it has the material Core, which inside_texels paints (amber sacs in a dark web with green veins, a row of
+    teal scales down the back); glowing pustules sit where three sacs meet."""
+    m = 56
+    phis = [CP0 + (CP1 - CP0) * i / (m - 1) for i in range(m)]
 
     def col(t, th, co):
-        phi = P0 + (P1 - P0) * t
+        phi = CP0 + (CP1 - CP0) * t
         u = udir(phi, th)
         dn, edge, idx = cell(u)
-        # no paint view sees the new balloon: its colours follow the painted husk (deep amber, dark green web)
         c = mix(CORE_D, CORE, ss(0.0, 0.25, edge))
         c = mix(c, CORE_L, 0.45 * ss(0.8, 0.1, dn) * ss(-0.5, 0.5, u.z))
-        fine = abs(sin(11 * co.x + 2.2 * sin(7 * co.z + 3 * co.y))) * abs(sin(10 * co.z + 2.0 * sin(8 * co.x)))
-        c = mix(c, mix(CORE_D, VEIN_D, 0.5), 0.6 * ss(0.10, 0.02, fine) * ss(0.03, 0.12, edge))
-        c = mix(c, CORE_D, 0.6 * ss(-0.5, -0.95, u.z))
         c = mix(mix(VEIN_D, WEB, 0.35), c, ss(0.015, 0.075, edge))
         thx = mix(THX, mix(HB, PUR, 0.4), ss(-0.6, 0.6, u.z))
         thx = mix(thx, WEB, 0.5 * sin(phi * 30) ** 2)
         return mix(c, thx, ss(d(112), d(124), phi))
-    b.tube([C + V((-RX * cos(p) * kf(p), 0, 0)) for p in phis], [(RY * sin(p) * kf(p), RZ * sin(p) * kf(p)) for p in phis],
-           'body', col, n=44, up=Z, mat=SAC, capk=0.5, mod=lambda t, th: groove(P0 + (P1 - P0) * t, th))
+    b.tube([C + V((-RX * cos(p) * core_k(p), 0, 0)) for p in phis], [(RY * sin(p) * core_k(p), RZ * sin(p) * core_k(p)) for p in phis],
+           'body', col, n=40, up=Z, capk=0.5, mod=lambda t, th: core_groove(CP0 + (CP1 - CP0) * t, th),
+           mat=lambda t, th: CORM if d(18) < CP0 + (CP1 - CP0) * t < PS1 - d(3) else SAC)
+    for i, u in enumerate(PUST):
+        r = 0.060 + 0.022 * (i % 3)
+        b.blob(core_pt(u, -0.3 * r), u.orthogonal().normalized() * r, r, r * 0.8, 'body',
+               (lambda u: lambda t, th, co: mix(L(0.26, 0.62, 0.10), L(0.82, 1.0, 0.45), ss(-0.2, 0.9, (co - core_pt(u)).normalized().dot(V((0.2, -0.3, 0.9))))))(u),
+               up=u, n=7, k=5, mat=GLOW)
     # the light inside, under the seam
     ph = [PS0 + d(4) + (PS1 - PS0 - d(8)) * i / 15 for i in range(16)]
     b.tube([surf(p, d(90), -0.05)[0] for p in ph], [(0.10, 0.035)] * 16, 'glow', L(0.80, 1.0, 0.35), n=8, up=Z,
@@ -558,6 +602,210 @@ def green_bloom(path):
     Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
 
 unitkit.bloom = green_bloom
+
+# TEXELS: what follows paints the hidden inside
+import numpy as np
+_CN = np.array([tuple(c) for c, r in CELLS], np.float32)
+_CR = np.array([r for c, r in CELLS], np.float32)
+
+def _sacs(U):
+    """For unit directions U (n, 3): (distance to the nearest lobe centre / its radius, distance to the vein in radians,
+    index of the lobe, margin to the third nearest: small where three lobes meet)."""
+    D = np.arccos(np.clip(U @ _CN.T, -1, 1)) / _CR[None, :]
+    o = np.argsort(D, axis=1)[:, :3]
+    d0, d1, d2 = (np.take_along_axis(D, o[:, k:k + 1], 1)[:, 0] for k in range(3))
+    return d0, (d1 - d0) * _CR[o[:, 0]] * 0.5, o[:, 0], d2 - d0
+
+def _dirs(Pt, core):
+    """(phi, th, unit direction) of rest-pose points on the new balloon (core) or on the husk."""
+    x = (Pt[:, 0] - C.x) / RX
+    if core:
+        ph = np.linspace(0.0, pi, 400)
+        phi = np.interp(x, np.array([-cos(p) * core_k(p) for p in ph]), ph)
+    else:
+        phi = np.arccos(np.clip(-x, -1, 1))
+    th = np.arctan2((Pt[:, 2] - C.z) / RZ, -(Pt[:, 1] - C.y) / RY)
+    return phi, th, np.stack([-np.cos(phi), -np.sin(phi) * np.cos(th), np.sin(phi) * np.sin(th)], 1)
+
+def core_rgb(Pt, N):
+    """The new balloon: every sac deep amber below and golden above with a darker yolk, fine veins, bubbles and a wet
+    highlight; between them a dark brown web with a bright green vein in each crease and a green seep where three
+    meet; down the back teal scales with orange rims; dark toward the belly; the thorax colours in front."""
+    phi, th, U = _dirs(Pt, True)
+    dn, edge, idx, tri = _sacs(U)
+    tint = ((idx * 0.618) % 1.0)[:, None]
+    c = _lerp(_fill(Pt, L(0.50, 0.19, 0.04)), L(0.93, 0.52, 0.10), _sm(0.0, 0.22, edge))
+    c = _lerp(c, L(1.0, 0.76, 0.26), 0.7 * _sm(0.95, 0.15, dn) * _sm(-0.5, 0.6, N[:, 2]))
+    c = c * (0.86 + 0.28 * tint)
+    yolk = _sm(0.55, 0.15, np.hypot(dn, 0.0)) * _sm(-0.1, 0.35, _noise(Pt, 81, 4.0))
+    c = _lerp(c, L(0.66, 0.26, 0.05), 0.55 * yolk)
+    c = _lerp(c, L(0.42, 0.30, 0.10), 0.5 * _veins(Pt, 82, 7.0, 0.028) * _sm(0.03, 0.12, edge))
+    n = _noise(Pt, 85, 27.0)
+    c = _lerp(c, L(0.55, 0.22, 0.05), 0.4 * _sm(0.27, 0.33, n) * (1 - _sm(0.35, 0.42, n)))
+    c = _lerp(c, L(1.0, 0.86, 0.48), 0.4 * _sm(0.35, 0.44, n))
+    c = _lerp(c, L(1.0, 0.95, 0.72), 0.75 * _sm(0.86, 0.985, np.einsum('ij,j->i', N, np.array((0.30, -0.45, 0.84), np.float32))))
+    web = _lerp(_fill(Pt, L(0.13, 0.08, 0.05)), L(0.34, 0.22, 0.12), _sm(-0.2, 0.4, _noise(Pt, 83, 8.0)))
+    c = _lerp(c, web, _sm(0.070, 0.028, edge))
+    c = _lerp(c, VEIN_G, 0.9 * _sm(0.020, 0.008, edge))
+    c = _lerp(c, L(0.70, 1.0, 0.35), 0.8 * _sm(0.10, 0.03, tri) * _sm(0.06, 0.02, edge))
+    c = c * (0.50 + 0.50 * _sm(-0.95, 0.05, U[:, 2]))[:, None]
+    band = _sm(DSW, DSW - 0.12, np.abs(th - pi / 2)) * _sm(DS0, DS0 + d(3), phi) * _sm(DS1, DS1 - d(3), phi)
+    f = ((phi - DS0) / (DS1 - DS0) * DSN) % 1.0
+    sc = _lerp(_fill(Pt, PUR), PTEAL, _sm(-0.2, 0.3, _noise(Pt, 84, 3.0)))
+    sc = _lerp(sc, PDARK, 0.5 * _sm(0.0, 0.5, np.sin(9 * (th - pi / 2)) ** 2 * f))
+    sc = _lerp(sc, L(0.62, 0.86, 0.72), 0.35 * _sm(0.2, 0.9, N[:, 2]) * _sm(0.7, 0.3, f))
+    sc = _lerp(sc, RIM, 0.9 * _sm(0.20, 0.05, f))
+    sc = _lerp(sc, RIM_L, 0.6 * _sm(0.08, 0.02, f))
+    sc = _lerp(sc, L(0.03, 0.03, 0.03), 0.9 * _sm(0.88, 0.98, f))
+    sc = _lerp(sc, RIM, 0.8 * _sm(0.75, 0.45, band))
+    c = _lerp(c, sc, _sm(0.30, 0.50, band))
+    thx = _lerp(_fill(Pt, THX), mix(HB, PUR, 0.4), _sm(-0.6, 0.6, U[:, 2]))
+    thx = _lerp(thx, WEB, 0.5 * np.sin(phi * 30) ** 2)
+    return np.ones(len(Pt), bool), _lerp(c, thx, _sm(d(112), d(124), phi))
+
+def lining_rgb(Pt, N):
+    """The inner skin of the two husk halves: wet amber-brown hollows, one behind each lobe, the green veins showing
+    through, dark blotches, pale slime strands hanging from the seam, a green-gold glow along the torn seam, dry rims."""
+    phi, th, U = _dirs(Pt, False)
+    dn, edge, idx, tri = _sacs(U)
+    c = _lerp(_fill(Pt, L(0.34, 0.15, 0.05)), L(0.74, 0.44, 0.13), _sm(0.0, 0.20, edge))
+    c = _lerp(c, L(0.50, 0.20, 0.06), 0.55 * _sm(0.75, 0.15, dn))                       # each hollow is deepest in its middle
+    c = _lerp(c, L(0.90, 0.62, 0.22), 0.5 * _sm(0.45, 0.9, dn) * _sm(0.04, 0.12, edge) * _sm(-0.3, 0.5, np.sin(th)))
+    c = _lerp(c, L(0.24, 0.10, 0.05), 0.5 * _sm(0.10, 0.42, _noise(Pt, 91, 3.0)))
+    c = _lerp(c, L(0.22, 0.30, 0.08), _sm(0.045, 0.020, edge))
+    c = _lerp(c, VEIN_G, 0.85 * _sm(0.018, 0.006, edge))
+    Q = Pt * np.array((1.0, 0.35, 0.35), np.float32)
+    strand = np.exp(-(_noise(Q, 92, 9.0) / 0.05) ** 2) * _sm(-0.2, 0.3, _noise(Pt, 93, 2.0))
+    c = _lerp(c, L(0.96, 0.86, 0.52), 0.55 * strand)
+    c = _lerp(c, L(0.98, 0.90, 0.60), 0.45 * np.exp(-(_noise(Pt, 94, 18.0) / 0.07) ** 2) * _sm(0.1, 0.5, _noise(Pt, 95, 4.0)))
+    top = np.abs(th - pi / 2)
+    c = _lerp(c, L(0.62, 0.92, 0.24), 0.65 * _sm(0.42, 0.04, top) * (0.55 + 0.45 * np.sin(phi * 23 + 3 * _noise(Pt, 96, 5.0)) ** 2))
+    c = _lerp(c, HUSK_L, 0.6 * np.maximum(_sm(PS0 + d(9), PS0, phi), _sm(PS1 - d(8), PS1, phi)))
+    return np.ones(len(Pt), bool), c
+
+INSIDE = {CORM: core_rgb, LINM: lining_rgb}
+
+# ------------------------------------------------------------------ the inside, painted per texel into the atlas
+# The game keeps of a material only the atlas colour and one emission strength, so the hollows, veins and wet
+# highlights of the parts the Hatch clip bares are written into the atlas here (as brood_lord_cocoon does).
+import numpy as np
+import unitkit
+
+def _noise(P, seed, freq):
+    """Smooth 3D value noise, about -0.7..0.7, at the points P (n, 3)."""
+    G = np.random.RandomState(seed).uniform(-1, 1, (32, 32, 32)).astype(np.float32)
+    Q = P * freq + 100.0
+    i = np.floor(Q).astype(int)
+    f = Q - i
+    f = f * f * (3 - 2 * f)
+    out = np.zeros(len(P), np.float32)
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                out += w * G[(i[:, 0] + dx) % 32, (i[:, 1] + dy) % 32, (i[:, 2] + dz) % 32]
+    return out
+
+def _sm(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+def _lerp(a, b, f):
+    return a + (np.array(b, np.float32) - a) * np.asarray(f, np.float32)[:, None]
+
+def _fill(P, c):
+    return np.tile(np.array(c, np.float32), (len(P), 1))
+
+def _veins(P, seed, freq, width, warp=0.05):
+    """A net of thin lines (0..1): the zero crossings of a warped noise."""
+    w = np.stack([_noise(P, seed + 1 + k, freq * 1.3) for k in range(3)], 1) * warp
+    return np.exp(-(_noise(P + w, seed, freq) / width) ** 2)
+
+def _polyline(P, pts):
+    """(distance, index along the polyline as a float, nearest point) of the points P to the polyline pts."""
+    best = np.full(len(P), 1e9, np.float32); idx = np.zeros(len(P), np.float32); near = np.zeros((len(P), 3), np.float32)
+    A = np.array([tuple(p) for p in pts], np.float32)
+    for i in range(len(A) - 1):
+        a, d = A[i], A[i + 1] - A[i]
+        u = np.clip(((P - a) @ d) / max(float(d @ d), 1e-9), 0, 1)
+        q = a + u[:, None] * d
+        dist = np.linalg.norm(P - q, axis=1)
+        m = dist < best
+        best[m] = dist[m]; idx[m] = i + u[m]; near[m] = q[m]
+    return best, idx, near
+
+def inside_texels(ob, R=2048):
+    """Repaints the atlas texels of the INSIDE materials from their rest position and normal: INSIDE[material] is
+    fn(P, N) -> (mask, linear colours)."""
+    from PIL import Image
+    me = ob.data
+    me.calc_loop_triangles()
+    T = len(me.loop_triangles)
+    tl = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('loops', tl); tl = tl.reshape(T, 3)
+    tv = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('vertices', tv); tv = tv.reshape(T, 3)
+    tm = np.zeros(T, np.int32); me.loop_triangles.foreach_get('material_index', tm)
+    co = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    ua = np.zeros(len(me.loops) * 2, np.float32); me.uv_layers['Atlas'].data.foreach_get('uv', ua); ua = ua.reshape(-1, 2)
+    cn = np.zeros(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3)
+    pos = np.zeros((R, R, 3), np.float32); nor = np.zeros((R, R, 3), np.float32)
+    mat = np.full((R, R), -1, np.int8)
+    for t in range(T):          # the kit's rasterisation (bake_atlas), so the texels are the same ones
+        p = ua[tl[t]] * R
+        x0, y0 = np.floor(p.min(0)).astype(int) - 1
+        x1, y1 = np.ceil(p.max(0)).astype(int) + 1
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, R - 1), min(y1, R - 1)
+        (a0, a1), (b0, b1), (c0, c1) = p
+        den = (b1 - c1) * (a0 - c0) + (c0 - b0) * (a1 - c1)
+        if abs(den) < 1e-9 or x1 < x0 or y1 < y0:
+            continue
+        X_, Y_ = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((b1 - c1) * (X_ - c0) + (c0 - b0) * (Y_ - c1)) / den
+        w1 = ((c1 - a1) * (X_ - c0) + (a0 - c0) * (Y_ - c1)) / den
+        w2 = 1 - w0 - w1
+        m = (w0 >= -0.3) & (w1 >= -0.3) & (w2 >= -0.3)
+        m &= ((w0 >= 0) & (w1 >= 0) & (w2 >= 0)) | (mat[y0:y1 + 1, x0:x1 + 1] < 0)
+        if not m.any():
+            continue
+        ys, xs = np.nonzero(m)
+        ys += y0; xs += x0
+        W_ = np.stack([w0[m], w1[m], w2[m]], 1)
+        pos[ys, xs] = W_ @ co[tv[t]]
+        nor[ys, xs] = W_ @ cn[tl[t]]
+        mat[ys, xs] = tm[t]
+    nor /= np.maximum(np.linalg.norm(nor, axis=2, keepdims=True), 1e-6)
+    path = os.path.join(unitkit.OUT, 'tex', 'atlas.png')
+    out = ((np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255) ** 2.2)[::-1].copy()
+    n = 0
+    for mi, fn in INSIDE.items():
+        ys, xs = np.nonzero(mat == mi)
+        if not len(ys):
+            continue
+        m, rgb = fn(pos[ys, xs], nor[ys, xs])
+        out[ys[m], xs[m]] = np.clip(rgb[m], 0, 1)
+        n += int(m.sum())
+    filled = mat >= 0
+    for _ in range(8):          # grow the islands into the empty texels around them, as the kit does
+        f = filled.astype(np.float32)
+        acc = np.zeros_like(out); cnt = np.zeros_like(f)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            acc += np.roll(out * f[..., None], (dy, dx), (0, 1)); cnt += np.roll(f, (dy, dx), (0, 1))
+        grow = ~filled & (cnt > 0)
+        out[grow] = acc[grow] / cnt[grow][:, None]
+        filled = filled | grow
+    out[~filled] = 0.2
+    Image.fromarray((np.clip(out, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(path)
+    print('PAINT inside: %d texels' % n, flush=True)
+
+_bake_atlas, _use_atlas = unitkit.bake_atlas, unitkit.use_atlas
+def bake_atlas(ob, R=2048):
+    _bake_atlas(ob, R)
+    inside_texels(ob, R)
+unitkit.bake_atlas = bake_atlas
+def use_atlas(ob):
+    if 'repaint' in ARGS and 'bake' not in ARGS:     # only the inside texels again, without a new projection
+        inside_texels(ob)
+    _use_atlas(ob)
+unitkit.use_atlas = use_atlas
 
 UNIT = dict(
     slug='amber_ferry_cocoon',

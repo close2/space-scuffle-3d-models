@@ -31,8 +31,11 @@ MATS = [
     dict(name='Bark', rough=0.65, coat=0.1),
     dict(name='Chitin', rough=0.24, coat=0.8, emit=0.04),
     dict(name='Moss', rough=0.85, emit=0.04),
+    # the sac and the embryo are hidden in every paint view: inside_texels writes their texels
+    dict(name='Sac', rough=0.30, coat=0.7, emit=0.10, paint=False),
+    dict(name='Embryo', rough=0.30, coat=0.7, emit=0.06, paint=False),
 ]
-SHELL, GLOWSKIN, GLOW, LEAF, BARKM, CHITIN, MOSSM = range(7)
+SHELL, GLOWSKIN, GLOW, LEAF, BARKM, CHITIN, MOSSM, SACM, EMB = range(9)
 
 # ------------------------------------------------------------------ egg layout
 CZ, EH, ER = 1.34, 1.12, 0.86          # centre height, half height, radius scale
@@ -155,39 +158,97 @@ def window(b):
     g = W + (WX * GSPOT[0] + WY * GSPOT[1]) * RW + WN * 0.05
     b.blob(g, WX * 0.07, 0.07, 0.03, 'glow', L(0.80, 1.0, 0.55), up=WN, n=10, k=6, mat=GLOWSKIN)
 
+# ------------------------------------------------------------------ the embryo
+# Hatch turns the core by about 56 degrees, so the embryo's front (heart, claws, back plates) is built that much
+# before the window's azimuth and ends up facing the game camera once the shards have fallen.
+AZH = AZW - radians(58)
+NSEG, SR = 9, 4              # tail segments, rings per segment
+NC = NSEG * SR + 1
+SK = 0.74                    # the sac's radius as a share of the shell's
+SZ0, SZ1 = CZ - 0.04 - 0.78 * EH * cos(pi * 0.5 / 12), CZ - 0.04 + 0.78 * EH * cos(pi * 0.5 / 12)
+BZ0, BH, NB = 1.50, 0.165, 4  # the back plates on the sac's front: lowest edge, height of one, how many
+HZ = 1.26                    # height of the heart
+BR = L(0.42, 0.25, 0.11); BR_D = L(0.17, 0.09, 0.05); BR_L = L(0.70, 0.48, 0.23); TEALS = L(0.13, 0.38, 0.31)
+SEAM = L(1.0, 0.50, 0.10); GEM = L(0.42, 0.95, 0.22); GEM_L = L(0.85, 1.0, 0.55)
+
+def sac_r(z):
+    """Radius of the sac at height z."""
+    return egg_r(min(max(z + 0.04, CZ - EH), CZ + EH)) * SK
+
+def wrap(a):
+    return (a + pi) % (2 * pi) - pi
+
+def sac_relief(az, z):
+    """Relief of the sac as a share of its radius at the azimuth az and height z (floats or arrays): long wet folds,
+    the bulging heart, and above it the embryo's back pressing through as four overlapping plates.
+    Returns (relief, plate share 0..1, position 0..1 up the plate, plate number)."""
+    da = wrap(az - AZH)
+    t = (z - SZ0) / (SZ1 - SZ0)
+    fold = np.sin(7 * az + 3 * np.sin(5 * t)) * np.sin(pi * np.clip(t, 0, 1))
+    w = 1.15 - 0.25 * np.clip((z - BZ0) / (NB * BH), 0, 1)
+    body = np.clip((w - np.abs(da)) / 0.16, 0, 1) * np.clip((z - BZ0) / 0.03, 0, 1) * np.clip((BZ0 + NB * BH - z) / 0.03, 0, 1)
+    f = ((z - BZ0) / BH) % 1.0
+    heart = np.exp(-((da * 0.62) ** 2 + (z - HZ) ** 2) / 0.17 ** 2)
+    rel = 0.032 * fold * (1 - body) + body * (0.035 + 0.075 * (1 - f) ** 0.8 * (1 - 0.5 * (da / w) ** 2)) + 0.11 * heart
+    return rel, body, f, np.floor((z - BZ0) / BH)
+
+def coil_path():
+    """The scorpion's tail: from the nest in front it climbs half a turn round the sac to the back of the crown, arches
+    over the top and ends in the sting bulb above the front. Returns points and radii."""
+    pts, rad = [], []
+    for i in range(NC):
+        u = i / (NC - 1)
+        z = 0.72 + 1.26 * u
+        a = AZH - 0.47 + 2 * pi * 0.575 * u
+        r = 0.20 - 0.075 * u
+        pts.append(P(a, egg_r(z) * 0.93 - r, z)); rad.append(r)
+    a = AZH + pi
+    for r_, z, r in ((0.30, 2.12, 0.12), (0.10, 2.20, 0.115), (-0.08, 2.215, 0.15), (-0.20, 2.17, 0.11)):
+        pts.append(P(a, r_, z)); rad.append(r)
+    return pts, rad
+COIL, COIL_R = coil_path()
+STING = (COIL[-1], P(AZH, 0.44, 1.97))
+SEGMOD = (1.13, 1.10, 1.03, 0.80)                          # three swelling rings and a crease per segment
+
+def claw_paths(s):
+    """Arm and pincer of one claw, folded on the sac beside the heart: (points, radii) of both and the two fingers."""
+    R = lambda z, k=0.77: egg_r(z) * k
+    arm = ([P(AZH + s * 1.18, R(0.94), 0.94), P(AZH + s * 0.90, R(1.00), 1.00), P(AZH + s * 0.66, R(1.08), 1.06)], [0.08, 0.105, 0.085])
+    hand = ([P(AZH + s * 0.68, R(1.04), 1.03), P(AZH + s * 0.62, R(1.16, 0.78), 1.15), P(AZH + s * 0.56, R(1.30, 0.78), 1.30), P(AZH + s * 0.48, R(1.41, 0.78), 1.41)],
+            [(0.08, 0.07), (0.175, 0.125), (0.165, 0.12), (0.075, 0.06)])
+    tip = P(AZH + s * 0.12, R(1.50, 0.86), 1.49)
+    f1 = (hand[0][-1], P(AZH + s * 0.40, R(1.50, 0.84), 1.52), tip)
+    f2 = (hand[0][-2] + P(AZH, 0.05, 0.05), P(AZH + s * 0.28, R(1.38, 0.88), 1.40), tip - Z * 0.035)
+    return arm, hand, f1, f2
+
 def sac(b):
-    """The glowing sac inside the shell and the coiled larva on it (seen through the cracks and after the hatch)."""
+    """The sac inside the shell and the Burrow Scorpion curled in it: the glowing heart between the two folded claws,
+    its plated back pressing through the membrane above them, the segmented tail climbing round the sac and arching
+    over the crown to the sting, slime threads that the falling shards pull out. No paint view sees any of it:
+    inside_texels paints the materials Sac and Embryo per texel."""
     k = 12
     pts = [V((0, 0, CZ - 0.04 - 0.78 * EH * cos(pi * (i + 0.5) / k))) for i in range(k)]
-    rad = [egg_r(CZ - EH * cos(pi * (i + 0.5) / k)) * 0.78 for i in range(k)]
-
-    heart = P(AZW, 0.60, CZ + 0.10)
-
-    def col(t, th, co):
-        """Wet dark-olive membrane with a net of pale veins and the heart's glow on the window side, so the bared
-        sac matches the painted shell instead of being one bright blob."""
-        c = mix(L(0.05, 0.13, 0.06), L(0.15, 0.27, 0.10), 0.5 + 0.5 * sin(3 * th + 4 * t))
-        v = sin(6 * th + 3 * sin(9 * t)) * sin(15 * t + 2 * sin(3 * th))
-        c = mix(L(0.62, 0.56, 0.18), c, ss(0.0, 0.30, abs(v)))
-        c = mix(c, L(0.24, 0.38, 0.14), 0.5 * ss(0.75, 1.0, t))
-        return mix(c, L(0.50, 0.90, 0.32), 0.8 * ss(0.36, 0.08, (co - heart).length))
-    b.tube(pts, rad, 'core', col, n=22, k=20, mat=SHELL, capk=0.3)
-    coil, cr_ = [], []                                   # the larva: a segmented coil wound round the sac
-    n = 34
-    for i in range(n):
-        u = i / (n - 1)
-        z = 0.72 + 1.20 * u
-        a = AZW - 1.0 + 2 * pi * 1.6 * u
-        coil.append(P(a, egg_r(z) * 0.80 + 0.01, z))
-        cr_.append(0.10 * (0.45 + 0.55 * sin(pi * min(u * 1.25, 1.0)) ** 0.7) * (1 + 0.16 * (i % 3 == 0)))
-    def larva_col(t, th, co):                              # dark back, pale belly, a darker ring per segment
-        c = mix(L(0.06, 0.12, 0.08), L(0.22, 0.32, 0.14), 0.5 + 0.5 * sin(th))
-        return mix(c, L(0.66, 0.62, 0.30), 0.8 * ss(0.5, 0.95, sin(2 * pi * t * (n - 1) / 3)))
-    b.tube(coil, cr_, 'core', larva_col, n=7, mat=SHELL, capk=1.2)
-    for i in range(4, n - 2, 4):                          # its back spines
-        p = coil[i]
-        out = V((p.x, p.y, 0)).normalized()
-        b.spine(p, p + (out + Z * 0.5).normalized() * 0.15, 0.03, 'core', c0=HORN_D, c1=HORN_L, mat=CHITIN)
+    rad = [egg_r(CZ - EH * cos(pi * (i + 0.5) / k)) * SK for i in range(k)]
+    # the tube's ring angle th runs from +Y toward +X: azimuth = pi/2 - th
+    b.tube(pts, rad, 'core', L(0.10, 0.20, 0.08), n=24, k=34, mat=SACM, capk=0.3, up=(1, 0, 0),
+           mod=lambda t, th: 1 + float(sac_relief(pi / 2 - th, SZ0 + (SZ1 - SZ0) * t)[0]))
+    b.tube(COIL, COIL_R, 'core', BR, n=9, mat=EMB, capk=1.0,
+           mod=lambda t, th: SEGMOD[round(t * (len(COIL) - 1)) % SR] if t * (len(COIL) - 1) < NC - 1.5 else 1.0)
+    b.tube([STING[0], STING[0].lerp(STING[1], 0.5) + Z * 0.06, STING[1]], [0.06, 0.04, 0.006], 'core', BR, n=6, k=5, mat=EMB, caps=(False, True))
+    for s in (1, -1):
+        arm, hand, f1, f2 = claw_paths(s)
+        out = P(AZH + s * 0.55, 1, 0)
+        b.tube(arm[0], arm[1], 'core', BR, n=7, k=6, mat=EMB, capk=1.0)
+        b.tube(hand[0], hand[1], 'core', BR, n=8, k=8, mat=EMB, up=out, capk=0.8, e=2.6)
+        for f, r in ((f1, 0.062), (f2, 0.05)):
+            b.tube(list(f), [(r, r * 0.8), (r * 0.8, r * 0.6), (0.010, 0.008)], 'core', BR_L, n=5, k=5, mat=EMB, up=out, caps=(False, True))
+    for i in range(1, NSH):     # slime strands from the sac to the foot of each side and rear shard, drawn out as it falls
+        az = sh_az(i)
+        p0, p1 = P(az - radians(56), sac_r(1.42) - 0.04, 1.42), P(az, egg_r(1.14) - 0.02, 1.14)
+        name = 'sh%d' % i
+        b.tube([p0, p0.lerp(p1, 0.5), p1], [0.055, 0.016, 0.040],
+               (lambda name: lambda t, co: [('core', 1 - ss(0.15, 0.85, t)), (name, ss(0.15, 0.85, t))])(name),
+               L(0.40, 0.66, 0.20), n=5, k=7, mat=SACM, capk=1.0)
 
 # ------------------------------------------------------------------ calyx, moss and nest
 def pr(z):
@@ -434,6 +495,205 @@ def write_jobs2(unit):
     jobs['paint_top']['prompt'] = jobs['paint_top']['prompt'].replace('Flat even #808080', top + 'Flat even #808080')
     json.dump(jobs, open(path, 'w'), indent=1)
 unitkit.set_views, unitkit.write_jobs = set_views2, write_jobs2
+
+# TEXELS: what follows paints the hidden inside
+def plate_rgb(Pt, N, f, crease, seam, gem, seed):
+    """Linear colour of scorpion plates: bronze with a teal sheen, lit from above and dark underneath; crease, seam
+    and gem are 0..1 masks of the dark gap between plates, the glowing orange line beside it and the green gem."""
+    c = _lerp(_fill(Pt, BR_D), BR, _sm(-0.35, 0.25, _noise(Pt, seed, 5.0)))
+    c = _lerp(c, TEALS, 0.7 * _sm(-0.05, 0.30, _noise(Pt, seed + 1, 3.2)))
+    c = _lerp(c, BR_L, 0.6 * _sm(0.10, 0.85, N[:, 2]))
+    c = c * (0.42 + 0.58 * _sm(-0.75, 0.15, N[:, 2]))[:, None]
+    c = _lerp(c, BR_L, 0.5 * np.exp(-(_noise(Pt, seed + 2, 19.0) / 0.09) ** 2) * _sm(0.1, 0.7, N[:, 2]))
+    c = _lerp(c, L(0.03, 0.02, 0.015), 0.92 * crease)
+    c = _lerp(c, SEAM, 0.9 * seam)
+    c = _lerp(c, mix(GEM, (0, 0, 0), 0.55), _sm(0.18, 0.40, gem))
+    c = _lerp(c, GEM, _sm(0.40, 0.65, gem))
+    return _lerp(c, GEM_L, _sm(0.80, 0.98, gem))
+
+def embryo_rgb(Pt, N):
+    """Tail, sting and claws: a dark crease and a thin glowing seam between the tail segments, a green gem on the
+    outward face of every second one, cracked claws with one gem each, pale horn at the finger tips and the sting."""
+    dist, idx, near = _polyline(Pt, COIL)
+    tail = ((dist < 0.27) & (idx < NC - 1.5)).astype(np.float32)
+    ph = (idx + 0.5) % SR                                              # the crease ring sits at SR - 0.5
+    out = near.copy(); out[:, 2] = 0
+    out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-6)
+    face = np.einsum('ij,ij->i', N, out + np.array((0, 0, 0.35), np.float32))
+    gem = np.exp(-((ph - 1.5) / 0.38) ** 2) * _sm(0.80, 1.02, face) * (np.floor((idx + 0.5) / SR) % 2 == 0) * tail
+    for s in (1, -1):                                                  # one gem on the back of each pincer
+        g = np.array(claw_paths(s)[1][0][1].lerp(claw_paths(s)[1][0][2], 0.45) + P(AZH + s * 0.6, 0.13, 0), np.float32)
+        gem = np.maximum(gem, np.exp(-(np.linalg.norm(Pt - g, axis=1) / 0.055) ** 2))
+    c = plate_rgb(Pt, N, ph / SR, np.exp(-((ph - (SR - 0.5)) / 0.32) ** 2) * tail,
+                  np.maximum(np.exp(-((ph - (SR - 1.15)) / 0.12) ** 2) * tail, 0.6 * _veins(Pt, 13, 6.0, 0.025) * (1 - tail)), gem, 11)
+    horn = np.maximum(_sm(1.42, 1.50, Pt[:, 2]) * (1 - tail) * (dist > 0.24) * (Pt[:, 2] < 1.70), _sm(0.08, 0.22, dist) * (idx > NC + 2.9))
+    return np.ones(len(Pt), bool), _lerp(c, HORN_L, 0.9 * horn)
+
+def sac_rgb(Pt, N):
+    """The sac: dark wet olive membrane in long folds with mottling, thin veins and wet highlights, darker where the
+    tail and the claws press into it; the heart glowing through it with veins running to it; the embryo's back plates
+    above the heart; pale slime on the crown and in the threads."""
+    r = np.hypot(Pt[:, 0], Pt[:, 1])
+    az = np.arctan2(Pt[:, 1], Pt[:, 0])
+    z = Pt[:, 2]
+    rel, body, f, nb = sac_relief(az, z)
+    da = wrap(az - AZH)
+    t = np.clip((z - SZ0) / (SZ1 - SZ0), 0, 1)
+    fold = np.sin(7 * az + 3 * np.sin(5 * t)) * np.sin(pi * t)
+    c = _lerp(_fill(Pt, L(0.03, 0.08, 0.04)), L(0.16, 0.30, 0.10), _sm(-0.7, 0.8, fold))
+    c = _lerp(c, L(0.36, 0.48, 0.17), 0.6 * _sm(0.55, 1.0, fold))
+    c = _lerp(c, L(0.09, 0.22, 0.20), 0.55 * _sm(0.05, 0.4, _noise(Pt, 21, 2.6)))
+    c = _lerp(c, L(0.30, 0.20, 0.10), 0.45 * _sm(0.12, 0.45, _noise(Pt, 25, 3.4)))
+    c = _lerp(c, L(0.52, 0.56, 0.22), 0.55 * _veins(Pt, 22, 5.5, 0.022))
+    c = _lerp(c, L(0.62, 0.78, 0.40), 0.5 * np.exp(-(_noise(Pt, 26, 17.0) / 0.08) ** 2) * _sm(0.25, 0.8, N[:, 2]))
+    hd = np.sqrt((da * 0.62) ** 2 + (z - HZ) ** 2)
+    ray = _veins(Pt, 23, 4.0, 0.05)
+    hc = _lerp(_fill(Pt, L(0.10, 0.34, 0.10)), L(0.34, 0.80, 0.20), _sm(0.40, 0.14, hd))
+    hc = _lerp(hc, L(0.80, 1.0, 0.52), _sm(0.15, 0.03, np.sqrt((da * 0.62 + 0.03) ** 2 + (z - HZ - 0.04) ** 2)))
+    hc = _lerp(hc, L(0.05, 0.20, 0.07), 0.7 * ray * _sm(0.05, 0.16, hd))
+    c = _lerp(c, hc, _sm(0.40, 0.17, hd))
+    pc = plate_rgb(Pt, N, f, np.maximum(_sm(0.86, 0.98, f), _sm(0.75, 0.15, body) * (body > 0)),
+                   np.exp(-((f - 0.80) / 0.06) ** 2) * _sm(0.5, 1.0, body),
+                   np.exp(-((f - 0.36) / 0.16) ** 2) * np.exp(-((da - 0.32 * np.where(nb % 2 == 0, 1, -1)) / 0.13) ** 2), 31)
+    pc = pc * (0.80 + 0.35 * (1 - f))[:, None]
+    c = _lerp(c, pc, _sm(0.0, 0.3, body))
+    dist, idx, _ = _polyline(Pt, COIL)
+    rr = np.interp(idx, np.arange(len(COIL_R)), np.array(COIL_R, np.float32))
+    ao = _sm(1.8, 1.0, dist / rr)
+    for s in (1, -1):
+        arm, hand, f1, f2 = claw_paths(s)
+        for pts, w in ((arm[0], 0.19), (hand[0], 0.27), (list(f1), 0.10), (list(f2), 0.09)):
+            ao = np.maximum(ao, _sm(w, w * 0.55, _polyline(Pt, pts)[0]))
+    c = c * (1 - 0.75 * ao)[:, None]
+    c = _lerp(c, L(0.46, 0.62, 0.22), 0.5 * _sm(2.02, 2.16, z) * _sm(-0.2, 0.5, _noise(Pt, 24, 6.0)))
+    c = c * (0.40 + 0.60 * _sm(0.55, 1.05, z))[:, None]               # its foot is deep in the cup
+    sr = np.array([sac_r(v) for v in z], np.float32) * (1 + rel)
+    thread = _sm(1.05, 1.13, r / np.maximum(sr, 0.05)) * (z > 1.0) * (z < 1.6)
+    c = _lerp(c, L(0.30, 0.42, 0.14), thread)
+    return np.ones(len(Pt), bool), _lerp(c, L(0.70, 0.80, 0.42), 0.6 * thread * _sm(0.2, 0.8, N[:, 2]))
+
+INSIDE = {EMB: embryo_rgb, SACM: sac_rgb}
+
+# ------------------------------------------------------------------ the inside, painted per texel into the atlas
+# The game keeps of a material only the atlas colour and one emission strength, so the hollows, veins and wet
+# highlights of the parts the Hatch clip bares are written into the atlas here (as brood_lord_cocoon does).
+import numpy as np
+
+def _noise(P, seed, freq):
+    """Smooth 3D value noise, about -0.7..0.7, at the points P (n, 3)."""
+    G = np.random.RandomState(seed).uniform(-1, 1, (32, 32, 32)).astype(np.float32)
+    Q = P * freq + 100.0
+    i = np.floor(Q).astype(int)
+    f = Q - i
+    f = f * f * (3 - 2 * f)
+    out = np.zeros(len(P), np.float32)
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                out += w * G[(i[:, 0] + dx) % 32, (i[:, 1] + dy) % 32, (i[:, 2] + dz) % 32]
+    return out
+
+def _sm(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+def _lerp(a, b, f):
+    return a + (np.array(b, np.float32) - a) * np.asarray(f, np.float32)[:, None]
+
+def _fill(P, c):
+    return np.tile(np.array(c, np.float32), (len(P), 1))
+
+def _veins(P, seed, freq, width, warp=0.05):
+    """A net of thin lines (0..1): the zero crossings of a warped noise."""
+    w = np.stack([_noise(P, seed + 1 + k, freq * 1.3) for k in range(3)], 1) * warp
+    return np.exp(-(_noise(P + w, seed, freq) / width) ** 2)
+
+def _polyline(P, pts):
+    """(distance, index along the polyline as a float, nearest point) of the points P to the polyline pts."""
+    best = np.full(len(P), 1e9, np.float32); idx = np.zeros(len(P), np.float32); near = np.zeros((len(P), 3), np.float32)
+    A = np.array([tuple(p) for p in pts], np.float32)
+    for i in range(len(A) - 1):
+        a, d = A[i], A[i + 1] - A[i]
+        u = np.clip(((P - a) @ d) / max(float(d @ d), 1e-9), 0, 1)
+        q = a + u[:, None] * d
+        dist = np.linalg.norm(P - q, axis=1)
+        m = dist < best
+        best[m] = dist[m]; idx[m] = i + u[m]; near[m] = q[m]
+    return best, idx, near
+
+def inside_texels(ob, R=2048):
+    """Repaints the atlas texels of the INSIDE materials from their rest position and normal: INSIDE[material] is
+    fn(P, N) -> (mask, linear colours)."""
+    from PIL import Image
+    me = ob.data
+    me.calc_loop_triangles()
+    T = len(me.loop_triangles)
+    tl = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('loops', tl); tl = tl.reshape(T, 3)
+    tv = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('vertices', tv); tv = tv.reshape(T, 3)
+    tm = np.zeros(T, np.int32); me.loop_triangles.foreach_get('material_index', tm)
+    co = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    ua = np.zeros(len(me.loops) * 2, np.float32); me.uv_layers['Atlas'].data.foreach_get('uv', ua); ua = ua.reshape(-1, 2)
+    cn = np.zeros(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3)
+    pos = np.zeros((R, R, 3), np.float32); nor = np.zeros((R, R, 3), np.float32)
+    mat = np.full((R, R), -1, np.int8)
+    for t in range(T):          # the kit's rasterisation (bake_atlas), so the texels are the same ones
+        p = ua[tl[t]] * R
+        x0, y0 = np.floor(p.min(0)).astype(int) - 1
+        x1, y1 = np.ceil(p.max(0)).astype(int) + 1
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, R - 1), min(y1, R - 1)
+        (a0, a1), (b0, b1), (c0, c1) = p
+        den = (b1 - c1) * (a0 - c0) + (c0 - b0) * (a1 - c1)
+        if abs(den) < 1e-9 or x1 < x0 or y1 < y0:
+            continue
+        X_, Y_ = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((b1 - c1) * (X_ - c0) + (c0 - b0) * (Y_ - c1)) / den
+        w1 = ((c1 - a1) * (X_ - c0) + (a0 - c0) * (Y_ - c1)) / den
+        w2 = 1 - w0 - w1
+        m = (w0 >= -0.3) & (w1 >= -0.3) & (w2 >= -0.3)
+        m &= ((w0 >= 0) & (w1 >= 0) & (w2 >= 0)) | (mat[y0:y1 + 1, x0:x1 + 1] < 0)
+        if not m.any():
+            continue
+        ys, xs = np.nonzero(m)
+        ys += y0; xs += x0
+        W_ = np.stack([w0[m], w1[m], w2[m]], 1)
+        pos[ys, xs] = W_ @ co[tv[t]]
+        nor[ys, xs] = W_ @ cn[tl[t]]
+        mat[ys, xs] = tm[t]
+    nor /= np.maximum(np.linalg.norm(nor, axis=2, keepdims=True), 1e-6)
+    path = os.path.join(unitkit.OUT, 'tex', 'atlas.png')
+    out = ((np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255) ** 2.2)[::-1].copy()
+    n = 0
+    for mi, fn in INSIDE.items():
+        ys, xs = np.nonzero(mat == mi)
+        if not len(ys):
+            continue
+        m, rgb = fn(pos[ys, xs], nor[ys, xs])
+        out[ys[m], xs[m]] = np.clip(rgb[m], 0, 1)
+        n += int(m.sum())
+    filled = mat >= 0
+    for _ in range(8):          # grow the islands into the empty texels around them, as the kit does
+        f = filled.astype(np.float32)
+        acc = np.zeros_like(out); cnt = np.zeros_like(f)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            acc += np.roll(out * f[..., None], (dy, dx), (0, 1)); cnt += np.roll(f, (dy, dx), (0, 1))
+        grow = ~filled & (cnt > 0)
+        out[grow] = acc[grow] / cnt[grow][:, None]
+        filled = filled | grow
+    out[~filled] = 0.2
+    Image.fromarray((np.clip(out, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(path)
+    print('PAINT inside: %d texels' % n, flush=True)
+
+_bake_atlas, _use_atlas = unitkit.bake_atlas, unitkit.use_atlas
+def bake_atlas(ob, R=2048):
+    _bake_atlas(ob, R)
+    inside_texels(ob, R)
+unitkit.bake_atlas = bake_atlas
+def use_atlas(ob):
+    if 'repaint' in ARGS and 'bake' not in ARGS:     # only the inside texels again, without a new projection
+        inside_texels(ob)
+    _use_atlas(ob)
+unitkit.use_atlas = use_atlas
 
 UNIT = dict(
     slug='lurker_egg',

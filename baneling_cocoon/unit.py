@@ -33,8 +33,11 @@ MATS = [
     dict(name='Horn', rough=0.30, coat=0.5),
     dict(name='Chitin', rough=0.26, coat=0.8, emit=0.10),
     dict(name='Amber', rough=0.2, coat=1.0, emit=0.30),         # painted resin drops
+    # the tick in the dome is hidden in every paint view: inside_texels writes the texels of these two
+    dict(name='Embryo', rough=0.32, coat=0.6, emit=0.08, paint=False),
+    dict(name='Acid', rough=0.14, coat=1.0, emit=0.45, paint=False),
 ]
-JELLY, GLOWSKIN, GLOW, LEAF, BARKM, HORNM, CHITIN, AMBERM = range(8)
+JELLY, GLOWSKIN, GLOW, LEAF, BARKM, HORNM, CHITIN, AMBERM, EMB, ACIDM = range(10)
 
 # ------------------------------------------------------------------ dome layout
 C = V((0.0, 0.0, 0.98))                 # centre of the jelly dome
@@ -189,30 +192,57 @@ def membrane(b):
 GLOW_P = patch_pt(0.21, atan2(HEART[1], HEART[0]), 0.045)
 EMB_P = patch_pt(0.0, 0.0)
 
-# ------------------------------------------------------------------ the beetle inside
-def beetle(b):
-    pts = [(-0.36, 0, 0.74), (-0.44, 0, 1.08), (-0.14, 0, 1.36), (0.26, 0, 1.30), (0.46, 0, 1.00), (0.32, 0, 0.76)]
-    rad = [(0.13, 0.20), (0.24, 0.36), (0.27, 0.42), (0.24, 0.36), (0.18, 0.27), (0.12, 0.18)]
+# ------------------------------------------------------------------ the tick inside
+# The Volatile Tick curled head down in the bowl: its back is a cluster of glowing acid sacs in a dark web, the belly
+# and the head shield are brown plates. No paint view sees it: inside_texels paints the materials Embryo and Acid.
+TK_PTS = [(-0.36, 0, 0.74), (-0.44, 0, 1.08), (-0.14, 0, 1.36), (0.26, 0, 1.30), (0.46, 0, 1.00), (0.32, 0, 0.76)]
+TK_RAD = [(0.13, 0.20), (0.24, 0.36), (0.27, 0.42), (0.24, 0.36), (0.18, 0.27), (0.12, 0.18)]
+TK_K = 26
+TK_C, TK_R = cr(TK_PTS, TK_K), cr([V(r) for r in TK_RAD], TK_K)
+TA0, TA1 = 0.10, 0.70             # the acid back lies between these shares of the length; beyond TA1 is the head shield
+TSEG = 11                         # belly plates along the body
+BRN = L(0.40, 0.25, 0.13); BRN_D = L(0.15, 0.09, 0.05); BRN_L = L(0.70, 0.50, 0.26); MOSSY = L(0.22, 0.34, 0.12)
+ACID_D = L(0.10, 0.34, 0.04); ACID = L(0.42, 0.80, 0.10); ACID_L = L(0.72, 0.95, 0.26); WEBC = L(0.10, 0.11, 0.05)
 
-    def col(t, th, co):
-        back = ss(0.30, 0.48, sqrt(co.x ** 2 + (co.z - 1.04) ** 2))     # outside of the curl
-        # no paint view sees the beetle: dark segmented greens like the painted embryo, not a pale glowing blob
-        c = mix(L(0.40, 0.58, 0.16), mix(L(0.09, 0.22, 0.15), L(0.20, 0.40, 0.22), 0.5 + 0.5 * sin(t * 44)), back)
-        return mix(c, E_LIGHT, 0.5 * ss(0.75, 1.0, sin(t * 44)) * (1 - back))
-    b.tube(pts, rad, 'core', col, n=10, k=16, up=(0, 1, 0), mat=CHITIN, capk=0.7,
-           mod=lambda t, th: 1 + 0.06 * sin(t * 44))
-    b.blob((0.20, 0, 0.72), (-0.16, 0, -0.03), 0.17, 0.15, 'core', L(0.16, 0.32, 0.25), n=10, k=7, mat=CHITIN)
+def tick_pt(t, th, lift=0.0):
+    """Point on the tick's body at t = 0 (tail) .. 1 (head) and ring angle th (0 = the back, pi/2 = its left flank)."""
+    u = t * (TK_K - 1)
+    i = min(int(u), TK_K - 2)
+    p, r = TK_C[i].lerp(TK_C[i + 1], u - i), TK_R[i].lerp(TK_R[i + 1], u - i)
+    tg = (TK_C[i + 1] - TK_C[i]).normalized()
+    side = tg.cross(V((0, 1, 0)))
+    return p + side * (cos(th) * (r[0] + lift)) + V((0, 1, 0)) * (sin(th) * (r[1] + lift))
+
+# acid sacs on the back: (t, ring angle, radius); the flank ones are mirrored
+SACS = [(0.20, 0.0, 0.15), (0.385, 0.0, 0.19), (0.57, 0.0, 0.16)] + \
+       [(t, s * th, r) for s in (1, -1) for t, th, r in ((0.13, 0.75, 0.10), (0.29, 0.95, 0.15), (0.475, 1.0, 0.16), (0.645, 0.9, 0.12),
+                                                       (0.20, 1.75, 0.09), (0.385, 1.85, 0.11), (0.56, 1.75, 0.09))]
+SAC_P = [tick_pt(t, th, -0.30 * r) for t, th, r in SACS]
+
+def tick_mod(t, th):
+    """Relief of the body: belly plates and head shield in shingled rings, the back swollen between the sacs."""
+    back = ss(-0.25, 0.15, cos(th)) * ss(TA0 - 0.02, TA0 + 0.03, t) * ss(TA1 + 0.02, TA1 - 0.03, t)
+    f = (t * TSEG) % 1.0
+    return 1 + (1 - back) * (0.075 * (1 - f) ** 0.7 - 0.03) + 0.02 * back
+
+def beetle(b):
+    b.tube(TK_PTS, TK_RAD, 'core', BRN, n=16, k=TK_K, up=(0, 1, 0), mat=EMB, capk=0.7, mod=tick_mod)
+    for (t, th, r), p in zip(SACS, SAC_P):
+        nr = (tick_pt(t, th, 0.1) - tick_pt(t, th, 0.0)).normalized()
+        b.blob(p, nr.orthogonal().normalized() * r, r, r * 0.92, 'core', ACID, up=nr, n=8, k=6, mat=ACIDM)
+    b.blob((0.20, 0, 0.72), (-0.16, 0, -0.03), 0.17, 0.15, 'core', BRN_D, n=10, k=7, mat=EMB)
+    for t, th, ln in ((0.80, 0.0, 0.20), (0.90, 0.0, 0.15), (0.78, 0.8, 0.15), (0.78, -0.8, 0.15)):     # horns of the head shield
+        p0, p1 = tick_pt(t, th, -0.02), tick_pt(t - 0.10, th, ln)
+        b.tube([p0, p0.lerp(p1, 0.55) + (p1 - p0).cross(V((0, 1, 0))) * 0.0, p1], [0.055, 0.035, 0.006], 'core',
+               lambda t_, th_, co: mix(HORN_D, HORN_L, t_), n=5, k=5, mat=HORNM, caps=(False, True))
     for s in (1, -1):
         b.side = s
-        b.blob((0.08, 0.13, 0.74), (0.05, 0, 0), 0.05, 0.05, 'core', L(1.0, 0.7, 0.2), n=6, k=5, mat=AMBERM)
+        for t in (0.84,):                                                                      # glowing eyes on the shield
+            b.blob(tick_pt(t, 1.05, -0.02), (0.045, 0, 0), 0.05, 0.05, 'core', GLOW_C, n=6, k=5, mat=GLOW)
         b.spine((0.06, 0.07, 0.66), (-0.10, 0.03, 0.56), 0.04, 'core', c0=HORN_M, c1=HORN_L)
         for x, z, dx in ((-0.22, 0.92, 0.16), (-0.02, 1.02, 0.10), (0.18, 0.98, -0.02)):       # folded legs
-            b.tube([(x, 0.20, z), (x + dx, 0.34, z - 0.14), (x + dx + 0.04, 0.24, z - 0.30)], [0.05, 0.045, 0.015], 'core',
-                   L(0.15, 0.30, 0.25), n=5, k=6, mat=CHITIN)
-        for x, z, r in ((-0.36, 1.20, 0.11), (-0.10, 1.47, 0.13), (0.24, 1.42, 0.10)):         # acid sacs on its back
-            b.blob((x, 0.20, z), (r, 0, 0), r, r, 'core',
-                   lambda t, th, co, z=z, r=r: mix(L(0.24, 0.60, 0.10), L(0.78, 0.98, 0.42), ss(z - r, z + r * 0.8, co.z)),
-                   n=8, k=6, mat=GLOW)
+            b.tube([(x, 0.22, z), (x + dx, 0.38, z - 0.14), (x + dx + 0.04, 0.27, z - 0.30)], [0.06, 0.055, 0.018], 'core',
+                   BRN, n=6, k=6, mat=EMB)
     b.side = 1
 
 # ------------------------------------------------------------------ husk: hood, bowl, head, pincers, legs
@@ -505,6 +535,202 @@ def hatch(f):
     for s, n in ((1, 'pin.L'), (-1, 'pin.R')):
         fk[n] = (Rz(s * radians(24 * jerk + 4 * pre * sin(f * 3.1 + s))) @ Ry(-radians(16) * jerk), (0, 0, 0))
     return fk, planted, scales
+
+# TEXELS: what follows paints the hidden inside
+import numpy as np
+_TKC = np.array([tuple(p) for p in TK_C], np.float32)
+
+def _tick(Pt):
+    """(t along the body, cosine of the ring angle: 1 on the back, -1 on the belly, distance from the centreline)."""
+    dist, idx, near = _polyline(Pt, TK_C)
+    i = np.clip(idx.astype(int), 0, TK_K - 2)
+    tg = _TKC[i + 1] - _TKC[i]
+    tg /= np.linalg.norm(tg, axis=1, keepdims=True)
+    side = np.cross(tg, np.array((0, 1, 0), np.float32))
+    d = Pt - near
+    return idx / (TK_K - 1), np.einsum('ij,ij->i', d, side) / np.maximum(dist, 1e-5), dist
+
+def _cells(Pt, seeds):
+    """Voronoi cells round the points `seeds`: (distance to the nearest, margin to the border, its index)."""
+    S = np.array([tuple(p) for p in seeds], np.float32)
+    D = np.linalg.norm(Pt[:, None, :] - S[None, :, :], axis=2)
+    o = np.argsort(D, axis=1)[:, :2]
+    d0, d1 = np.take_along_axis(D, o[:, :1], 1)[:, 0], np.take_along_axis(D, o[:, 1:2], 1)[:, 0]
+    return d0, (d1 - d0) * 0.5, o[:, 0]
+
+def _acid(Pt, N, cen, rad):
+    """Colour of an acid sac or cell with the centre cen and radius rad (arrays): deep green below, bright toward the
+    top, a pale wet highlight, small bubbles."""
+    up = (Pt[:, 2] - cen[:, 2]) / rad
+    c = _lerp(_fill(Pt, ACID_D), ACID, _sm(-0.9, 0.2, up))
+    c = _lerp(c, ACID_L, 0.8 * _sm(0.2, 1.0, up))
+    c = _lerp(c, L(0.95, 1.0, 0.70), 0.8 * _sm(0.88, 0.99, np.einsum('ij,j->i', N, np.array((0.35, -0.50, 0.79), np.float32))))
+    n = _noise(Pt, 71, 21.0)
+    c = _lerp(c, ACID_D, 0.55 * _sm(0.22, 0.30, n) * (1 - _sm(0.33, 0.40, n)))          # bubbles: a dark ring,
+    return _lerp(c, ACID_L, 0.7 * _sm(0.33, 0.42, n))                                   # a pale middle
+
+def tick_rgb(Pt, N):
+    """The tick's body, head and legs: brown shingled plates with mossy patches, a dark gap and a seep of acid under
+    each overlap, lit from above; on the back a dark web with glowing acid cells between the sacs and a dark ring
+    where each sac sits; the head shield darker with pale rims."""
+    t, cb, dist = _tick(Pt)
+    onbody = dist < 0.50
+    back = _sm(-0.25, 0.15, cb) * _sm(TA0 - 0.02, TA0 + 0.03, t) * _sm(TA1 + 0.02, TA1 - 0.03, t) * onbody
+    f = np.where(onbody, (t * TSEG) % 1.0, 0.5)
+    c = _lerp(_fill(Pt, BRN_D), BRN, _sm(-0.35, 0.25, _noise(Pt, 72, 5.0)))
+    c = _lerp(c, MOSSY, 0.55 * _sm(0.05, 0.35, _noise(Pt, 73, 3.0)))
+    c = _lerp(c, BRN_L, 0.55 * _sm(0.1, 0.85, N[:, 2]))
+    c = _lerp(c, BRN_L, 0.6 * _sm(0.20, 0.03, f) * onbody)                              # the overhanging rim
+    c = _lerp(c, L(0.03, 0.02, 0.015), 0.9 * _sm(0.84, 0.97, f))
+    c = _lerp(c, ACID, 0.75 * np.exp(-((f - 0.81) / 0.05) ** 2) * onbody)
+    c = c * (0.45 + 0.55 * _sm(-0.8, 0.2, N[:, 2]))[:, None]
+    sd, _, si = _cells(Pt, SAC_P)
+    sr = np.array([s[2] for s in SACS], np.float32)[si]
+    seeds = [tick_pt(0.12 + 0.56 * ((i * 0.618) % 1.0), -1.9 + 3.8 * ((i * 0.377 + 0.2) % 1.0), 0.0) for i in range(34)]
+    cd, ce, ci = _cells(Pt, seeds)
+    cen = np.array([tuple(p) for p in seeds], np.float32)[ci]
+    web = _lerp(_fill(Pt, L(0.17, 0.15, 0.07)), L(0.36, 0.30, 0.12), _sm(-0.2, 0.4, _noise(Pt, 74, 6.0)))
+    web = _lerp(web, BRN_L, 0.35 * _sm(0.2, 0.9, N[:, 2]))
+    cell = _acid(Pt, N, cen, np.full(len(Pt), 0.10, np.float32)) * 0.85
+    bc = _lerp(web, cell, _sm(0.022, 0.050, ce))
+    bc = bc * (1 - 0.65 * _sm(1.25, 1.0, sd / sr))[:, None]                              # the seat of each sac
+    c = _lerp(c, bc, back)
+    return np.ones(len(Pt), bool), c * (0.45 + 0.55 * _sm(0.62, 0.95, Pt[:, 2]))[:, None]
+
+def acid_rgb(Pt, N):
+    """The acid sacs: each its own deep-to-bright green with a highlight and bubbles, dark where it sinks into the back."""
+    sd, _, si = _cells(Pt, SAC_P)
+    cen = np.array([tuple(p) for p in SAC_P], np.float32)[si]
+    sr = np.array([s[2] for s in SACS], np.float32)[si]
+    c = _acid(Pt, N, cen, sr)
+    t, cb, dist = _tick(Pt)
+    rr = np.array([max(r) for r in TK_R], np.float32)[np.clip((t * (TK_K - 1)).astype(int), 0, TK_K - 1)]
+    c = c * (0.30 + 0.70 * _sm(0.0, 0.07, dist - rr * 0.98))[:, None]
+    return np.ones(len(Pt), bool), _lerp(c, L(0.55, 0.40, 0.10), 0.35 * _veins(Pt, 75, 7.0, 0.03))
+
+INSIDE = {EMB: tick_rgb, ACIDM: acid_rgb}
+
+# ------------------------------------------------------------------ the inside, painted per texel into the atlas
+# The game keeps of a material only the atlas colour and one emission strength, so the hollows, veins and wet
+# highlights of the parts the Hatch clip bares are written into the atlas here (as brood_lord_cocoon does).
+import numpy as np
+import unitkit
+
+def _noise(P, seed, freq):
+    """Smooth 3D value noise, about -0.7..0.7, at the points P (n, 3)."""
+    G = np.random.RandomState(seed).uniform(-1, 1, (32, 32, 32)).astype(np.float32)
+    Q = P * freq + 100.0
+    i = np.floor(Q).astype(int)
+    f = Q - i
+    f = f * f * (3 - 2 * f)
+    out = np.zeros(len(P), np.float32)
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                out += w * G[(i[:, 0] + dx) % 32, (i[:, 1] + dy) % 32, (i[:, 2] + dz) % 32]
+    return out
+
+def _sm(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+def _lerp(a, b, f):
+    return a + (np.array(b, np.float32) - a) * np.asarray(f, np.float32)[:, None]
+
+def _fill(P, c):
+    return np.tile(np.array(c, np.float32), (len(P), 1))
+
+def _veins(P, seed, freq, width, warp=0.05):
+    """A net of thin lines (0..1): the zero crossings of a warped noise."""
+    w = np.stack([_noise(P, seed + 1 + k, freq * 1.3) for k in range(3)], 1) * warp
+    return np.exp(-(_noise(P + w, seed, freq) / width) ** 2)
+
+def _polyline(P, pts):
+    """(distance, index along the polyline as a float, nearest point) of the points P to the polyline pts."""
+    best = np.full(len(P), 1e9, np.float32); idx = np.zeros(len(P), np.float32); near = np.zeros((len(P), 3), np.float32)
+    A = np.array([tuple(p) for p in pts], np.float32)
+    for i in range(len(A) - 1):
+        a, d = A[i], A[i + 1] - A[i]
+        u = np.clip(((P - a) @ d) / max(float(d @ d), 1e-9), 0, 1)
+        q = a + u[:, None] * d
+        dist = np.linalg.norm(P - q, axis=1)
+        m = dist < best
+        best[m] = dist[m]; idx[m] = i + u[m]; near[m] = q[m]
+    return best, idx, near
+
+def inside_texels(ob, R=2048):
+    """Repaints the atlas texels of the INSIDE materials from their rest position and normal: INSIDE[material] is
+    fn(P, N) -> (mask, linear colours)."""
+    from PIL import Image
+    me = ob.data
+    me.calc_loop_triangles()
+    T = len(me.loop_triangles)
+    tl = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('loops', tl); tl = tl.reshape(T, 3)
+    tv = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('vertices', tv); tv = tv.reshape(T, 3)
+    tm = np.zeros(T, np.int32); me.loop_triangles.foreach_get('material_index', tm)
+    co = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    ua = np.zeros(len(me.loops) * 2, np.float32); me.uv_layers['Atlas'].data.foreach_get('uv', ua); ua = ua.reshape(-1, 2)
+    cn = np.zeros(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3)
+    pos = np.zeros((R, R, 3), np.float32); nor = np.zeros((R, R, 3), np.float32)
+    mat = np.full((R, R), -1, np.int8)
+    for t in range(T):          # the kit's rasterisation (bake_atlas), so the texels are the same ones
+        p = ua[tl[t]] * R
+        x0, y0 = np.floor(p.min(0)).astype(int) - 1
+        x1, y1 = np.ceil(p.max(0)).astype(int) + 1
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, R - 1), min(y1, R - 1)
+        (a0, a1), (b0, b1), (c0, c1) = p
+        den = (b1 - c1) * (a0 - c0) + (c0 - b0) * (a1 - c1)
+        if abs(den) < 1e-9 or x1 < x0 or y1 < y0:
+            continue
+        X_, Y_ = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((b1 - c1) * (X_ - c0) + (c0 - b0) * (Y_ - c1)) / den
+        w1 = ((c1 - a1) * (X_ - c0) + (a0 - c0) * (Y_ - c1)) / den
+        w2 = 1 - w0 - w1
+        m = (w0 >= -0.3) & (w1 >= -0.3) & (w2 >= -0.3)
+        m &= ((w0 >= 0) & (w1 >= 0) & (w2 >= 0)) | (mat[y0:y1 + 1, x0:x1 + 1] < 0)
+        if not m.any():
+            continue
+        ys, xs = np.nonzero(m)
+        ys += y0; xs += x0
+        W_ = np.stack([w0[m], w1[m], w2[m]], 1)
+        pos[ys, xs] = W_ @ co[tv[t]]
+        nor[ys, xs] = W_ @ cn[tl[t]]
+        mat[ys, xs] = tm[t]
+    nor /= np.maximum(np.linalg.norm(nor, axis=2, keepdims=True), 1e-6)
+    path = os.path.join(unitkit.OUT, 'tex', 'atlas.png')
+    out = ((np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255) ** 2.2)[::-1].copy()
+    n = 0
+    for mi, fn in INSIDE.items():
+        ys, xs = np.nonzero(mat == mi)
+        if not len(ys):
+            continue
+        m, rgb = fn(pos[ys, xs], nor[ys, xs])
+        out[ys[m], xs[m]] = np.clip(rgb[m], 0, 1)
+        n += int(m.sum())
+    filled = mat >= 0
+    for _ in range(8):          # grow the islands into the empty texels around them, as the kit does
+        f = filled.astype(np.float32)
+        acc = np.zeros_like(out); cnt = np.zeros_like(f)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            acc += np.roll(out * f[..., None], (dy, dx), (0, 1)); cnt += np.roll(f, (dy, dx), (0, 1))
+        grow = ~filled & (cnt > 0)
+        out[grow] = acc[grow] / cnt[grow][:, None]
+        filled = filled | grow
+    out[~filled] = 0.2
+    Image.fromarray((np.clip(out, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(path)
+    print('PAINT inside: %d texels' % n, flush=True)
+
+_bake_atlas, _use_atlas = unitkit.bake_atlas, unitkit.use_atlas
+def bake_atlas(ob, R=2048):
+    _bake_atlas(ob, R)
+    inside_texels(ob, R)
+unitkit.bake_atlas = bake_atlas
+def use_atlas(ob):
+    if 'repaint' in ARGS and 'bake' not in ARGS:     # only the inside texels again, without a new projection
+        inside_texels(ob)
+    _use_atlas(ob)
+unitkit.use_atlas = use_atlas
 
 UNIT = dict(
     slug='baneling_cocoon',

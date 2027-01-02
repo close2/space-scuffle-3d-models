@@ -27,7 +27,7 @@ MATS = [
     dict(name='Leaf', tex='leaf', normal=1.5, rough=0.5, coat=0.15),
     dict(name='Bark', rough=0.62, coat=0.1),
     dict(name='Crystal', rough=0.25, coat=0.7),
-    dict(name='Sac', rough=0.35, coat=0.5, emit=0.12),   # no paint view sees it: dim, so it does not read as a neon blob
+    dict(name='Sac', rough=0.35, coat=0.5, emit=0.12, paint=False),   # no paint view sees it: inside_texels writes its texels
 ]
 SHELL, GLOWSKIN, GLOW, LEAF, BARKM, CRYSTAL, SAC = range(7)
 
@@ -139,22 +139,85 @@ def swirl(centre, normal, r, spot=(-0.3, 0.3)):
         return mix(c, P_MID, ss(0.82, 1.0, rr))
     return fn
 
-def sac(b):
-    """The glowing sac inside the shell (seen through opening cracks and after the hatch)."""
-    k = 14
-    pts = [V((0, 0, CZ - 0.02 - 0.80 * EH * cos(pi * (i + 0.5) / k))) for i in range(k)]
-    rad = [egg_r(CZ - EH * cos(pi * (i + 0.5) / k)) * 0.80 for i in range(k)]
+# ------------------------------------------------------------------ the grub
+# Hatch turns the core by 40 to 50 degrees: the grub's belly is built at AZC, so that after the turn the game camera
+# sees its flank with the orange spots in the middle, the face to the right and the back plates to the left.
+AZC = AZW + radians(5)
+GZ0, GZ1 = CZ - 0.02 - 0.80 * EH * cos(pi * 0.5 / 14), CZ - 0.02 + 0.80 * EH * cos(pi * 0.5 / 14)
+GT0, GT1, GNS = 0.05, 0.765, 7     # the body segments lie between these shares of the height; above is the head
+GBACK = 1.45                       # half width (radians) of the back plates
 
-    def col(t, th, co):
-        # no paint view sees the sac, so its vertex colours carry the painted look: deep green coils (the shape of
-        # what grows inside), thin pale veins, dark toward the nest, a lighter crown
-        band = ss(0.3, 0.7, 0.5 + 0.5 * cos(3 * th + 11 * t))
-        c = mix(L(0.10, 0.30, 0.12), L(0.30, 0.62, 0.18), band)
-        c = mix(c, L(0.62, 0.84, 0.34), 0.7 * ss(0.80, 0.97, 0.5 + 0.5 * cos(5 * th - 23 * t)))
-        c = mix(c, L(0.86, 0.66, 0.26), 0.5 * ss(0.90, 1.0, 0.5 + 0.5 * cos(2 * th + 31 * t)))
-        c = mix(c, L(0.05, 0.14, 0.08), 0.55 * ss(0.55, 0.0, t))
-        return mix(c, L(0.58, 0.86, 0.36), 0.40 * ss(0.78, 1.0, t))
-    b.tube(pts, rad, 'core', col, n=28, k=30, mat=SAC, capk=0.3)
+def wrap(a):
+    return (a + pi) % (2 * pi) - pi
+
+def grub_axis(t):
+    """(x, y) of the grub's axis at t = 0 (tail, in the cup) .. 1 (crown of the head): the head is bowed to the belly."""
+    u = np.clip((t - 0.62) / 0.38, 0, 1)
+    o = 0.10 * u * u * (3 - 2 * u)
+    return o * cos(AZC), o * sin(AZC)
+
+def grub_parts(a, t):
+    """Where on the grub the azimuth a (from the belly) and height share t lie, as 0..1 masks and coordinates:
+    body (below the neck), seg (position up the segment), plate (back plates and head shield), leg, spot, eye, gem, jaw."""
+    G = lambda x, w: np.exp(-(x / w) ** 2)
+    sm = lambda e0, e1, x: (lambda u: u * u * (3 - 2 * u))(np.clip((x - e0) / (e1 - e0), 0, 1))
+    a = wrap(a)
+    s = (t - GT0) / (GT1 - GT0) * GNS
+    body = sm(GT0 - 0.01, GT0 + 0.01, t) * sm(GT1 + 0.008, GT1 - 0.008, t)
+    seg = s % 1.0
+    back = np.abs(wrap(a - pi))
+    plate = np.maximum(sm(GBACK, GBACK - 0.10, back) * sm(0.29, 0.31, t) * body,
+                       sm(1.75, 1.62, back) * sm(GT1 + 0.01, GT1 + 0.03, t) * sm(0.99, 0.95, t) * sm(0.02, 0.10, t - 0.86 + 0.10 * (back / 1.7) ** 2 + 0.2))
+    plate = np.maximum(plate, sm(1.30, 1.18, back + 2.2 * (0.97 - t)) * sm(GT1 + 0.02, GT1 + 0.04, t))   # the shield narrows to the brow
+    leg = (G(a - 0.40, 0.12) + G(a + 0.40, 0.12)) * G(seg - 0.5, 0.24) * body * sm(0.8, 1.2, s)
+    spot = (G(a - 1.15, 0.13) + G(a + 1.15, 0.13)) * G(seg - 0.5, 0.30) * body * sm(0.8, 1.2, s)
+    eye = (G(a - 0.60, 0.13) + G(a + 0.60, 0.13)) * G(t - 0.872, 0.030)
+    gem = G(a, 0.17) * G(t - 0.935, 0.032)
+    jaw = (G(a - 0.17, 0.09) + G(a + 0.17, 0.09)) * G(t - 0.805, 0.024)
+    return dict(body=body, seg=seg, s=s, plate=plate, leg=leg, spot=spot, eye=eye, gem=gem, jaw=jaw, back=back)
+
+def grub_relief(a, t):
+    """Relief of the grub as a share of its radius: swelling segments with creases, shingled back plates, stubby legs,
+    the neck, and on the head the brow shield, eyes, forehead gem and jaws."""
+    G = lambda x, w: np.exp(-(x / w) ** 2)
+    p = grub_parts(a, t)
+    bulge = np.abs(np.sin(pi * p['s'])) ** 0.55 * p['body']
+    h = 0.075 * bulge * (1 - p['plate']) + p['plate'] * (0.055 + 0.065 * (1 - p['seg']) ** 0.8 * p['body'])
+    h = h + 0.10 * p['leg'] * (1 + 0.5 * (p['s'] > 4)) + 0.025 * p['spot']
+    h = h - 0.085 * G(t - GT1, 0.020) * (1 - 0.5 * (p['back'] < 1.2))
+    h = h + 0.045 * G(wrap(a), 1.0) * G(t - 0.86, 0.075) + 0.05 * p['eye'] + 0.055 * p['gem'] + 0.075 * p['jaw']
+    return h - 0.22 * (lambda u: u * u * (3 - 2 * u))(np.clip((t - 0.72) / 0.23, 0, 1))      # the head is slimmer than the body
+
+def sac(b):
+    """The grove larva curled upright in the egg (seen through opening cracks and after the hatch): a fat ringed grub
+    with dark shingled back plates, orange flank spots, stubby legs and a bowed head with a brow shield, two feelers
+    with glowing tips, and slime strands to the shards. No paint view sees it: inside_texels paints the material Sac."""
+    k = 14
+    ts = [(i + 0.5) / k for i in range(k)]
+    zs = [CZ - 0.02 - 0.80 * EH * cos(pi * t) for t in ts]
+    pts = [V((*[float(v) for v in grub_axis((z - GZ0) / (GZ1 - GZ0))], z)) for z in zs]
+    rad = [egg_r(CZ - EH * cos(pi * t)) * 0.80 for t in ts]
+    # the tube's ring angle th runs from +Y toward +X: azimuth = pi/2 - th
+    b.tube(pts, rad, 'core', L(0.50, 0.70, 0.36), n=36, k=38, mat=SAC, capk=0.3, up=(1, 0, 0),
+           mod=lambda t, th: 1 + float(grub_relief(pi / 2 - th - AZC, t)))
+
+    def on(a, t, lift=0.0):
+        ax = grub_axis(t)
+        z = GZ0 + (GZ1 - GZ0) * t
+        r = egg_r(z + 0.02) * 0.80 * (1 + float(grub_relief(a, t))) + lift
+        return V((float(ax[0]) + r * cos(AZC + a), float(ax[1]) + r * sin(AZC + a), z))
+    for s in (1, -1):                                    # feelers laid back along the head, glowing bulbs at their tips
+        path = [on(s * 0.45, 0.975, -0.01), on(s * 0.95, 0.975, 0.03), on(s * 1.45, 0.955, 0.04), on(s * 1.80, 0.915, 0.035)]
+        b.tube(path, [0.030, 0.024, 0.02, 0.018], 'core', L(0.40, 0.48, 0.22), n=5, k=7, mat=SAC, caps=(True, False))
+        b.blob(path[-1] - Z * 0.03, Z * 0.06, 0.05, 0.05, 'core', GLOW_C, n=7, k=5, mat=GLOWSKIN)
+    for i in range(1, NSH):     # slime strands from the grub to the foot of each side and rear shard, drawn out as it falls
+        az = sh_az(i)
+        p0 = on(az - radians(45) - AZC, 0.55, -0.05)
+        p1 = V((egg_r(1.18) * cos(az), egg_r(1.18) * sin(az), 1.18)) * 1.0 - V((cos(az), sin(az), 0)) * 0.02
+        name = 'sh%d' % i
+        b.tube([p0, p0.lerp(p1, 0.5), p1], [0.055, 0.016, 0.040],
+               (lambda name: lambda t, co: [('core', 1 - ss(0.15, 0.85, t)), (name, ss(0.15, 0.85, t))])(name),
+               L(0.40, 0.66, 0.20), n=5, k=7, mat=SAC, capk=1.0)
 
 # ------------------------------------------------------------------ nest
 def P(az, r, z):
@@ -387,6 +450,188 @@ def _jobs(unit):
                                    'no window, nothing inside the egg visible, and the seams run exactly where the render has them. Flat even')}
     json.dump(jobs, open(path, 'w'), indent=1)
 _kit.set_views, _kit.write_jobs = _views, _jobs
+
+# TEXELS: what follows paints the hidden inside
+G_BODY = L(0.56, 0.70, 0.42); G_PALE = L(0.86, 0.91, 0.68); G_CREASE = L(0.22, 0.36, 0.17); G_OLIVE = L(0.40, 0.52, 0.24)
+G_PLATE = L(0.17, 0.15, 0.21); G_PLATE_L = L(0.36, 0.36, 0.46); G_TEAL = L(0.13, 0.36, 0.32); G_RIM = L(0.62, 0.40, 0.18)
+G_SPOT = L(1.0, 0.56, 0.10); G_SPOT_L = L(1.0, 0.80, 0.36); G_LEG = L(0.42, 0.34, 0.14)
+
+def grub_rgb(Pt, N):
+    """Linear colour of the grub at the rest-pose points Pt with normals N: pale green rings, lighter on every swell
+    and down the belly, dark wet creases; orange spots ringed dark on the flanks; slate back plates with a teal sheen,
+    brown rims, glowing seams under each overlap and green gems; olive legs; a pale face with dark eyes, brown jaws
+    and the glowing forehead gem; lit from above, dark where it sinks into the cup; slime strands."""
+    z = Pt[:, 2]
+    t = np.clip((z - GZ0) / (GZ1 - GZ0), 0, 1)
+    ax = grub_axis(t)
+    a = wrap(np.arctan2(Pt[:, 1] - ax[1], Pt[:, 0] - ax[0]) - AZC)
+    r = np.hypot(Pt[:, 0] - ax[0], Pt[:, 1] - ax[1])
+    p = grub_parts(a, t)
+    bulge = np.abs(np.sin(pi * p['s'])) ** 0.55 * p['body'] + (1 - p['body'])
+    belly = _sm(1.3, 0.3, np.abs(a))
+    c = _lerp(_fill(Pt, G_CREASE), G_BODY, _sm(0.05, 0.55, bulge))
+    c = _lerp(c, G_PALE, 0.75 * _sm(0.70, 1.0, bulge) * (0.45 + 0.55 * belly))
+    c = _lerp(c, G_OLIVE, 0.45 * _sm(0.0, 0.4, _noise(Pt, 61, 3.0)) * (1 - belly))
+    c = _lerp(c, G_PALE, 0.5 * (t > GT1) * _sm(1.6, 0.6, np.abs(a)))                  # the face
+    c = _lerp(c, G_CREASE, 0.7 * np.exp(-((t - GT1) / 0.016) ** 2))                    # the neck
+    c = _lerp(c, L(0.30, 0.18, 0.05), _sm(0.10, 0.30, p['spot']))                       # spots: dark ring,
+    c = _lerp(c, G_SPOT, _sm(0.30, 0.50, p['spot']))                                    # orange,
+    c = _lerp(c, G_SPOT_L, 0.8 * _sm(0.70, 0.95, p['spot']))                            # a light middle
+    c = _lerp(c, G_CREASE, 0.6 * _sm(0.12, 0.3, p['leg']) * (1 - _sm(0.3, 0.5, p['leg'])))
+    c = _lerp(c, G_LEG, _sm(0.30, 0.60, p['leg']))
+    c = _lerp(c, L(0.86, 0.78, 0.50), _sm(0.80, 0.97, p['leg']))
+    pc = _lerp(_fill(Pt, G_PLATE), G_TEAL, 0.7 * _sm(-0.05, 0.3, _noise(Pt, 62, 3.4)))
+    pc = _lerp(pc, G_PLATE_L, 0.3 * _sm(0.0, 0.5, _noise(Pt, 63, 2.5)))
+    f = np.where(p['body'] > 0.5, p['seg'], 0.5)
+    pc = _lerp(pc, G_RIM, 0.8 * _sm(0.22, 0.04, f))                                     # the overhanging rim
+    pc = _lerp(pc, L(0.03, 0.03, 0.04), 0.9 * _sm(0.86, 0.98, f))                       # the gap under the plate above
+    pc = _lerp(pc, GOLD, 0.8 * np.exp(-((f - 0.83) / 0.05) ** 2))
+    g = np.exp(-((f - 0.52) / 0.17) ** 2) * np.exp(-((p['back'] - np.where(np.floor(p['s']) % 2 == 0, 0.95, 0.35)) / 0.16) ** 2) * (p['body'] > 0.5)
+    pc = _lerp(pc, GLOW_M, _sm(0.4, 0.65, g)); pc = _lerp(pc, GLOW_C, _sm(0.8, 0.98, g))
+    edge = p['plate'] * (1 - p['plate']) * 4
+    c = _lerp(c, pc, _sm(0.35, 0.65, p['plate']))
+    c = _lerp(c, L(0.05, 0.07, 0.05), 0.75 * edge * (p['plate'] < 0.5))                 # the shadow under the plates' side edge
+    c = _lerp(c, G_RIM, 0.8 * edge * (p['plate'] >= 0.5))
+    c = _lerp(c, L(0.03, 0.05, 0.03), _sm(0.25, 0.50, p['eye']))                        # eyes,
+    c = _lerp(c, L(0.75, 0.95, 0.60), _sm(0.93, 0.99, np.exp(-((a - np.sign(a) * 0.56) / 0.13) ** 2) * np.exp(-((t - 0.882) / 0.030) ** 2)))
+    c = _lerp(c, L(0.40, 0.24, 0.10), _sm(0.30, 0.60, p['jaw']))                        # jaws,
+    c = _lerp(c, L(0.10, 0.30, 0.08), _sm(0.15, 0.35, p['gem']))                        # the forehead gem
+    c = _lerp(c, GLOW_M, _sm(0.35, 0.6, p['gem'])); c = _lerp(c, GLOW_C, _sm(0.75, 0.97, p['gem']))
+    c = _lerp(c, L(0.50, 0.62, 0.30), 0.25 * _veins(Pt, 64, 6.0, 0.03) * (1 - p['plate']))
+    c = c * (0.62 + 0.48 * _sm(-0.7, 0.75, N[:, 2]))[:, None]                           # lit from above
+    c = _lerp(c, L(0.95, 1.0, 0.80), 0.45 * np.exp(-(_noise(Pt, 65, 17.0) / 0.08) ** 2) * _sm(0.3, 0.8, N[:, 2]) * (1 - 0.85 * p['plate']))
+    c = c * (0.40 + 0.60 * _sm(0.60, 1.10, z))[:, None]                                 # its tail is deep in the cup
+    sr = np.array([egg_r(v + 0.02) for v in z], np.float32) * 0.80 * (1 + grub_relief(a, t))
+    away = r / np.maximum(sr, 0.05)
+    feeler = _sm(1.03, 1.08, away) * (t > 0.84)
+    c = _lerp(c, L(0.44, 0.50, 0.22), feeler)
+    thread = _sm(1.06, 1.14, away) * (z > 1.0) * (z < 1.5)
+    c = _lerp(c, L(0.34, 0.50, 0.16), thread)
+    return np.ones(len(Pt), bool), _lerp(c, L(0.74, 0.88, 0.46), 0.6 * thread * _sm(0.2, 0.8, N[:, 2]))
+
+INSIDE = {SAC: grub_rgb}
+
+# ------------------------------------------------------------------ the inside, painted per texel into the atlas
+# The game keeps of a material only the atlas colour and one emission strength, so the hollows, veins and wet
+# highlights of the parts the Hatch clip bares are written into the atlas here (as brood_lord_cocoon does).
+import numpy as np
+import unitkit
+
+def _noise(P, seed, freq):
+    """Smooth 3D value noise, about -0.7..0.7, at the points P (n, 3)."""
+    G = np.random.RandomState(seed).uniform(-1, 1, (32, 32, 32)).astype(np.float32)
+    Q = P * freq + 100.0
+    i = np.floor(Q).astype(int)
+    f = Q - i
+    f = f * f * (3 - 2 * f)
+    out = np.zeros(len(P), np.float32)
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                out += w * G[(i[:, 0] + dx) % 32, (i[:, 1] + dy) % 32, (i[:, 2] + dz) % 32]
+    return out
+
+def _sm(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+def _lerp(a, b, f):
+    return a + (np.array(b, np.float32) - a) * np.asarray(f, np.float32)[:, None]
+
+def _fill(P, c):
+    return np.tile(np.array(c, np.float32), (len(P), 1))
+
+def _veins(P, seed, freq, width, warp=0.05):
+    """A net of thin lines (0..1): the zero crossings of a warped noise."""
+    w = np.stack([_noise(P, seed + 1 + k, freq * 1.3) for k in range(3)], 1) * warp
+    return np.exp(-(_noise(P + w, seed, freq) / width) ** 2)
+
+def _polyline(P, pts):
+    """(distance, index along the polyline as a float, nearest point) of the points P to the polyline pts."""
+    best = np.full(len(P), 1e9, np.float32); idx = np.zeros(len(P), np.float32); near = np.zeros((len(P), 3), np.float32)
+    A = np.array([tuple(p) for p in pts], np.float32)
+    for i in range(len(A) - 1):
+        a, d = A[i], A[i + 1] - A[i]
+        u = np.clip(((P - a) @ d) / max(float(d @ d), 1e-9), 0, 1)
+        q = a + u[:, None] * d
+        dist = np.linalg.norm(P - q, axis=1)
+        m = dist < best
+        best[m] = dist[m]; idx[m] = i + u[m]; near[m] = q[m]
+    return best, idx, near
+
+def inside_texels(ob, R=2048):
+    """Repaints the atlas texels of the INSIDE materials from their rest position and normal: INSIDE[material] is
+    fn(P, N) -> (mask, linear colours)."""
+    from PIL import Image
+    me = ob.data
+    me.calc_loop_triangles()
+    T = len(me.loop_triangles)
+    tl = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('loops', tl); tl = tl.reshape(T, 3)
+    tv = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('vertices', tv); tv = tv.reshape(T, 3)
+    tm = np.zeros(T, np.int32); me.loop_triangles.foreach_get('material_index', tm)
+    co = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    ua = np.zeros(len(me.loops) * 2, np.float32); me.uv_layers['Atlas'].data.foreach_get('uv', ua); ua = ua.reshape(-1, 2)
+    cn = np.zeros(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3)
+    pos = np.zeros((R, R, 3), np.float32); nor = np.zeros((R, R, 3), np.float32)
+    mat = np.full((R, R), -1, np.int8)
+    for t in range(T):          # the kit's rasterisation (bake_atlas), so the texels are the same ones
+        p = ua[tl[t]] * R
+        x0, y0 = np.floor(p.min(0)).astype(int) - 1
+        x1, y1 = np.ceil(p.max(0)).astype(int) + 1
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, R - 1), min(y1, R - 1)
+        (a0, a1), (b0, b1), (c0, c1) = p
+        den = (b1 - c1) * (a0 - c0) + (c0 - b0) * (a1 - c1)
+        if abs(den) < 1e-9 or x1 < x0 or y1 < y0:
+            continue
+        X_, Y_ = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((b1 - c1) * (X_ - c0) + (c0 - b0) * (Y_ - c1)) / den
+        w1 = ((c1 - a1) * (X_ - c0) + (a0 - c0) * (Y_ - c1)) / den
+        w2 = 1 - w0 - w1
+        m = (w0 >= -0.3) & (w1 >= -0.3) & (w2 >= -0.3)
+        m &= ((w0 >= 0) & (w1 >= 0) & (w2 >= 0)) | (mat[y0:y1 + 1, x0:x1 + 1] < 0)
+        if not m.any():
+            continue
+        ys, xs = np.nonzero(m)
+        ys += y0; xs += x0
+        W_ = np.stack([w0[m], w1[m], w2[m]], 1)
+        pos[ys, xs] = W_ @ co[tv[t]]
+        nor[ys, xs] = W_ @ cn[tl[t]]
+        mat[ys, xs] = tm[t]
+    nor /= np.maximum(np.linalg.norm(nor, axis=2, keepdims=True), 1e-6)
+    path = os.path.join(unitkit.OUT, 'tex', 'atlas.png')
+    out = ((np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255) ** 2.2)[::-1].copy()
+    n = 0
+    for mi, fn in INSIDE.items():
+        ys, xs = np.nonzero(mat == mi)
+        if not len(ys):
+            continue
+        m, rgb = fn(pos[ys, xs], nor[ys, xs])
+        out[ys[m], xs[m]] = np.clip(rgb[m], 0, 1)
+        n += int(m.sum())
+    filled = mat >= 0
+    for _ in range(8):          # grow the islands into the empty texels around them, as the kit does
+        f = filled.astype(np.float32)
+        acc = np.zeros_like(out); cnt = np.zeros_like(f)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            acc += np.roll(out * f[..., None], (dy, dx), (0, 1)); cnt += np.roll(f, (dy, dx), (0, 1))
+        grow = ~filled & (cnt > 0)
+        out[grow] = acc[grow] / cnt[grow][:, None]
+        filled = filled | grow
+    out[~filled] = 0.2
+    Image.fromarray((np.clip(out, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(path)
+    print('PAINT inside: %d texels' % n, flush=True)
+
+_bake_atlas, _use_atlas = unitkit.bake_atlas, unitkit.use_atlas
+def bake_atlas(ob, R=2048):
+    _bake_atlas(ob, R)
+    inside_texels(ob, R)
+unitkit.bake_atlas = bake_atlas
+def use_atlas(ob):
+    if 'repaint' in ARGS and 'bake' not in ARGS:     # only the inside texels again, without a new projection
+        inside_texels(ob)
+    _use_atlas(ob)
+unitkit.use_atlas = use_atlas
 
 UNIT = dict(
     slug='grove_larva_egg',

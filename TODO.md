@@ -428,3 +428,9 @@ Candidates so far: `twin_soul_avatar` (light body and two faces, two passes plus
   `soul_ferry_shroud` left as it was (its lantern reads well). Each changed unit has `inside.py` and
   `tex/atlas_base.png` (the atlas as baked, which `repaint` starts from). Leftovers: wyrm's belly pale at game
   size; mortar's sinews are straight and read as wires; ravager's core is a smooth ball with a bright furrow net.
+- U18, done: Hatch interiors of `lurker_egg` (curled scorpion embryo with claws, plates, tail), `grove_larva_egg`
+  (the grove larva: ringed grub, plates, head), `baneling_cocoon` (the tick: acid sacs on a web, belly plates, head
+  shield), `amber_ferry_cocoon` (amber sacs in a dark web, veined husk lining; core mesh thinned). New materials
+  with `paint=False`; `Idle` re-rendered. Leftovers: the single-sided shell shards of the two eggs and the
+  baneling dome show the mirrored outside paint on their inner faces (lining needs a second skin); lurker's back
+  plates are regular stripes; larva's face is simple; tick's head sits low behind the front shard.
