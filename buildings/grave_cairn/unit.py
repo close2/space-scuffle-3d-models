@@ -773,30 +773,14 @@ buildingkit.set_views, buildingkit.write_jobs = set_views, write_jobs
 
 # Flow paints red glow onto the stone round the eyes, runes and crevices; those surfaces are bare at the start of
 # Construct, so every strongly red texel of the stone, bone and iron (not the cloth) is turned grey after the bake.
-_bake = buildingkit.unitkit.bake_atlas
-
-def bake_atlas(ob, R=2048):
-    _bake(ob, R)
-    import numpy as np
-    from PIL import Image, ImageDraw
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tex', 'atlas.png')
-    im = Image.open(path).convert('RGB')
-    mask = Image.new('L', im.size, 0)
-    dr = ImageDraw.Draw(mask)
-    uv = ob.data.uv_layers['Atlas'].data
-    for p in ob.data.polygons:
-        if p.material_index in (STONE, BONEM, IRONM):
-            dr.polygon([(uv[l].uv.x * im.width, (1 - uv[l].uv.y) * im.height) for l in p.loop_indices], fill=255, outline=255)
-    a = np.asarray(im).astype(np.float32)
-    r, g, b_ = a[..., 0], a[..., 1], a[..., 2]
-    red = (np.asarray(mask) > 0) & (r > 1.35 * g + 10) & (r > 1.6 * b_)
-    v = 0.5 * (g + b_) + 0.12 * (r - g) + 4
-    for c, k in ((0, 1.0), (1, 1.0), (2, 1.06)):
-        a[..., c] = np.where(red, np.clip(v * k, 0, 255), a[..., c])
-    Image.fromarray(a.astype(np.uint8)).save(path)
+# The stone also comes out mid-grey where the artwork is charcoal: it is darkened, keeping the worn light edges.
+def after_bake(at):
+    red = at.sel(mat=(STONE, BONEM, IRONM), fn=lambda r, g, b: (r > 1.35 * g + 0.04) & (r > 1.6 * b))
+    at.grey(red)
     print('PAINT greyed', int(red.sum()), 'red texels on stone, bone and iron', flush=True)
-
-buildingkit.unitkit.bake_atlas = bake_atlas
+    stone = at.sel(mat=STONE)
+    at.gamma(stone, 1.2)
+    at.mul(stone, (0.85, 0.85, 0.86))
 
 NOTE = ('Dark grey stone skulls and near-black boulders, must stay dark, never pale or mid-grey; pale ivory bones and small bone skulls; '
         'dark crimson rags; dark iron spears. The black eye sockets and nose holes, the glowing red eyes, runes and red patches between the '
@@ -810,6 +794,8 @@ UNIT = dict(
     paint_notes={v: NOTE for v in ('side', 'top', 'front', 'back')},
     build=build,
     materials=MATS,
+    after_bake=after_bake,
+    trim_paint=True,
     legs=lambda: [],
     frame=((0, 0, 0.45), 1.0),   # the bounds before the heap was added, so every picture keeps its framing
     clips={'Idle': dict(frames=IDLE, pose=hidden(idle), loop=True),

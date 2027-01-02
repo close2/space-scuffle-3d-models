@@ -42,3 +42,18 @@ side-by-side picture, before you change anything, and say in one line per fault 
 
 Per building: what was wrong, what you changed, bounds, vertex count, checker result (FAIL lines in full),
 silhouette overlap per paint view if repainted, Flow attempts used, and what is still off against the artwork.
+
+## Kit helpers for this round
+
+All in `kit/buildingkit.py`, switched on by keys of `UNIT`; details under "Building helpers" in `kit/README.md`.
+Use them instead of a `bake_atlas` wrapper of your own; an atlas-only change keeps the mesh, so the checker stays clean.
+- Chitin pale or grey-blue, stone mid-grey, paving too light: `after_bake=fn(at)` with `at.sel(mat=...)` and
+  `at.gamma` / `at.saturate` / `at.mul` / `at.tint`. Start from the README's recipes and compare with the artwork.
+- Red (or other) glow halo painted onto stone: `at.grey(at.sel(mat=..., fn=...))` in the same function.
+- Flow drew halos, shadows or ground outside the building and the painting sits shifted (`paint/fit_*.jpg`, overlap
+  below 0.9): `trim_paint=True`.
+- Cave or burrow is a flat orange area but has depth: `hole_glow(at, axis, mat=CAVE, cell=0.13)`. It is a flat panel:
+  build `tunnel(...)` into it first, then no `hole_glow` is needed.
+- Amber reads as an orange blob: `amber_cells(at, mat=AMBER)`; keep `emit` at 0.15 to 0.25.
+- Tall narrow tower with soft paint, only if you have Flow and repaint anyway: `paint_split=2` (untried with Flow).
+- After changing `after_bake`: `bake stills`, both clips at full quality, `glb`, overview, checker (step 4).

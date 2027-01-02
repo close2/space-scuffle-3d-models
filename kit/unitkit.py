@@ -576,6 +576,8 @@ def strip(paths, out, cell=360, cols=5):
 PAINT_RES = (2720, 1530)
 VIEWS = {}       # name -> (right axis, up axis, centre along right, centre along up, width in units, mirror, body only)
 LIMB_BONES = ()  # bone-name prefixes of the limbs hidden in the 'side_body' view
+VIEW_FADE = {}   # optional, view name -> (bottom, top): share of the frame height over which the view's weight fades out
+                 # toward that edge (0: no fade). For views that show a part of the model (buildingkit's paint_split).
 
 def set_views(ob, limb_bones):
     """Orthographic 16:9 paint views framed on the rest pose. 'side' is seen from the right and mirrored onto both
@@ -804,11 +806,17 @@ def bake_atlas(ob, R=2048):
         py = ((P @ np.array(up) - cu) / (Wd * H / Wp) + 0.5) * H - 0.5
         ix, iy = np.clip(np.round(px).astype(int), 0, Wp - 1), np.clip(np.round(py).astype(int), 0, H - 1)
         ok = (nd > 0.15) & valid[iy, ix]
+        if name in VIEW_FADE:   # a view of a part: texels outside its frame get nothing from it
+            ok &= (np.abs(px - ix) <= 0.5) & (np.abs(py - iy) <= 0.5)
         bvh, dv = trees[body], V(d)
         for i in np.nonzero(ok)[0]:
             if bvh.ray_cast(V(P[i]) + V(N[i]) * 0.006 + dv * 0.004, dv)[0] is not None:
                 ok[i] = False
         w = np.where(ok, nd ** 3, 0).astype(np.float32)
+        if name in VIEW_FADE:
+            for share, dist in zip(VIEW_FADE[name], (py, H - 1 - py)):
+                if share > 0:
+                    w *= np.clip(dist / (share * H), 0.0, 1.0).astype(np.float32)
         acc[ys, xs] += img[iy, ix] * w[:, None]
         wsum[ys, xs] += w
         print('PAINT %s: %d texels painted' % (name, int(ok.sum())), flush=True)

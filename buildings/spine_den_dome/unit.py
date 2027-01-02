@@ -765,26 +765,15 @@ def write_jobs(unit):
 
 buildingkit.set_views, buildingkit.write_jobs = set_views, write_jobs
 
-# The projected paint leaves the chitin paler than the artwork's plates: darken the chitin's texels after the bake.
-_bake = buildingkit.unitkit.bake_atlas
-
-def bake_atlas(ob, R=2048):
-    _bake(ob, R)
-    from PIL import Image, ImageDraw
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tex', 'atlas.png')
-    im = Image.open(path).convert('RGB')
-    mask = Image.new('L', im.size, 0)
-    dr = ImageDraw.Draw(mask)
-    uv = ob.data.uv_layers['Atlas'].data
-    for p in ob.data.polygons:
-        if p.material_index == CHITIN:
-            pts = [(uv[l].uv.x * im.width, (1 - uv[l].uv.y) * im.height) for l in p.loop_indices]
-            dr.polygon(pts, fill=255, outline=255)
-    dark = im.point(lambda v: int(v * CHITIN_DARKEN))
-    Image.composite(dark, im, mask).save(path)
-
-CHITIN_DARKEN = 0.68
-buildingkit.unitkit.bake_atlas = bake_atlas
+# The projected paint leaves the chitin paler and greyer than the artwork's plates, and the cave was a flat orange
+# panel: both are corrected in the atlas after the bake (kit helpers).
+def after_bake(at):
+    hole_glow(at, TURN @ -rad(AM), mat=CAVE, cell=0.13, seam=0.4)      # depth gradient and honeycomb cells
+    ch = at.sel(mat=CHITIN)
+    at.gamma(ch, 1.12)
+    at.saturate(ch, 1.55)
+    at.mul(ch, (0.90, 0.98, 1.0))
+    at.tint(ch * at.sel(val=(0.0, 0.30), soft=0.1), (0.42, 0.24, 0.30), 0.35)       # maroon in the shadows
 
 NOTE = ('The chitin plates are dark: deep teal-green and dark violet, almost black in the gaps; they must stay as dark as rendered, never pale, grey or blue-white. '
         'The glowing amber inside of the cave, the round green sacs, the green eyes, the amber gems and the slime glow exactly as rendered: keep their shapes '
@@ -798,6 +787,7 @@ UNIT = dict(
     paint_notes={v: NOTE for v in ('side', 'front', 'back', 'top')},      # write_jobs copies the side prompt for 'left'
     build=build,
     materials=MATS,
+    after_bake=after_bake,
     legs=lambda: [],
     clips={'Idle': dict(frames=IDLE, pose=idle, loop=True),
            'Construct': dict(frames=CONSTRUCT, pose=construct)},

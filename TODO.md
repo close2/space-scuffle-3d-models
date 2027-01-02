@@ -460,3 +460,9 @@ Sweep of 2027-01-02: 23 of 71 buildings failed `Idle loops`; contact sheets in `
   and the Tesla beads fly back in one frame unhidden; `robotic_assembly_bay_dome` windows hidden behind the yoke;
   `stellar_portal_dome` has a flat white rectangle behind the crystal; 11 of the 13 fail the new
   `Construct ends in the first pose of Idle` check (for the batch after B4).
+- **B0 (done):** kit helpers in `kit/buildingkit.py`, all opt-in through `UNIT` keys: `after_bake=fn(at)` with
+  `Atlas` (`sel`, `mul`, `gamma`, `saturate`, `tint`, `toward`, `grey`), `trim_paint`, `hole_glow`, `tunnel`,
+  `amber_cells`, `paint_split` (not tried with Flow). Docs: "Building helpers" in `kit/README.md`. Proved on
+  `spine_den_dome` (chitin dark teal, cave gradient), `ancient_tree_dome` (amber cells), `grave_cairn` (charcoal
+  stone). Gains are modest: they fix colour, not shape. Leftover: spine den cave lacks the yellow core; amber
+  reads as honeycomb, not glass; `tunnel` untested on a building.

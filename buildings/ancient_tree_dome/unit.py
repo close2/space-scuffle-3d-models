@@ -761,6 +761,9 @@ def write_jobs(unit):
 
 buildingkit.set_views, buildingkit.write_jobs = set_views, write_jobs
 
+def after_bake(at):
+    amber_cells(at, mat=AMBERM)          # honey cells with dark seams and bright cores instead of flat orange
+
 NOTE = ('The glowing green sacs, the glowing orange amber lumps, the green slime drips and the black cave mouth stay exactly as rendered: keep their shapes '
         'and colours and paint nothing over them. Paint no new sacs, amber, plates, claws, fungi or holes anywhere: only bark grain, cracks, moss, fine roots and wear on the shapes that are there.')
 UNIT = dict(
@@ -771,6 +774,7 @@ UNIT = dict(
     paint_notes={v: NOTE for v in ('side', 'front', 'back', 'top')},      # write_jobs copies the side prompt for 'left'
     build=build,
     materials=MATS,
+    after_bake=after_bake,
     legs=lambda: [],
     clips={'Idle': dict(frames=IDLE, pose=idle, loop=True),
            'Construct': dict(frames=CONSTRUCT, pose=construct)},

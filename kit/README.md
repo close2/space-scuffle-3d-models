@@ -104,3 +104,35 @@ that bone to rest explicitly, and the other way round.
 **More clips (Idle, Cast, mode clips such as BurrowedEnter):** `CLIPS.md` is the list, `BRIEF_CLIPS.md` the brief,
 `clipkit.py` the helpers (mode geometry, hidden bones), `glbcheck.py` and `above.py` the checks. `UNIT['fx']` may be
 a list of effects, one per clip.
+
+## Building helpers (`buildingkit.py`, all opt-in; a unit.py that does not ask for them builds exactly as before)
+
+Three keys of `UNIT` switch them on; the docstrings are the reference.
+- **`trim_paint=True`** (or a dict of `trim_paintings`' arguments): before every bake each `flow/paint_<view>.png`
+  is cut to the render's outline `paint/mask_<view>.png`; what lies outside becomes backdrop grey. Use it when Flow
+  drew glow halos, shadows or ground: they change the outline the kit fits the picture by (look at
+  `paint/fit_<view>.jpg`). `fill={'top': (r, g, b)}` also fills areas inside the outline that Flow left grey.
+  Rewrites the pictures in place, idempotent.
+- **`after_bake=fn(at)`**: called with an `Atlas` after every bake, saved afterwards. Replaces the per-building
+  `bake_atlas` wrappers. `m = at.sel(mat=, bone=, where=, hue=, sat=, val=, fn=, soft=)` selects texels by
+  material index, bone-name prefix (= part), face position, and colour range; masks multiply. Then
+  `at.mul(m, k)` (darken or cast), `at.gamma(m, g)` (darken middle tones, keep highlights), `at.saturate(m, k)`,
+  `at.tint(m, rgb, amount)` (hue only), `at.toward(m, rgb, amount)`, `at.grey(m)` (red halos on stone). Colours
+  are sRGB 0..1. Recipes that were checked against the artwork:
+  chitin (`spine_den_dome`): `gamma 1.12, saturate 1.55, mul (0.90, 0.98, 1.0)`, then
+  `tint(m * at.sel(val=(0, 0.30), soft=0.1), (0.42, 0.24, 0.30), 0.35)` for maroon shadows;
+  Coven stone (`grave_cairn`): `gamma 1.2, mul (0.85, 0.85, 0.86)`; red halo: `at.grey(at.sel(mat=..., fn=lambda r,
+  g, b: (r > 1.35 * g + 0.04) & (r > 1.6 * b)))`.
+- `hole_glow(at, axis, mat=CAVE, cell=0.13)` inside `after_bake`: repaints a cave's unpainted emissive faces by
+  real depth along `axis` (into the hole): dark brown rim, orange, yellow-hot far end, optional honeycomb cells.
+  It needs a hole that exists as geometry. Where the "cave" is a flat panel, build `tunnel(b, mouth, axis, w, h,
+  depth, bone, mat)` first (the tube of `behemoth_den_dome`, vertex-coloured with `hole_ramp`); that changes the
+  mesh, so the glb check against the old file will show the new primitive.
+- `amber_cells(at, mat=AMBER)` inside `after_bake`: amber as honey cells with dark seams, bright cores and small
+  glints, on top of the tones the faces already have. `cell` 0.12 m for lumps of 0.2 to 0.4 m; smaller cells turn
+  to speckle at the atlas's resolution. Keep the material's `emit` at 0.15 to 0.25.
+- **`paint_split=2`**: every upright paint view becomes two stacked views (`front_1` lowest, `front_2`), each
+  framed on its half, overlapping and faded into each other in the bake: a tower 6 m tall and 1.5 m wide gets
+  1.8 times the paint resolution. Needs new `refviews` and new Flow pictures for every upright view (job names
+  `paint_front_1` ...). Not yet tried with Flow: check `paint/fit_<view>.jpg` and the overlaps; if Flow redraws the
+  whole tower into a slice, go back to whole views.
