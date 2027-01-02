@@ -37,8 +37,10 @@ MATS = [
     # the body inside and the inside of the sack: no paint view sees them, inside_texels writes their texels
     dict(name='Flesh', rough=0.6, coat=0.15, emit=0.10, paint=False),
     dict(name='Lining', rough=0.7, coat=0.1, emit=0.10, paint=False),
+    # the small hand outside the sack: painted by the views like the cloth, not by inside_texels
+    dict(name='Hand', rough=0.6, coat=0.15, emit=0.10),
 ]
-CLOTHM, GLOWSKIN, GLOW, BONEM, LEATHERM, IRONM, FLESHM, LININGM = range(8)
+CLOTHM, GLOWSKIN, GLOW, BONEM, LEATHERM, IRONM, FLESHM, LININGM, HANDM = range(9)
 
 # ------------------------------------------------------------------ directions on the sack
 C = V((0, 0, 1.40)); RX, RZ = 1.05, 0.98
@@ -387,11 +389,11 @@ def small_hand(b):
     ea, ee = basis(PD)
     b.blob(sack_pt(PD, 0.0), ea * 0.11, 0.11, 0.035, 'flap0', CAVE, up=PD, n=8, k=4, mat=CLOTHM)
     palm = sack_pt(off(PD, 0.07, -0.05), 0.045)
-    b.tube([sack_pt(PD, -0.04), palm], [0.04, 0.05], 'hand', lambda t, th, co: mix(PINK_D, PINK, t), n=6, mat=FLESHM)
+    b.tube([sack_pt(PD, -0.04), palm], [0.04, 0.05], 'hand', lambda t, th, co: mix(PINK_D, PINK, t), n=6, mat=HANDM)
     for i in range(4):
         tip = sack_pt(off(PD, 0.22 + 0.02 * (i % 2), -0.20 + 0.075 * i), 0.012)
         b.tube([palm, (palm + tip) / 2 + PD * 0.045, tip], [0.022, 0.017, 0.006], 'hand',
-               lambda t, th, co: mix(PINK, PINK_D, ss(0.6, 1.0, t)), n=5, k=5, mat=FLESHM, capk=1.0)
+               lambda t, th, co: mix(PINK, PINK_D, ss(0.6, 1.0, t)), n=5, k=5, mat=HANDM, capk=1.0)
 
 def bat(b, d, s):
     """An iron bat ornament riveted where a strap comes over the top."""

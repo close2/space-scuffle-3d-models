@@ -309,7 +309,8 @@ def petal_inside(P, N):
     """(mask, colours) for the chitin texels: the inner faces of the four petals, which no paint view sees, are a
     dark wet green with lime veins, pale slime strands and a darker hinge."""
     r = np.hypot(P[:, 0], P[:, 1])
-    inward = (P[:, 0] * N[:, 0] + P[:, 1] * N[:, 1]) / np.maximum(r, 1e-4) - 0.6 * N[:, 2]
+    # an inner face looks toward the axis and down; near the crown the outer faces look up and must keep their paint
+    inward = (P[:, 0] * N[:, 0] + P[:, 1] * N[:, 1]) / np.maximum(r, 1e-4) + 0.6 * N[:, 2]
     mask = (P[:, 2] > surf(PLID, 0.0)[0].z - 0.04) & (inward < -0.25)
     c = _lerp(np.tile(np.array(L(0.07, 0.24, 0.10), np.float32), (len(P), 1)), L(0.24, 0.55, 0.16), _sm(-0.2, 0.4, _noise(P, 41, 4.0)))
     c = _lerp(c, L(0.04, 0.12, 0.07), 0.6 * _sm(0.05, 0.4, _noise(P, 42, 7.0)))

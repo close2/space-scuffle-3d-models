@@ -434,3 +434,7 @@ Candidates so far: `twin_soul_avatar` (light body and two faces, two passes plus
   with `paint=False`; `Idle` re-rendered. Leftovers: the single-sided shell shards of the two eggs and the
   baneling dome show the mirrored outside paint on their inner faces (lining needs a second skin); lurker's back
   plates are regular stripes; larva's face is simple; tick's head sits low behind the front shard.
+- U20, done: `Idle` of the four U16 units re-rendered. Fixed: `blighted_bloater_shroud` small hand has its own
+  material `Hand` (it had turned dark red); `brood_lord_cocoon` petal tips no longer repainted lime (sign in
+  `petal_inside`). Leftover: the flesh in `burial_shroud`'s front tear is dark maroon instead of the old bright
+  red (brightening it means recolouring the figure `Hatch` bares).
