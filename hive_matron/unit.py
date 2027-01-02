@@ -392,37 +392,6 @@ def build(b):
 MOUND_C, MOUND_R, MOUND_H = V((0.05, 0, 0)), (1.15, 1.30), 0.62
 CLODS = ['clod1', 'clod2', 'clod3', 'clod4']
 
-def heap(b, name, c, rx, ry, h, mats, chunks=13, seed=1, hole=0.45):
-    """A rough heap of loose earth on its own bone `name` (head 0.04 under the ground point c): a strongly lumped
-    dome of radii rx (along X), ry and height h, and angular chunks of earth piled on it from `hole` (relative
-    radius) outward, so the middle stays free for what stands out of the earth. About 70 + 15 per chunk vertices.
-    In clips scale the bone (x, height, y)."""
-    rng = random.Random(seed)
-    c = V(c)
-    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
-    prof = [(0.0, 1.00), (0.20, 0.88), (0.50, 0.62), (0.80, 0.36), (1.0, 0.12)]
-    ph = [rng.uniform(0, 6.28) for _ in range(4)]
-
-    def lump(t, th):
-        return 1 + (0.13 * sin(3 * th + ph[0]) + 0.10 * sin(5 * th + ph[1] + 4 * t) + 0.07 * sin(8 * th + ph[2])
-                    + 0.05 * sin(13 * th + ph[3] + 9 * t)) * (1 - 0.25 * t)
-    b.tube([c + V((0, 0, -0.03 + (h + 0.03) * t)) for t, _ in prof], [(ry * r, rx * r) for _, r in prof],
-           name, (0.3, 0.2, 0.1), n=14, up=(1, 0, 0), mat=mats[0], mod=lump, capk=0.03)
-
-    def height(r):
-        for (t0, r0), (t1, r1) in zip(prof, prof[1:]):
-            if r1 <= r <= r0:
-                return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
-        return h if r < 0.5 else 0.0
-    for i in range(chunks):
-        a = 2 * pi * (i + rng.uniform(-0.35, 0.35)) / chunks
-        r = rng.uniform(hole, 0.72) if i % 2 else rng.uniform(0.78, 1.02)
-        sz = rng.uniform(0.15, 0.25) * (rx + ry) / 2 * (1.0 if i % 2 else 0.72)
-        p = c + V((rx * r * cos(a), ry * r * sin(a), height(r) + sz * rng.uniform(0.05, 0.4)))
-        ax = V((cos(a + rng.uniform(0.4, 2.2)), sin(a + 1.0), rng.uniform(-0.5, 0.5))).normalized()
-        b.blob(p, ax * sz * 1.2, sz, sz * rng.uniform(0.6, 0.85), name, (0.4, 0.3, 0.2), n=5, k=3,
-               mat=mats[(i * 2 + i // 3) % 3], e=3.2)
-
 def build_burrow(b):
     """The heap of earth the matron lies in and four clods she throws up, on bones of their own. The Builder and
     bone() of this unit take design units, so the earth is made with the kit's own (world units)."""
@@ -431,8 +400,8 @@ def build_burrow(b):
     bone, Builder.vert = _bone, _vert
     try:
         with extras(b):
-            heap(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=7)
-            clods(b, CLODS, MOUND_C, 1.05, 0.10, EARTH[:2])
+            mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=7, rough=1.0)
+            clods(b, CLODS, MOUND_C, 1.05, 0.10, EARTH, rough=1.0)
     finally:
         bone, Builder.vert = mine, vert
 
@@ -485,8 +454,13 @@ A_WIND, A_HIT, A_HOLD = (-125, 70, 125), (-38, 8, -6), (-44, 4, -16)
 STRETCH = 0.30
 RLAG = 2.0                           # the right talon strikes two frames after the left
 
+def lagged(f, lag):
+    """Frame f as a part lagging by `lag` frames sees it; the lag runs out over the last six frames, so every
+    part ends exactly in the rest pose."""
+    return f - lag * min(1.0, (ATTACK_FRAMES - f) / 6)
+
 def ac(keys, f, lag=0.0):
-    return curve([(0, 0, 's')] + keys + [(ATTACK_FRAMES, 0, 's')], f - lag)
+    return curve([(0, 0, 's')] + keys + [(ATTACK_FRAMES, 0, 's')], lagged(f, lag))
 
 def attack(f):
     """Matron Talons: the torso leans back and both talons rear up over the shoulders (frames 0-7), then jab
@@ -512,7 +486,7 @@ def attack(f):
         prev = -(p_body + p_waist + p_chest)          # what the arm inherits, as a change of world direction
         for i, (nm, r) in enumerate(ARM):
             a = curve([(0, r, 's'), (F_WIND, A_WIND[i], 's'), (F_HIT, A_HIT[i], 'i'), (F_HOLD, A_HOLD[i], 'o'),
-                       (ATTACK_FRAMES, r, 's')], f - lag)
+                       (ATTACK_FRAMES, r, 's')], lagged(f, lag))
             R = Ry(-d((a - r) - prev))
             if i == 0:                                # elbows out while rearing up
                 R = Rz(s * d(ac([(F_WIND, 16, 's'), (F_HIT, -4, 'i'), (F_HOLD, -3, 'o')], f, lag))) @ R
@@ -609,8 +583,8 @@ def cast(f):
     fk = {
         'body': (Ry(d(cc([(8, 5, 's'), (11, -3, 'i'), (16, -1, 'o')], f))),
                  (cc([(8, 0.05, 's'), (11, -0.04, 'i'), (16, -0.02, 'o')], f), 0, cc([(8, -0.06, 's'), (11, 0.03, 'i'), (16, 0, 'o')], f))),
-        'abd1': (Ry(d(cc([(8, 20, 's'), (11, 34, 'i'), (15, 27, 'o'), (22, 6, 's')], f))),),
-        'abd2': (Ry(d(cc([(8, 16, 's'), (11.5, 38, 'i'), (15, 28, 'o'), (22, 5, 's')], f))),),
+        'abd1': (Ry(d(cc([(8, 26, 's'), (11, 42, 'i'), (15, 33, 'o'), (22, 7, 's')], f))),),
+        'abd2': (Ry(d(cc([(8, 22, 's'), (11.5, 44, 'i'), (15, 32, 'o'), (22, 6, 's')], f))),),
         'waist': (Ry(d(cc([(8, 8, 's'), (11, -5, 'i'), (16, -2, 'o')], f))),),
         'chest': (Ry(d(cc([(8, 7, 's'), (11, -5, 'i'), (16, -2, 'o')], f))),),
         'head': (Ry(d(cc([(8, -6, 's'), (11, 12, 'i'), (17, 5, 'o')], f))),),
@@ -651,17 +625,20 @@ def cast_trails():
 # crown of the head and the leaf crest stand out of the heap, as in the artwork.
 ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES = 36, 30, 48
 SINK, BACK = 1.72, -0.20
+TUCK = (50.0, 20.0)   # degrees the two abdomen joints fold down when tucked
 CLOD_FROM = [MOUND_C + V((0.5 * cos(a), 0.5 * sin(a), 0.15)) for a in (0.9, 2.4, 3.9, 5.5)]
 
-def burrowed(u, lift=0.0, pitch=0.0, yaw=0.0, churn=0.0, w=0.0, fan=0.0, head=(0.0, 0.0)):
+def burrowed(u, lift=0.0, pitch=0.0, yaw=0.0, churn=0.0, w=0.0, fan=0.0, head=(0.0, 0.0), tuck=None, fwd=0.0):
     """The pose between the rest pose (u = 0) and the burrowed pose (u = 1). lift raises the body; pitch and yaw
     (degrees) turn it; churn (0..1) makes legs, talons and abdomen dig with phase w; fan (degrees) spreads the
-    crest; head = (pitch, yaw) of the head in degrees."""
+    crest; head = (pitch, yaw) of the head in degrees. tuck (0..1, default u) folds the abdomen down under the
+    body, so that it goes into the earth inside the heap's footprint; fwd moves the body forward (world units)."""
     d = radians
+    tuck = u if tuck is None else tuck
     fk = {
-        'body': (Rz(d(yaw)) @ Ry(d(pitch)), (BACK * u, 0, lift - SINK * u)),
-        'abd1': (Rz(d(5.0) * churn * sin(w)) @ Ry(-d(10.0 * u)),),
-        'abd2': (Rz(d(7.0) * churn * sin(w - 0.8)) @ Ry(-d(8.0 * u)),),
+        'body': (Rz(d(yaw)) @ Ry(d(pitch)), (BACK * u + fwd, 0, lift - SINK * u)),
+        'abd1': (Rz(d(5.0) * churn * sin(w)) @ Ry(-d(10.0 * u + TUCK[0] * tuck)),),
+        'abd2': (Rz(d(7.0) * churn * sin(w - 0.8)) @ Ry(-d(8.0 * u + TUCK[1] * tuck)),),
         'waist': (Ry(d(8.0 * u)),),
         'chest': (Ry(d(8.0 * u)),),
         'head': (Rz(d(head[1])) @ Ry(d(10.0 * u + head[0])),),
@@ -676,7 +653,7 @@ def burrowed(u, lift=0.0, pitch=0.0, yaw=0.0, churn=0.0, w=0.0, fan=0.0, head=(0
 
     def foot(lg):
         ph = w + 2 * pi * lg['ph']
-        return V((BACK * u, 0, -SINK * u)) + churn * V((0.10 * sin(ph), 0, 0.12 * max(0.0, cos(ph)) * (1 - u))), 0.0
+        return V((BACK * u + fwd, 0, -SINK * u)) + churn * V((0.10 * sin(ph), 0, 0.12 * max(0.0, cos(ph)) * (1 - u))), 0.0
     return fk, foot, {}
 
 def earth(fk, scales, grow, height=None):
@@ -691,13 +668,15 @@ def earth(fk, scales, grow, height=None):
 def burrowed_enter(f):
     """From the rest pose: the matron crouches with the crest spread, then digs herself in with churning legs and
     scraping talons, shaking, and sinks while the heap rises around her and clods fly; ends in the burrowed pose."""
-    u = curve([(5, 0, 's'), (29, 1, 's')], f)
+    u = curve([(9, 0, 's'), (30, 1, 's')], f)
     churn = curve([(0, 0, 's'), (6, 1, 's'), (24, 1, 's'), (33, 0, 's')], f)
     brace = curve([(0, 0, 's'), (5, 1, 's'), (13, 0, 's')], f)
     lift = -0.09 * brace + curve([(26, 0, 's'), (30, -0.04, 's'), (ENTER_FRAMES, 0, 's')], f)
     sh = sin(2 * pi * f / 5)
     fk, foot, scales = burrowed(u, lift, pitch=3.0 * brace, yaw=4.0 * churn * sh, churn=churn, w=2 * pi * f / 6,
-                                fan=10.0 * brace + 5.0 * churn * sh * u, head=(-6.0 * brace, -4.0 * churn * sh))
+                                fan=10.0 * brace + 5.0 * churn * sh * u, head=(-6.0 * brace, -4.0 * churn * sh),
+                                tuck=curve([(2, 0, 's'), (13, 1, 's')], f),     # the abdomen goes in first, inside the heap
+                                fwd=curve([(2, 0, 's'), (13, 0.30, 's'), (20, 0.30, 's'), (31, 0, 's')], f))
     earth(fk, scales, curve([(4, 0, 's'), (27, 1, 'o')], f))
     for i, nm in enumerate(CLODS):
         clod_pose(fk, scales, nm, f, 7 + 4.0 * i, 9, CLOD_FROM[i], apex=0.8 + 0.15 * (i % 2))
@@ -715,7 +694,7 @@ def burrowed_idle(f):
 
 def burrowed_leave(f):
     """From the burrowed pose: the heap heaves and bursts, the matron pushes herself up on churning legs, shakes
-    the earth off with the crest spread while the soil spreads flat and vanishes, and settles in the rest pose."""
+    the earth off with the crest spread while the heap crumbles into the ground, and settles in the rest pose."""
     u = curve([(3, 1, 's'), (18, 0, 's')], f)
     churn = curve([(1, 0, 's'), (5, 1, 's'), (15, 1, 's'), (23, 0, 's')], f)
     shake = curve([(9, 0, 's'), (14, 1, 's'), (20, 1, 's'), (27, 0, 's')], f)
@@ -723,9 +702,13 @@ def burrowed_leave(f):
     sh = sin(2 * pi * f / 4)
     fk, foot, scales = burrowed(u, lift, yaw=4.0 * shake * sh, churn=churn, w=2 * pi * f / 6,
                                 fan=10.0 * curve([(6, 0, 's'), (16, 1, 's'), (LEAVE_FRAMES, 0, 's')], f) + 4.0 * shake * sh,
-                                head=(-5.0 * shake, -4.0 * shake * sh))
-    g = curve([(0, 1, 's'), (3, 1.06, 's'), (16, 1.15, 's')], f)
-    earth(fk, scales, g if f < 17 else 0.0, curve([(0, 1, 's'), (3, 1.25, 's'), (16, 0.03, 's')], f))
+                                head=(-5.0 * shake, -4.0 * shake * sh),
+                                tuck=curve([(13, 1, 's'), (25, 0, 's')], f),    # the abdomen comes out last, through the heap
+                                fwd=curve([(2, 0, 's'), (10, 0.30, 's'), (17, 0.30, 's'), (27, 0, 's')], f))
+    if f < 6:      # the heap heaves, then crumbles into the ground under the unit: no frame in which a heap vanishes
+        earth(fk, scales, 1.0, curve([(0, 1, 's'), (2.5, 1.25, 's'), (6, 1, 's')], f))
+    else:
+        sink_pose(fk, scales, 'mound', curve([(6, 0, 's'), (22, 1, 's')], f))
     for i, nm in enumerate(CLODS):
         clod_pose(fk, scales, nm, f, 2 + 1.5 * i, 9, CLOD_FROM[i], apex=0.95 - 0.15 * (i % 2))
     return fk, foot, scales

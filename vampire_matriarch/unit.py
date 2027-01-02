@@ -494,42 +494,11 @@ def build(b):
 MOUND_C, MOUND_R, MOUND_H = V((-0.10, 0, 0)), (0.95, 1.10), 0.55
 CLODS = ['soil_clod1', 'soil_clod2', 'soil_clod3', 'soil_clod4']   # named to sort after 'pelvis': the exporter orders joints by name, and old joints must keep their index
 
-def heap(b, name, c, rx, ry, h, mats, chunks=13, seed=1, hole=0.45):
-    """A rough heap of loose earth on its own bone `name` (head 0.04 under the ground point c): a strongly lumped
-    dome of radii rx (along X), ry and height h, and angular chunks of earth piled on it from `hole` (relative
-    radius) outward, so the middle stays free for what stands out of the earth. About 70 + 15 per chunk vertices.
-    In clips scale the bone (x, height, y)."""
-    rng = random.Random(seed)
-    c = V(c)
-    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
-    prof = [(0.0, 1.00), (0.20, 0.88), (0.50, 0.62), (0.80, 0.36), (1.0, 0.12)]
-    ph = [rng.uniform(0, 6.28) for _ in range(4)]
-
-    def lump(t, th):
-        return 1 + (0.13 * sin(3 * th + ph[0]) + 0.10 * sin(5 * th + ph[1] + 4 * t) + 0.07 * sin(8 * th + ph[2])
-                    + 0.05 * sin(13 * th + ph[3] + 9 * t)) * (1 - 0.25 * t)
-    b.tube([c + V((0, 0, -0.03 + (h + 0.03) * t)) for t, _ in prof], [(ry * r, rx * r) for _, r in prof],
-           name, (0.3, 0.2, 0.1), n=14, up=(1, 0, 0), mat=mats[0], mod=lump, capk=0.03)
-
-    def height(r):
-        for (t0, r0), (t1, r1) in zip(prof, prof[1:]):
-            if r1 <= r <= r0:
-                return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
-        return h if r < 0.5 else 0.0
-    for i in range(chunks):
-        a = 2 * pi * (i + rng.uniform(-0.35, 0.35)) / chunks
-        r = rng.uniform(hole, 0.72) if i % 2 else rng.uniform(0.78, 1.02)
-        sz = rng.uniform(0.15, 0.25) * (rx + ry) / 2 * (1.0 if i % 2 else 0.72)
-        p = c + V((rx * r * cos(a), ry * r * sin(a), height(r) + sz * rng.uniform(0.05, 0.4)))
-        ax = V((cos(a + rng.uniform(0.4, 2.2)), sin(a + 1.0), rng.uniform(-0.5, 0.5))).normalized()
-        b.blob(p, ax * sz * 1.2, sz, sz * rng.uniform(0.6, 0.85), name, (0.4, 0.3, 0.2), n=5, k=3,
-               mat=mats[(i * 2 + i // 3) % 3], e=3.2)
-
 def build_burrow(b):
     """The heap of earth the matriarch lies in and four clods she throws up, on bones of their own."""
     with extras(b):
-        heap(b, 'soil', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=9)
-        clods(b, CLODS, MOUND_C, 0.90, 0.085, EARTH[:2])
+        mound(b, 'soil', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=28, rough=1.0)
+        clods(b, CLODS, MOUND_C, 0.90, 0.085, EARTH, rough=1.0)
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 32, 24
@@ -760,6 +729,7 @@ def cast_trails():
 # wings stand out of the heap, as in the artwork.
 ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES = 36, 30, 48
 SINK = 1.68
+WING_IN = 35.0   # degrees the outer wings swing forward when burrowed, so that they come out of the heap, not behind it
 CLOD_FROM = [MOUND_C + V((0.4 * cos(a), 0.45 * sin(a), 0.15)) for a in (0.9, 2.4, 3.9, 5.5)]
 
 def burrowed(u, lift=0.0, pitch=0.0, yaw=0.0, churn=0.0, w=0.0, flare=0.0, head=(0.0, 0.0)):
@@ -787,7 +757,7 @@ def burrowed(u, lift=0.0, pitch=0.0, yaw=0.0, churn=0.0, w=0.0, flare=0.0, head=
         fk['hand' + sfx] = (Ry(d(8.0) * churn * sin(w + o + 1.0)),)
         fk['wing1' + sfx] = (Rz(-s * d(flare - 10.0 * u)) @ Ry(-d(10.0 * u)),)
         fk['wing2' + sfx] = (Rx(s * d(0.4 * flare)),)
-        fk['wing3' + sfx] = (Rx(s * d(0.6 * flare)),)
+        fk['wing3' + sfx] = (Ry(-d(WING_IN * u)) @ Rx(s * d(0.6 * flare)),)
 
     def foot(lg):
         ph = w + 2 * pi * lg['ph']
@@ -831,7 +801,7 @@ def burrowed_idle(f):
 
 def burrowed_leave(f):
     """From the burrowed pose: the heap heaves and bursts, she rises out of it, shakes the earth off with spread
-    wings while the soil spreads flat and vanishes, and settles in the rest pose."""
+    wings while the heap crumbles into the ground, and settles in the rest pose."""
     u = curve([(3, 1, 's'), (18, 0, 's')], f)
     churn = curve([(1, 0, 's'), (5, 1, 's'), (15, 1, 's'), (23, 0, 's')], f)
     shake = curve([(9, 0, 's'), (14, 1, 's'), (20, 1, 's'), (27, 0, 's')], f)
@@ -840,8 +810,10 @@ def burrowed_leave(f):
     fk, foot, scales = burrowed(u, lift, yaw=5.0 * shake * sh, churn=churn, w=2 * pi * f / 6,
                                 flare=18.0 * curve([(6, 0, 's'), (16, 1, 's'), (LEAVE_FRAMES, 0, 's')], f) + 4.0 * shake * sh,
                                 head=(-5.0 * shake, -4.0 * shake * sh))
-    g = curve([(0, 1, 's'), (3, 1.06, 's'), (16, 1.15, 's')], f)
-    earth(fk, scales, g if f < 17 else 0.0, curve([(0, 1, 's'), (3, 1.25, 's'), (16, 0.03, 's')], f))
+    if f < 6:      # the heap heaves, then crumbles into the ground under the unit: no frame in which a heap vanishes
+        earth(fk, scales, 1.0, curve([(0, 1, 's'), (2.5, 1.25, 's'), (6, 1, 's')], f))
+    else:
+        sink_pose(fk, scales, 'soil', curve([(6, 0, 's'), (22, 1, 's')], f))
     for i, nm in enumerate(CLODS):
         clod_pose(fk, scales, nm, f, 2 + 1.5 * i, 9, CLOD_FROM[i], apex=0.85 - 0.15 * (i % 2))
     return fk, foot, scales

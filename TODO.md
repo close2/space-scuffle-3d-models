@@ -396,3 +396,9 @@ Candidates so far: `twin_soul_avatar` (light body and two faces, two passes plus
   `abomination_behemoth` (`soil`, seed 12, `rx` 1.46, `ry` 1.58). Leftovers: the abomination's skull lies at the
   heap's front foot and its rear iron plate and far shoulder plate stand out (artwork: spine and tusks only); the
   bloater's heap is slightly smaller in x. Fast previews take over two minutes per clip; a one-frame probe is quicker.
+- U13, done: kit heap on `thorn_viper` (seed 28; hood folds narrower, enter/leave wind, Idle stronger),
+  `blood_spitter` (seed 4; body deeper, neck stretched, Idle stronger), `hive_matron` (seed 7; `Attack` ends in
+  rest, abdomen folds under while sinking, `Cast` lift higher), `vampire_matriarch` (seed 28; outer wings swing
+  forward out of the heap). Leftovers: viper's coil passes through bare ground beside the young heap in the enter
+  clip; spitter's muzzle overhangs the heap's foot; matron's abdomen dips through bare ground behind the heap for
+  a few frames; matriarch's crown is hidden and the far wing is an edge-on sliver.

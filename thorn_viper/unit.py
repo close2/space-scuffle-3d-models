@@ -446,42 +446,11 @@ BUILD_EARTH = True
 MOUND_C, MOUND_R, MOUND_H = V((0.30, -0.10, 0)), (1.25, 1.40), 0.60
 CLODS = ['clod1', 'clod2', 'clod3', 'clod4']
 
-def heap(b, name, c, rx, ry, h, mats, chunks=13, seed=1, hole=0.45):
-    """A rough heap of loose earth on its own bone `name` (head 0.04 under the ground point c): a strongly lumped
-    dome of radii rx (along X), ry and height h, and angular chunks of earth piled on it from `hole` (relative
-    radius) outward, so the middle stays free for what stands out of the earth. About 70 + 15 per chunk vertices.
-    In clips scale the bone (x, height, y)."""
-    rng = random.Random(seed)
-    c = V(c)
-    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
-    prof = [(0.0, 1.00), (0.20, 0.88), (0.50, 0.62), (0.80, 0.36), (1.0, 0.12)]
-    ph = [rng.uniform(0, 6.28) for _ in range(4)]
-
-    def lump(t, th):
-        return 1 + (0.13 * sin(3 * th + ph[0]) + 0.10 * sin(5 * th + ph[1] + 4 * t) + 0.07 * sin(8 * th + ph[2])
-                    + 0.05 * sin(13 * th + ph[3] + 9 * t)) * (1 - 0.25 * t)
-    b.tube([c + V((0, 0, -0.03 + (h + 0.03) * t)) for t, _ in prof], [(ry * r, rx * r) for _, r in prof],
-           name, (0.3, 0.2, 0.1), n=14, up=(1, 0, 0), mat=mats[0], mod=lump, capk=0.03)
-
-    def height(r):
-        for (t0, r0), (t1, r1) in zip(prof, prof[1:]):
-            if r1 <= r <= r0:
-                return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
-        return h if r < 0.5 else 0.0
-    for i in range(chunks):
-        a = 2 * pi * (i + rng.uniform(-0.35, 0.35)) / chunks
-        r = rng.uniform(hole, 0.72) if i % 2 else rng.uniform(0.78, 1.02)
-        sz = rng.uniform(0.15, 0.25) * (rx + ry) / 2 * (1.0 if i % 2 else 0.72)
-        p = c + V((rx * r * cos(a), ry * r * sin(a), height(r) + sz * rng.uniform(0.05, 0.4)))
-        ax = V((cos(a + rng.uniform(0.4, 2.2)), sin(a + 1.0), rng.uniform(-0.5, 0.5))).normalized()
-        b.blob(p, ax * sz * 1.2, sz, sz * rng.uniform(0.6, 0.85), name, (0.4, 0.3, 0.2), n=5, k=3,
-               mat=mats[(i * 2 + i // 3) % 3], e=3.2)
-
 def build_burrow(b):
     """The heap of earth the viper lies in and four clods it throws up, on bones of their own."""
     with extras(b):
-        heap(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH)
-        clods(b, CLODS, MOUND_C, 1.15, 0.10, EARTH[:2])
+        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=28, rough=1.0)
+        clods(b, CLODS, MOUND_C, 1.15, 0.10, EARTH, rough=1.0)
 
 # The kit turns every tube's faces outward with recalc_face_normals, which can pick the wrong side for flat
 # shells such as the hood. Every tube here is closed, so its signed volume says which way it faces.
@@ -736,17 +705,17 @@ def idle(f):
     br = d(0.7) * sin(w)
     fk = {'body': (Ry(br),), 't1': (Ry(-br),)}
     for i, n in enumerate(NECK):
-        fk[n] = (Rx(d(1.1) * osc(w, 0.45 * i)) @ Ry(d(0.5) * osc(w, 0.5 * i + 0.8)),)
-    fk['head'] = (Rx(d(-4.0) * osc(w, 2.2)) @ Rz(d(3.0) * osc(w, 1.2)) @ Ry(d(2.0) * osc(2 * w, 0.6)),)
-    fk['jaw'] = (Ry(d(9.0) * curve([(26, 0, 's'), (32, 1, 's'), (36, 1, 's'), (43, 0, 's')], f)),)
-    tip_flick(fk, lambda j: 2.6 * osc(w, 0.5 * j) + 1.2 * osc(2 * w, 0.4 * j + 1.0))
+        fk[n] = (Rx(d(2.6) * osc(w, 0.45 * i)) @ Ry(d(1.1) * osc(w, 0.5 * i + 0.8)),)
+    fk['head'] = (Rx(d(-7.0) * osc(w, 2.2)) @ Rz(d(9.0) * osc(w, 1.2)) @ Ry(d(3.5) * osc(2 * w, 0.6)),)
+    fk['jaw'] = (Ry(d(14.0) * curve([(26, 0, 's'), (32, 1, 's'), (36, 1, 's'), (43, 0, 's')], f)),)
+    tip_flick(fk, lambda j: 5.0 * osc(w, 0.5 * j) + 2.4 * osc(2 * w, 0.4 * j + 1.0))
     scales = {}
     for s, sfx in ((1, '.L'), (-1, '.R')):
         o = 0.0 if s > 0 else 0.9
-        fk['hood' + sfx] = (Rz(s * d(3.5) * (0.5 - 0.5 * cos(w))),)
-        fk['uarm' + sfx] = (Ry(d(3.5) * osc(w, o)),)
-        fk['farm' + sfx] = (Ry(d(5.0) * osc(w, o + 0.7)),)
-        fk['hand' + sfx] = (Ry(d(7.0) * osc(2 * w, o + 1.3)),)
+        fk['hood' + sfx] = (Rz(s * d(9.0) * (0.5 - 0.5 * cos(w))),)
+        fk['uarm' + sfx] = (Ry(d(7.0) * osc(w, o)),)
+        fk['farm' + sfx] = (Ry(d(9.0) * osc(w, o + 0.7)),)
+        fk['hand' + sfx] = (Ry(d(10.0) * osc(2 * w, o + 1.3)),)
     return fk, planted, scales
 
 # ------------------------------------------------------------------ burrowed mode clips
@@ -757,7 +726,7 @@ def idle(f):
 ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES = 36, 30, 48
 LEAN, HEAD_UP = 22.0, 12.0
 B_OFF = V((-1.02, -0.10, -1.58))
-HOOD_FOLD, HOOD_NARROW = 14.0, 0.22
+HOOD_FOLD, HOOD_NARROW = 14.0, 0.30
 CLOD_FROM = [MOUND_C + V((0.55 * cos(a), 0.50 * sin(a), 0.15)) for a in (0.9, 2.4, 3.9, 5.5)]
 
 def burrowed(u, lift=0.0, pitch=0.0, yaw=0.0, head=(0.0, 0.0), hood=0.0, wrig=0.0, w=0.0, jaw=0.0, sway=0.0):
@@ -799,7 +768,8 @@ def burrowed_enter(f):
     back = curve([(0, 0, 's'), (6, 1, 's'), (14, 0, 's')], f)
     lift = curve([(0, 0, 's'), (5, 0.05, 's'), (14, 0, 's'), (29, -0.04, 's'), (ENTER_FRAMES, 0, 's')], f)
     sh = sin(2 * pi * f / 6)
-    fk, foot, scales = burrowed(u, lift, pitch=-6.0 * back, yaw=7.0 * churn * sh, head=(5.0 * back, -6.0 * churn * sh),
+    twist = curve([(0, 0, 's'), (8, -24, 's'), (20, 18, 's'), (30, 0, 's')], f)   # winds up, then screws itself in
+    fk, foot, scales = burrowed(u, lift, pitch=-6.0 * back, yaw=7.0 * churn * sh + twist, head=(5.0 * back, -6.0 * churn * sh),
                                 hood=-9.0 * back + 6.0 * churn * (0.5 + 0.5 * sh) * u,
                                 wrig=3.0 * churn, w=2 * pi * f / 6, sway=2.0 * churn)
     earth(fk, scales, curve([(5, 0, 's'), (27, 1, 'o')], f))
@@ -819,17 +789,20 @@ def burrowed_idle(f):
 
 def burrowed_leave(f):
     """From the burrowed pose: the heap heaves and bursts, the viper pushes up and forward out of it, shaking the
-    earth off with the hood spread, while the soil spreads flat and vanishes; it settles in the rest pose."""
+    earth off with the hood spread, while the heap crumbles into the ground; it settles in the rest pose."""
     u = curve([(3, 1, 's'), (20, 0, 's')], f)
     churn = curve([(1, 0, 's'), (5, 1, 's'), (16, 1, 's'), (24, 0, 's')], f)
     over = curve([(14, 0, 's'), (21, 1, 's'), (LEAVE_FRAMES, 0, 's')], f)
+    twist = curve([(1, 0, 's'), (10, 20, 's'), (20, -10, 's'), (27, 0, 's')], f)    # uncoils as it comes up
     lift = curve([(0, 0, 's'), (4, 0.08, 's'), (18, 0.05, 's'), (LEAVE_FRAMES, 0, 's')], f)
     sh = sin(2 * pi * f / 5)
-    fk, foot, scales = burrowed(u, lift, pitch=-4.0 * over, yaw=7.0 * churn * sh, head=(4.0 * over, -6.0 * churn * sh),
+    fk, foot, scales = burrowed(u, lift, pitch=-4.0 * over, yaw=7.0 * churn * sh + twist, head=(4.0 * over, -6.0 * churn * sh),
                                 hood=-9.0 * over + 6.0 * churn * (0.5 + 0.5 * sh) * u,
                                 wrig=3.0 * churn, w=2 * pi * f / 6, sway=2.0 * churn)
-    g = curve([(0, 1, 's'), (3, 1.06, 's'), (17, 1.15, 's')], f)
-    earth(fk, scales, g if f < 18 else 0.0, curve([(0, 1, 's'), (3, 1.25, 's'), (17, 0.03, 's')], f))
+    if f < 6:      # the heap heaves, then crumbles into the ground under the unit: no frame in which a heap vanishes
+        earth(fk, scales, 1.0, curve([(0, 1, 's'), (2.5, 1.25, 's'), (6, 1, 's')], f))
+    else:
+        sink_pose(fk, scales, 'mound', curve([(6, 0, 's'), (22, 1, 's')], f))
     for i, nm in enumerate(CLODS):
         clod_pose(fk, scales, nm, f, 2 + 1.5 * i, 9, CLOD_FROM[i], apex=0.9 - 0.15 * (i % 2))
     return fk, foot, scales
