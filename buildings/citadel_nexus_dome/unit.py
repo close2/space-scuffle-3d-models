@@ -452,9 +452,9 @@ def idle(f):
     w = 2 * pi * f / IDLE
     fk['crystal'] = (Rz(0.22 * sin(w)), (0, 0, 0.05 * sin(w)))          # the great crystal bobs and sways
     fk['ring'] = (Rz(w),)                                                # the tilted ring of light precesses once
-    fk['arcs'] = (Rz(w / 2),)                                            # two arcs: half a turn per loop
-    fk['shA'] = (Rz(w / 3), (0, 0, 0.035 * sin(w)))                      # three shards each: a third of a turn
-    fk['shB'] = (Rz(-w / 3), (0, 0, -0.03 * sin(w)))
+    fk['arcs'] = (Rz(w),)                                                # the arcs' paint differs: a whole turn per loop
+    fk['shA'] = (Rz(w), (0, 0, 0.035 * sin(w)))                          # the shards are irregular: a whole turn each
+    fk['shB'] = (Rz(-w), (0, 0, -0.03 * sin(w)))
     s = 1 + 0.035 * sin(w)
     sc['crystal'] = (s, 1.0, s)
     for j in R4:

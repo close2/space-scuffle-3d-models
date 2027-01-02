@@ -6,7 +6,7 @@ band and a slatted arch under the roof's end, the back a quarter-barrel vault th
 Run: ../../kit/unit.sh buildings/robotic_foundry_dome stills clip=Idle clip=Construct
 
 No weapon, so no fx_muzzle. Glow materials are constant, so lights switch on by growing out of the part they sit in.
-Idle: the four arms work (swivel, reach, grip), the trident turns a third of a turn, pulses run round the crystals and
+Idle: the four arms work (swivel, reach, grip), the trident turns once, pulses run round the crystals and
 gems, the portholes breathe. Construct (as the artwork: the ground storey first, the roof last): the hall rises from its
 pad, the buttresses grow out of it, bays and porch push out, the arms unfold, then the back vault, the roof and the dome
 swell, ribs and hub follow, and the crystals, gems and lamps light."""
@@ -535,7 +535,7 @@ def idle(f):
     for k in range(NA_):                                     # the arms work, each in its own rhythm
         ph = w + (0.0, 2.4, 3.6, 1.2)[k]
         arm_pose(fk, k, 0.16 * sin(ph), 0.10 * sin(ph + 1.2), 0.20 * sin(2 * ph + 0.4) * 0.5 + 0.14 * sin(ph + 2.0), 0.25 * sin(2 * ph))
-    fk['tri'] = (Rz(2 * pi / 3 * f / IDLE), (0, 0, 0))       # three prongs: a third of a turn is a whole loop
+    fk['tri'] = (Rz(2 * pi * f / IDLE), (0, 0, 0))           # the prongs' paint differs: a whole turn per loop
     for k, n in enumerate(CRN):                              # a pulse runs round the crystals
         p = max(0.0, cos(w - k * 2 * pi / 7)) ** 4
         fk[n] = (Rz(0.25 * sin(w + k)), (0, 0, 0.012 * p + 0.006 * sin(w + 1.7 * k)))

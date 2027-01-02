@@ -616,7 +616,7 @@ def idle(f):
     fk['hand'] = (rot(AWW, -(4 * D * sin(w + 1.0) + 7 * D * sin(w + 2.2))) @ Rz(0.5 * sin(w)),)   # the hand stays plumb and twists
     for i in range(4):
         fk['claw%d' % i] = (claw_rot(i, 0.20 + 0.22 * sin(2 * w + 0.6)),)
-    fk['win'] = (Rz(2 * pi / NWIN * f / IDLE),)                              # the windows travel one place per loop
+    fk['win'] = (Rz(pi / (2 * NWIN) * sin(w)),)                              # the windows differ in brightness: they travel a quarter place each way and return
     for k, n in enumerate(PCN):                                              # a pulse runs round the pylons' crystals
         sc[n] = (1 + 0.04 * sin(w + k * pi / 2), 1 + 0.09 * max(0.0, cos(w - k * pi / 2)) ** 3 - 0.09 * max(0.0, cos(k * pi / 2)) ** 3 * 0, 1 + 0.04 * sin(w + k * pi / 2))
     sc['kgem'] = uni(1 + 0.10 * sin(w))

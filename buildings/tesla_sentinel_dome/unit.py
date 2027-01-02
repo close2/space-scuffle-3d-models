@@ -348,10 +348,10 @@ def idle(f):
     fk['halo'] = (wobble(5 * D, w), (0, 0, 0.012 * sin(w + 1.0)))
     fk['ring_o'] = (I4, (0, 0, 0.012 * sin(w)))
     fk['ring_i'] = (I4, (0, 0, 0.012 * sin(w + 2.4)))
-    fk['orbit'] = (Rz(pi / 2 * f / IDLE), (0, 0, 0.03 * sin(w)))
-    fk['orbit2'] = (Rz(-2 * pi / 3 * f / IDLE), (0, 0, 0.02 * sin(w + 1.5)))
+    fk['orbit'] = (Rz(pi * f / IDLE), (0, 0, 0.03 * sin(w)))              # shards alternately high and low: half a turn repeats
+    fk['orbit2'] = (Rz(-2 * pi * f / IDLE), (0, 0, 0.02 * sin(w + 1.5)))      # three orbs at three heights: a whole turn
     for i, a in enumerate(BAYS):                                 # the beads climb one place per loop
-        fk['beads%d' % i] = (I4, slope(a)[0] * (BEAD_STEP / SLOPE.z * f / IDLE))
+        fk['beads%d' % i] = (I4, slope(a)[0] * (BEAD_STEP / SLOPE.z * (f % IDLE) / IDLE))   # the last key is the first again
     for k, n in enumerate(LAMPN):                                # a pulse runs round the ring lamps
         sc[n] = uni(1 + 0.3 * max(0.0, cos(w - k * 2 * pi / len(LAMPN))) ** 4)
     for k, n in enumerate(STUDN):

@@ -454,3 +454,9 @@ Sweep of 2027-01-02: 23 of 71 buildings failed `Idle loops`; contact sheets in `
   animated idle bones of `blood_well`, `mechanics_lab_dome`, `shadow_maw`, `machining_plant_dome`,
   `orbital_relay_dome`, `duplicator_module_pod` (the checker does not test it; a pop when the game switches
   clips); gear and fusion swirl barely visible at game size.
+- **B2 (done):** `Idle` loops of the 13 failing Cosmic Enclave buildings. Symmetry entries for seven; whole turns
+  or sways for `citadel_nexus_dome`, `psionic_archives_dome`, `robotic_assembly_bay_dome`, `robotic_foundry_dome`,
+  `stellar_portal_dome`, `templar_conclave_dome`, `tesla_sentinel_dome`. Leftover: `psionic_archives_dome` `pulse2`
+  and the Tesla beads fly back in one frame unhidden; `robotic_assembly_bay_dome` windows hidden behind the yoke;
+  `stellar_portal_dome` has a flat white rectangle behind the crystal; 11 of the 13 fail the new
+  `Construct ends in the first pose of Idle` check (for the batch after B4).

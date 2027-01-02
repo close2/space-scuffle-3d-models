@@ -9,8 +9,9 @@ camera all face a pier, as the artwork does.
 Run: ../../kit/unit.sh buildings/psionic_archives_dome stills clip=Idle clip=Construct
 
 No weapon, so no fx_muzzle. Glow materials are constant, so the glass lights by sliding out of the dark core behind it.
-Idle: the four rings turn (alternate directions, a whole symmetric step per loop), a bright band of light climbs each
-glass shaft, the crystals bob, the pedestal gems pulse in a wave, the top crystal turns and bobs.
+Idle: the four rings sway a quarter step to and fro (alternate directions; their tablets and crystals all differ), a
+bright band of light climbs each glass shaft, the crystals bob, the pedestal gems pulse in a wave, the top crystal
+twists and bobs.
 Construct: the drum rises from the plinth, the pedestals and buttresses grow from the ground while the lower shaft
 rises, the gallery swells, the upper shaft, the cap and the crown follow, the glass lights storey by storey, then the
 crystals and gems appear and the tablet rings unfold from the tower's axis."""
@@ -500,11 +501,13 @@ IDLE = 48
 def idle(f):
     fk, sc = rest()
     w = 2 * pi * f / IDLE
-    for name, rep, r, z, d, _ in RINGS:                       # one symmetric step per loop, with a slow bob
-        fk[name] = (Rz(d * 2 * pi / rep * f / IDLE), (0, 0, 0.02 * sin(w + z)))
-    fk['pulse1'] = (I4, (0, 0, RISE1 * f / IDLE))
+    for name, rep, r, z, d, _ in RINGS:                       # tablets and crystals all differ, so the rings sway and return:
+        fk[name] = (Rz(d * pi / (2 * rep) * sin(w)), (0, 0, 0.02 * sin(w + z)))   # a quarter step each way (the old mean speed), with a slow bob
+    # the band climbs in 45 frames, then returns unseen: shrunk to nothing inside the masonry above, grown again in the masonry below
+    fk['pulse1'] = (I4, (0, 0, RISE1 * min(f, 45) / 45 if f < 47 else 0.0))
+    sc['pulse1'] = OFF if f in (46, 47) else (1.0, 1.0, 1.0)
     fk['pulse2'] = (I4, (0, 0, RISE2 * ((f + IDLE // 2) % IDLE) / IDLE))
-    fk['top'] = (Rz(pi / 3 * f / IDLE), (0, 0, 0.02 * sin(w)))   # six-sided: a sixth of a turn per loop
+    fk['top'] = (Rz(pi / 12 * sin(w)), (0, 0, 0.02 * sin(w)))    # six unequal sides: it twists to and fro and returns
     sc['top'] = uni(1 + 0.05 * sin(2 * w))
     for k, n in enumerate(('gcr0', 'gcr1')):
         fk[n] = (I4, (0, 0, 0.018 * sin(w + pi * k)))

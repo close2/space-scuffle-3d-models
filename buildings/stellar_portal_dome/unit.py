@@ -456,7 +456,7 @@ def idle(f):
     fk, sc = rest()
     w = 2 * pi * f / IDLE
     fk['crystal'] = (Rz(0.12 * sin(w)), V((0, 0, 0.04 * sin(w))))           # the crystal bobs and rocks
-    fk['orbit'] = (Rz(pi * f / IDLE),)                                      # the bars circle it: half a turn per loop
+    fk['orbit'] = (Rz(2 * pi * f / IDLE),)                                  # the bars circle it once per loop (their paint differs)
     fk['orbit2'] = (Matrix.Rotation(-pi * f / IDLE, 4, O2W),)
     sc['crystal'] = uni(1 + 0.015 * sin(2 * w))
     for k, n in enumerate(ORBN):                                            # the lenses pulse in turn

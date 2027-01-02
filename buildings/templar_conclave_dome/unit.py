@@ -8,7 +8,7 @@ cut violet gem inside a broken silver ring, with small shards round it.
 Run: ../../kit/unit.sh buildings/templar_conclave_dome stills clip=Idle clip=Construct
 
 No weapon, so no fx_muzzle. Glow materials are constant, so lights switch on by sliding or growing out of the part
-they sit in. Idle: the ring turns one sixth (six equal arcs: seamless), the great gem bobs, twists and breathes, the
+they sit in. Idle: the ring sways 15 degrees to and fro, the great gem bobs, twists and breathes, the
 shards bob out of phase, the small crystal turns to and fro, a pulse runs round the rib gems. Construct: the drum
 rises from the plinth, the tiers swell out of it, porch and spires grow, the ribs grow from their feet one by one, the
 webs spread, windows and gems light, then the crystal, the great gem, the ring and the shards rise out of the collar."""
@@ -487,7 +487,7 @@ IDLE = 48
 def idle(f):
     fk, sc = rest()
     w = 2 * pi * f / IDLE
-    fk['ring'] = (Rz(60 * D * f / IDLE), (0, 0, 0.02 * sin(w + 1.0)))
+    fk['ring'] = (Rz(15 * D * sin(w)), (0, 0, 0.02 * sin(w + 1.0)))   # the arcs' paint differs: a quarter step each way, and back
     fk['big'] = (Rz(7 * D * sin(w)), (0, 0, 0.035 * sin(w)))
     sc['big'] = (1 + 0.03 * sin(2 * w + 0.5), 1 + 0.05 * sin(2 * w + 0.5 + pi), 1 + 0.03 * sin(2 * w + 0.5))
     fk['apex'] = (Rz(25 * D * sin(w)), (0, 0, 0.02 * sin(w + 2.0)))
