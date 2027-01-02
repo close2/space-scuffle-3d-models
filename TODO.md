@@ -442,3 +442,15 @@ Leftovers of the trial, for the improvement round:
   writes `paint/cover.png`, `paint/atlas_projected.png`; a bake takes about 10 minutes longer; the bot's `.glb`
   grew to 6.7 MB). Stills runs of `colossus_mech` and `ghoul_thrall` end cleanly. Leftovers: filled leg areas are
   smooth; the bot's inner faces mirror the outer ones.
+
+## 7. Buildings improvement round (started 2027-01-02; brief: `kit/BRIEF_BUILDFIX.md`)
+
+Sweep of 2027-01-02: 23 of 71 buildings failed `Idle loops`; contact sheets in `~/scratch/tmp/bround/contact_*.jpg`.
+
+- **B1 (done):** `Idle` loops of `blood_well`, `capacitor_dome`, `duplicator_module_pod`, `fusion_reactor_dome`,
+  `machining_plant_dome`, `mechanics_lab_dome`, `orbital_relay_dome`, `shadow_maw`: symmetry entries, and clip
+  changes for `gear` (two teeth per loop), `crown` (a whole turn per loop: twice as fast) and `pulse0..3` (return
+  hidden for two frames). Leftover: in the old files `Construct`'s last pose differs from `Idle`'s first on
+  animated idle bones of `blood_well`, `mechanics_lab_dome`, `shadow_maw`, `machining_plant_dome`,
+  `orbital_relay_dome`, `duplicator_module_pod` (the checker does not test it; a pop when the game switches
+  clips); gear and fusion swirl barely visible at game size.

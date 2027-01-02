@@ -306,6 +306,7 @@ def rest():
     return {n: (I4, (0, 0, 0)) for n in MOVED}, {n: (1.0, 1.0, 1.0) for n in SCALED}
 
 IDLE = 48
+PULSE_RUN = 45      # the frame at which a pulse reaches the next one's place
 
 def pulses(fk, s):
     """Puts the four pulses s (0..1 of the rim) past their rest places."""
@@ -315,11 +316,14 @@ def pulses(fk, s):
         fk[n] = (Rz(atan2(d1.y, d1.x) - atan2(d0.y, d0.x)), tuple(p1 - p0))
 
 def idle(f):
-    """Pulses run a quarter of the rim (each ends where the next began), the cores turn a quarter (their tone
-    pattern repeats every quarter), and the cores and lamps breathe."""
+    """Pulses run a quarter of the rim and sink into the conduit where the next one began; each comes back to its
+    own place unseen, so the loop ends in the pose it starts in. The cores turn a quarter (their tone pattern repeats
+    every quarter), and the cores and lamps breathe."""
     fk, sc = rest()
     w = 2 * pi * f / IDLE
-    pulses(fk, 0.25 * f / IDLE)
+    pulses(fk, 0.25 * min(f, PULSE_RUN) / PULSE_RUN if f < IDLE - 1 else 0.0)
+    for n in PULSES:   # half size on arrival, a speck for the two frames of the way back
+        sc[n] = (1.0, 1.0, 1.0) if f < PULSE_RUN or f >= IDLE else (0.5, 0.5, 0.5) if f == PULSE_RUN else GONE
     for sfx, sg in (('_l', 1), ('_r', -1)):
         fk['drum' + sfx] = (Rx(sg * 90 * D * f / IDLE),)
         g = 1 + 0.035 * (0.5 - 0.5 * cos(2 * w + (0 if sg > 0 else pi)))

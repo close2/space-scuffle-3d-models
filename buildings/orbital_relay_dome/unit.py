@@ -492,7 +492,7 @@ ARC_ON = {0: ((0, 2, 0), (11, 14, 110), (27, 29, -70), (38, 40, 200), (47, 48, 0
 def idle(f):
     fk, sc = rest()
     w = 2 * pi * f / IDLE
-    fk['crown'] = (Rz(w / 2),)                              # half a turn per loop: the four prongs land on each other
+    fk['crown'] = (Rz(w),)                                  # one turn per loop: the prongs are painted, each its own wear
     sc['hot'] = uni(1 + 0.10 * sin(2 * w))                  # the emitter breathes twice per loop
     sc['white'] = uni(1 + 0.22 * sin(2 * w + 0.8) - 0.22 * sin(0.8))
     for i in range(3):                                      # signal rings rise out of the emitter, widen and thin out

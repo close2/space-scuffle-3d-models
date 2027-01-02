@@ -423,7 +423,7 @@ IDLE = 48
 def idle(f):
     fk, sc = rest()
     w = 2 * pi * f / IDLE
-    fk['gear'] = (Rz(-pi / 8 * f / IDLE),)                   # one tooth per loop
+    fk['gear'] = (Rz(-pi / 4 * f / IDLE),)                   # two teeth per loop: the teeth alternate between two tones
     for j, i in enumerate(CRANES):
         a = i * D45
         ph = w + j * pi / 2

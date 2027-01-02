@@ -5,5 +5,21 @@
   "saucer_interceptor": {"pod": 12},
   "stealth_eye_orb": {"iris": 12},
   "phase_prism_saucer": {"fan.L": 12, "fan.R": 12},
-  "prismatic_saucer": {"cage": 4, "crystal": 2, "ring": 4}
+  "prismatic_saucer": {"cage": 4, "crystal": 2, "ring": 4},
+  "celestial_beacon_dome": {"shards": 3},
+  "harmonic_recharge_dome": {"maze": 4, "maze2": 4},
+  "phase_gate_dome": {"swirl": 3, "swirl2": 2},
+  "psi_pylon_dome": {"orbit": 3, "orbit2": 3},
+  "rift_siphon_dome": {"rift": 3, "rift2": 3},
+  "stellar_portal_dome": {"orbit2": 2},
+  "tesla_sentinel_dome": {"orbit": 2},
+  "void_sanctuary_dome": {"motes": 3},
+  "blood_well": {"core": 4, "pool": 4},
+  "capacitor_dome": {"beadA": 2, "beadB": 2},
+  "duplicator_module_pod": {"drum_l": 4, "drum_r": 4},
+  "fusion_reactor_dome": {"swirl": 4, "swirl2": 4},
+  "machining_plant_dome": {"gear": 8},
+  "mechanics_lab_dome": {"hot": 2},
+  "shadow_maw": {"vortex": 3, "wisp": 2},
+  "warp_gate_dome": {"swirl": 3, "swirl2": 2, "ptubeL": 2, "ptubeR": 2}
 }
