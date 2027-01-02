@@ -40,8 +40,14 @@ three attempts, no credentials, stop when signed out or out of credits). Second 
 allowed to use the paid model, but only if the free flow webpage doesn't provide the same feature": `omni_api.py`
 only for a feature the Flow page lacks altogether (not because the page is slow or failed), budget 50 $ in all (set by
 the owner on 2027-01-01; spent so far: 0 $, keep this figure up to date); tell the owner each use and its cost. Builders use neither video nor the paid route
-unless their task text says so. `flow.sh` makes images only today. Planned trial, after batch U2: magenta spheres on the bone tips of `razor_mantis`, side view, as
-Flow's first frame for an `Attack` video; track the dots for timing only and compare with the present clip.
+unless their task text says so. Flow video works since 2027-01-02: `kit/flow.sh <slug> video` with
+`<slug>/flow/jobs_video.json` = `{name: {"start": png, "prompt": str}}` (runner `kit/flow_video.py`, same lock;
+9 credits for 3 s at 720p; `FLOW_DRY=1` prints the cost only; a finished generation is never paid twice).
+Trial U15 on `razor_mantis` `Attack` (files in `~/scratch/tmp/flowvideo_trial/`, `compare.png`): magenta dots on
+bone tips stay trackable except on the fast limb round the strike; the video has a longer wind-up (43 % against
+23 %), a bigger rear and a follow-through to the ground, but runs 2 to 3 times longer than a game clip. Verdict:
+use a video as a reference to look at for a clip nobody can picture (odd bodies, casts, hatches); copy poses and
+phase proportions, not numbers; not worth it where the clip already reads well. The mantis clip was left as it is.
 
 **Open decisions (the owner has not answered; do not wait for them):**
 - Mantis glow colour; an upright rebuild of `ghoul_thrall`; `watchtower` turned 45°; whether `fx_plume` is wanted.
