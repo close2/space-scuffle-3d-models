@@ -386,6 +386,8 @@ def build_leg(b, s):
     for y in (-0.29, 0.29):
         box(b, F(-0.10, y, -0.19), F(0.12, y, -0.20), 0.05 * FS, 0.08 * FS, ft, edge(GUN_L, STEEL_D), Z, n=8, mat=DARK)
 
+MODE = mode_geometry()      # False in stills and paint runs: no gun tubes, and no HighImpact effect that follows them
+
 def ubone(name, head, tail, parent, s=1):
     bone(name, V(head) + Z * DZ, V(tail) + Z * DZ, parent, s)
 
@@ -399,7 +401,7 @@ def build(b):
     lift[0] = 0.0
     for s in (1, -1):
         build_leg(b, s)
-    if mode_geometry():
+    if MODE:
         lift[0] = DZ
         build_tubes(b)
         lift[0] = 0.0
@@ -726,7 +728,7 @@ UNIT = dict(
            'HighImpactWalk': dict(frames=NFRAMES, pose=high_walk, loop=True, travel=STRIDE / DUTY),
            'HighImpactAttack': dict(frames=HATTACK, pose=high_attack),
            'HighImpactLeave': dict(frames=HLEAVE, pose=high_leave)},
-    fx=[dict(clip='Attack', color=(0.20, 0.85, 1.0), trails=fx_trails()),
-        dict(clip='HighImpactAttack', color=(0.20, 0.85, 1.0), trails=high_trails())],
+    fx=[dict(clip='Attack', color=(0.20, 0.85, 1.0), trails=fx_trails())]
+       + ([dict(clip='HighImpactAttack', color=(0.20, 0.85, 1.0), trails=high_trails())] if MODE else []),
 )
 run(UNIT, __file__)

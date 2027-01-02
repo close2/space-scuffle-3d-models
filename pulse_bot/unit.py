@@ -512,6 +512,198 @@ def write_jobs(unit):
 
 K.set_views, K.write_jobs = set_views, write_jobs
 
+# ------------------------------------------------------------------ texels no paint view sees
+# Inner leg faces, the backs of the calves and whatever another part hides in every paint view keep their flat
+# vertex colour in the kit's bake. After the bake such a texel takes the paint of the opposite side of its part
+# (the first painted texel of its material that a ray straight through the part meets), so an inner leg face
+# looks like the outer one. Where there is none it takes the colours of the nearest painted texels (in space,
+# not in the atlas) of the same material on the same bone.
+_bake_atlas, _use_atlas = K.bake_atlas, K.use_atlas
+
+def _texels(ob, R):
+    """The kit's rasterisation (bake_atlas): per atlas texel the rest position, normal, material (-1: empty) and
+    bone, and the triangles as (vertex positions, vertex indices, atlas uv per corner)."""
+    import numpy as np
+    me = ob.data
+    me.calc_loop_triangles()
+    T = len(me.loop_triangles)
+    tl = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('loops', tl); tl = tl.reshape(T, 3)
+    tv = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('vertices', tv); tv = tv.reshape(T, 3)
+    tm = np.zeros(T, np.int32); me.loop_triangles.foreach_get('material_index', tm)
+    co = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    ua = np.zeros(len(me.loops) * 2, np.float32); me.uv_layers['Atlas'].data.foreach_get('uv', ua); ua = ua.reshape(-1, 2)
+    cn = np.zeros(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3)
+    vb = np.array([v.groups[0].group if v.groups else 0 for v in me.vertices], np.int16)
+    pos = np.zeros((R, R, 3), np.float32); nor = np.zeros((R, R, 3), np.float32)
+    mat = np.full((R, R), -1, np.int8); bon = np.zeros((R, R), np.int16)
+    for t in range(T):
+        p = ua[tl[t]] * R
+        x0, y0 = np.floor(p.min(0)).astype(int) - 1
+        x1, y1 = np.ceil(p.max(0)).astype(int) + 1
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, R - 1), min(y1, R - 1)
+        (a0, a1), (b0, b1), (c0, c1) = p
+        den = (b1 - c1) * (a0 - c0) + (c0 - b0) * (a1 - c1)
+        if abs(den) < 1e-9 or x1 < x0 or y1 < y0:
+            continue
+        X_, Y_ = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((b1 - c1) * (X_ - c0) + (c0 - b0) * (Y_ - c1)) / den
+        w1 = ((c1 - a1) * (X_ - c0) + (a0 - c0) * (Y_ - c1)) / den
+        w2 = 1 - w0 - w1
+        m = (w0 >= -0.3) & (w1 >= -0.3) & (w2 >= -0.3)
+        m &= ((w0 >= 0) & (w1 >= 0) & (w2 >= 0)) | (mat[y0:y1 + 1, x0:x1 + 1] < 0)
+        if not m.any():
+            continue
+        ys, xs = np.nonzero(m)
+        ys += y0; xs += x0
+        W = np.stack([w0[m], w1[m], w2[m]], 1)
+        pos[ys, xs] = W @ co[tv[t]]
+        nor[ys, xs] = W @ cn[tl[t]]
+        mat[ys, xs] = tm[t]; bon[ys, xs] = vb[tv[t][0]]
+    nor /= np.maximum(np.linalg.norm(nor, axis=2, keepdims=True), 1e-6)
+    return pos, nor, mat, bon, (co, tv, ua[tl])
+
+def _through(tris, P, N, M, mat, painted, out, R):
+    """For points P with normals N and materials M: the colour of the first painted texel of the same material
+    that the ray from P against N meets within FILL_THROUGH. Returns (colours, found)."""
+    import numpy as np
+    from mathutils.bvhtree import BVHTree
+    co, tv, tuv = tris
+    bvh = BVHTree.FromPolygons([tuple(c) for c in co], [tuple(int(i) for i in t) for t in tv])
+    col = np.zeros((len(P), 3), np.float32); found = np.zeros(len(P), bool)
+    for i in range(len(P)):
+        d = -V(N[i]); o = V(P[i]) + d * 0.003; left = FILL_THROUGH
+        for _ in range(8):
+            loc, _n, t, dist = bvh.ray_cast(o, d, left)
+            if loc is None:
+                break
+            a, b, c = co[tv[t]]
+            v0, v1, v2 = b - a, c - a, np.array(loc, np.float32) - a
+            d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1
+            den = d00 * d11 - d01 * d01
+            if den > 1e-14:
+                w1 = (d11 * d20 - d01 * d21) / den; w2 = (d00 * d21 - d01 * d20) / den
+                u, v = tuv[t][0] * (1 - w1 - w2) + tuv[t][1] * w1 + tuv[t][2] * w2
+                x, y = min(max(int(u * R), 0), R - 1), min(max(int(v * R), 0), R - 1)
+                if painted[y, x] and mat[y, x] == M[i]:
+                    col[i] = out[y, x]; found[i] = True
+                    break
+            o = loc + d * 0.003; left -= dist + 0.003
+            if left <= 0:
+                break
+    return col, found
+
+def _coverage(ob, R):
+    """Runs the kit's bake with black materials and white paint pictures: the atlas it writes is then w / (w + 0.03)
+    per texel, w being the weight the real bake gives the paint there. Saved as paint/cover.png."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    mats, load = list(K.MATERIALS), K.load_painted
+
+    def white(name):
+        ref = Image.open(os.path.join(K.OUT, 'paint', 'mask_%s.png' % name)).convert('L')
+        valid = np.asarray(ref.point(lambda v: 255 if v > 127 else 0).filter(ImageFilter.MinFilter(5))) > 127
+        return np.ones(valid.shape + (3,), np.float32), valid[::-1]
+    K.MATERIALS[:] = [dict({k: v for k, v in md.items() if k != 'tex'}, color=(0, 0, 0), paint=True)
+                      if md.get('paint', 'color' not in md) else md for md in mats]
+    K.load_painted = white
+    try:
+        _bake_atlas(ob, R)
+    finally:
+        K.MATERIALS[:] = mats
+        K.load_painted = load
+    os.replace(os.path.join(K.OUT, 'tex', 'atlas.png'), os.path.join(K.OUT, 'paint', 'cover.png'))
+
+def fill_unpainted(ob, R=2048):
+    """Rewrites tex/atlas.png from paint/atlas_projected.png (the kit's bake) and paint/cover.png."""
+    import numpy as np
+    from PIL import Image
+    from mathutils.kdtree import KDTree
+    rd = lambda n: ((np.asarray(Image.open(os.path.join(K.OUT, 'paint', n)).convert('RGB')).astype(np.float32) / 255) ** 2.2)[::-1].copy()
+    out, cov = rd('atlas_projected.png'), rd('cover.png')[..., 0]
+    pos, nor, mat, bon, tris = _texels(ob, R)
+    paintable = mat >= 0
+    for mi, md in enumerate(K.MATERIALS):
+        if not md.get('paint', 'color' not in md):
+            paintable &= mat != mi
+    src, dst = paintable & (cov > 0.85), paintable & (cov < 0.70)
+    ys0, xs0 = ys, xs = np.nonzero(dst)
+    col, found = _through(tris, pos[ys, xs], nor[ys, xs], mat[ys, xs], mat, src, out, R)
+    fill = np.zeros_like(out); done = np.zeros_like(dst)
+    fill[ys, xs] = col; done[ys, xs] = found
+    rng = np.random.RandomState(7)
+    trees = {}
+
+    def tree(sel):
+        ys, xs = np.nonzero(sel)
+        if len(ys) < 40:
+            return None
+        pick = rng.permutation(len(ys))[:FILL_SOURCES]
+        ys, xs = ys[pick], xs[pick]
+        kd = KDTree(len(ys))
+        for i, p in enumerate(pos[ys, xs]):
+            kd.insert(p, i)
+        kd.balance()
+        return kd, out[ys, xs].copy()
+    key = mat.astype(np.int32) * 1000 + bon
+    n = 0
+    for k in np.unique(key[dst & ~done]):
+        sel = dst & ~done & (key == k)
+        t = tree(src & (key == k))
+        if t is None:
+            mi = k // 1000
+            if mi not in trees:
+                trees[mi] = tree(src & (mat == mi))
+            t = trees[mi]
+        if t is None:
+            continue
+        kd, cols = t
+        ys, xs = np.nonzero(sel)
+        near = np.zeros((len(ys), 3), np.float32)
+        for i, p in enumerate(pos[ys, xs]):
+            ws = 0.0
+            for _, j, d in kd.find_n(p, FILL_NEAR):
+                w = 1.0 / (d + 0.004) ** 2
+                near[i] += cols[j] * w; ws += w
+            near[i] /= ws
+        fill[ys, xs] = near; done[ys, xs] = True
+        n += len(ys)
+    a = np.clip((cov - 0.30) / 0.40, 0, 1)
+    a = np.where(done, a * a * (3 - 2 * a), 1.0)[..., None]
+    out = fill * (1 - a) + out * a
+    if 'showcover' in ARGS:     # diagnosis: through-filled texels magenta, nearest-filled yellow, unfilled red
+        out[dst] = (1.0, 0.0, 0.0)
+        out[dst & done] = (1.0, 1.0, 0.0)
+        out[ys0, xs0] = np.where(found[:, None], np.array((1.0, 0.0, 1.0), np.float32), out[ys0, xs0])
+    filled = mat >= 0
+    for _ in range(8):          # grow the islands into the empty texels around them, as the kit does
+        f = filled.astype(np.float32)
+        acc = np.zeros_like(out); cnt = np.zeros_like(f)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            acc += np.roll(out * f[..., None], (dy, dx), (0, 1)); cnt += np.roll(f, (dy, dx), (0, 1))
+        grow = ~filled & (cnt > 0)
+        out[grow] = acc[grow] / cnt[grow][:, None]
+        filled = filled | grow
+    out[~filled] = 0.2
+    Image.fromarray((np.clip(out, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(os.path.join(K.OUT, 'tex', 'atlas.png'))
+    print('PAINT fill: %d of %d paintable texels had no paint: %d from the opposite side, %d from the nearest paint'
+          % (int(dst.sum()), int(paintable.sum()), int(found.sum()), n), flush=True)
+
+FILL_SOURCES, FILL_NEAR = 60000, 6   # painted texels kept per material and bone; neighbours blended per texel
+FILL_THROUGH = 0.6                   # how far the opposite side of a part may be, in units
+
+def bake_atlas(ob, R=2048):
+    import shutil
+    _coverage(ob, R)
+    _bake_atlas(ob, R)
+    shutil.copyfile(os.path.join(K.OUT, 'tex', 'atlas.png'), os.path.join(K.OUT, 'paint', 'atlas_projected.png'))
+    fill_unpainted(ob, R)
+
+def use_atlas(ob):
+    if 'refill' in ARGS and 'bake' not in ARGS:     # only the fill again, without a new projection
+        fill_unpainted(ob)
+    _use_atlas(ob)
+K.bake_atlas, K.use_atlas = bake_atlas, use_atlas
+
 UNIT = dict(
     slug='pulse_bot',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/pulse_bot_idle.png',
