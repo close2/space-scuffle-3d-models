@@ -416,3 +416,9 @@ Candidates so far: `twin_soul_avatar` (light body and two faces, two passes plus
   thrall's pickaxe hand is a knob, a white dot flashes for a frame in `BurrowedCast`; burrower's coil arcs show
   less than in the artwork and a tail-blade piece floats for a frame in `BurrowedEnter`; stalker's shoulder plate
   and forearm cut through the heap in `BurrowedAttack`, a pale spine tip shows at the heap's back edge.
+- U11, done: kit heap on `rhino_beetle` (radii 1.88/1.52, seed 117, arched burrowed pose), `bone_juggernaut`
+  (height 0.44), `mycelium_shaman` (`Cast` tendril wider), `necro_acolyte` (height 0.36, hood tilted toward the
+  camera); `BurrowedWalk` rocks the heap more. The second bone (`mound2`/`zmound2`) stays without earth. All 20
+  burrowers now carry the kit heap. Leftovers: a thin teal sliver on the beetle's near slope; juggernaut's skull
+  lift in `BurrowedAttack` small; a tall clump beside the acolyte's staff; the acolyte's `Idle`, `Walk`, `Attack`,
+  `Cast` videos predate the bone rename (names only).

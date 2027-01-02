@@ -376,73 +376,19 @@ def build(b):
         build_leg(b, s, 'r')
     build_staff(b)
     if mode_geometry():
-        with extras(b):
-            heap(b, MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, peak=MOUND_PEAK, seed=23, clod=0.11)
+        build_burrow(b)
 
 # ------------------------------------------------------------------ burrowed mode: the earth (world units)
-HEAP_PROF = [(0.0, 1.00), (0.22, 0.93), (0.50, 0.72), (0.78, 0.44), (1.0, 0.16)]
+CLOD_AT = [V((*p, 0)) for p in ((0.67082, 1.29734), (-1.67386, 0.06943), (0.91637, -1.02971))]   # where the clods rest: as in the first heap, so the bones stay
 
-def heap(b, c, rx, ry, h, mats, peak=(0.0, 0.0), seed=1, k=1.0, parent='root', clod=0.10):
-    """A rough heap of loose earth around the ground point c: radii rx (along X), ry, height h, its top shifted
-    by `peak`. The lobed main heap with nine big and six small clumps sits on the bone 'mound', two flank humps
-    and three pebbles on 'mound2' (so that a wave can run through the heap), three loose clods of size `clod` on
-    the bones CLODS, resting on the rim. The clumps take the three earth materials at random. World units; k
-    rescales for a Builder that scales its vertices. 396 vertices. Bone heads are 0.04 below the ground: a
-    hidden part is out of sight; in bone space the height is the second scale value."""
-    import random
-    rng = random.Random(seed)
-    c, pk = V(c), V((peak[0], peak[1], 0))
-    earth, light, dark = mats
-    for nm in ('mound', 'mound2'):
-        bone(nm, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), parent)
-    m, n = len(HEAP_PROF), 14
-    p1, p2, p3 = (rng.uniform(0, 6.28) for _ in range(3))
-    thp = atan2(pk.x, pk.y)
-    jit = [[rng.uniform(-1, 1) for _ in range(n)] for _ in range(m)]
-
-    def lump(t, th):
-        i, j = round(t * (m - 1)), round(th * n / (2 * pi)) % n
-        lean = min(0.6, pk.length * t / ((rx + ry) / 2 * HEAP_PROF[i][1])) * cos(th - thp)   # the rings lean toward the peak
-        return (1 + 0.11 * sin(2 * th + p1) + 0.09 * sin(3 * th + p2 + 2 * t) + 0.06 * sin(5 * th + p3 - 3 * t) + 0.13 * jit[i][j]) * (1 + lean)
-    b.tube([(c + V((0, 0, -0.14 + (h + 0.14) * t))) * k for t, _ in HEAP_PROF], [(ry * r * k, rx * r * k) for _, r in HEAP_PROF],
-           'mound', (0.3, 0.2, 0.1), n=n, up=(1, 0, 0), capk=0.5, caps=(False, True),
-           mat=earth, mod=lump)
-
-    def surf(r):   # height and centre shift of the heap at relative radius r
-        for (t0, r0), (t1, r1) in zip(HEAP_PROF, HEAP_PROF[1:]):
-            if r1 <= r <= r0:
-                t = t0 + (t1 - t0) * (r0 - r) / (r0 - r1)
-                return h * t, pk * t
-        return h, pk
-    R = (rx + ry) / 2
-
-    def chunk(name, p, s, n=5, kk=3, mat=None):
-        ax = V((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.4, 0.4))).normalized()
-        b.blob(p * k, ax * s * 1.25 * k, s * k, s * rng.uniform(0.65, 0.9) * k, name, (0.4, 0.3, 0.2), n=n, k=kk,
-               mat=rng.choice((earth, light, light, dark)) if mat is None else mat, e=3.4)
-    a0 = rng.uniform(0, 6.28)
-    for i in range(2):      # flank humps: they break the round footprint
-        a = a0 + pi * i + rng.uniform(-0.5, 0.5)
-        s = R * rng.uniform(0.30, 0.38)
-        p = c + V((rx * 0.72 * cos(a), ry * 0.72 * sin(a), h * 0.2))
-        b.blob(p * k, V((-sin(a), cos(a), 0)) * s * 1.2 * k, s * 0.9 * k, h * rng.uniform(0.50, 0.62) * k, 'mound2', (0.3, 0.2, 0.1),
-               up=(0, 0, 1), n=8, k=3, mat=earth if i else dark, e=2.4)
-    for i in range(15):     # clumps on the heap: nine big ones, six small ones between them
-        big = i < 9
-        a = 2 * pi * (i + rng.uniform(-0.35, 0.35)) / (9 if big else 6) + (0.0 if big else 0.4)
-        r = rng.uniform(0.25, 0.88) if big else rng.uniform(0.10, 0.70)
-        z, sh = surf(r)
-        s = R * (rng.uniform(0.11, 0.20) * (0.7 + 0.5 * r) if big else rng.uniform(0.065, 0.095))
-        chunk('mound', c + sh + V((rx * r * cos(a), ry * r * sin(a), z + s * 0.2)), s, *((5, 3) if big else (4, 2)))
-    for i in range(3):      # pebbles beside it
-        a = rng.uniform(0, 2 * pi)
-        s = R * rng.uniform(0.045, 0.07)
-        chunk('mound2', c + V((rx * 1.10 * cos(a), ry * 1.10 * sin(a), s * 0.3)), s, 4, 2)
-    for i, nm in enumerate(CLODS):
-        a = 2 * pi * (i + rng.uniform(-0.2, 0.2)) / len(CLODS) + 0.9
-        p = c + V((rx * 1.05 * cos(a), ry * 1.05 * sin(a), -0.04))
-        bone(nm, p, p + V((0, 0, 0.2)), parent)
-        chunk(nm, p, clod * rng.uniform(0.8, 1.2), 4, 2, mat=(earth, light, dark)[i % 3])
+def build_burrow(b):
+    """The kit's heap on the bone 'mound' and three clods on the bones CLODS (hidden outside the mode). 'mound2' carried
+    the flank humps of the unit's first heap: it has no earth now and stays for the channels of the clips."""
+    with extras(b):
+        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=23, rough=1.0)
+        bone('mound2', MOUND_C - V((0, 0, 0.04)), MOUND_C + V((0, 0, 0.3)), 'root')
+        for i, nm in enumerate(CLODS):
+            clods(b, [nm], CLOD_AT[i], 0.0, 0.11, EARTH, seed=23 + i, rough=1.0)
 
 def earth(fk, scales, grow, height=None, wave=0.0, tilt=None):
     """Keys the heap: grow 0 hides it, 0..1 spreads it from 40 % to its full footprint; height is its relative
@@ -474,7 +420,7 @@ def no_clods(fk, scales):
     for nm in CLODS:
         fling(fk, scales, nm, 0, -99, 1, (0, 0, 0))
 
-MOUND_C, MOUND_R, MOUND_H, MOUND_PEAK = V((-0.12, 0.05, 0)), (1.48, 1.38), 0.68, (0.20, 0.0)
+MOUND_C, MOUND_R, MOUND_H = V((-0.12, 0.05, 0)), (1.48, 1.38), 0.68
 CLODS = ['clod1', 'clod2', 'clod3']
 
 # ------------------------------------------------------------------ clips
@@ -655,13 +601,13 @@ def tendril(across, width, wob):
     def seg(fr):
         u = max(0.0, min(1.0, (fr - (C_REL + 1)) / 5.0))
         p = PARA_FROM.lerp(PARA_TO, u) + V((0, wob * sin(7 * u) * (1 - u), 0.10 * sin(pi * u) + 0.6 * wob * sin(9 * u + 1) * (1 - u)))
-        a = V(across) * width * (1 - 0.5 * u)
+        a = V(across) * width * (1 - 0.35 * u)
         return p - a, p + a
     return seg
 
 CASTFX = dict(clip='Cast', color=PARAFX,
-              trails=[dict(seg=tendril((0, 0, 1), 0.11, 0.10), window=(C_REL + 1, C_REL + 7), reach=1.0, sparks=0.06, fade=9.0),
-                      dict(seg=tendril((0, 1, 0), 0.11, 0.10), window=(C_REL + 1, C_REL + 7), reach=1.0, sparks=0.0, fade=9.0)])
+              trails=[dict(seg=tendril((0, 0, 1), 0.25, 0.10), window=(C_REL + 1, C_REL + 7), reach=1.0, sparks=0.10, fade=9.0),
+                      dict(seg=tendril((0, 1, 0), 0.25, 0.10), window=(C_REL + 1, C_REL + 7), reach=1.0, sparks=0.0, fade=9.0)])
 
 # ------------------------------------------------------------------ burrowed mode clips
 # The game draws opaque ground at z = 0. Burrowed, the tortoise lies SINK lower with head, tail and legs drawn in
@@ -737,8 +683,8 @@ def burrowed_walk(f):
     w = 2 * pi * f / BWALK_FRAMES
     fk, foot, scales = burrowed(1.0, lift=0.03 * sin(2 * w), pitch=2.2 * sin(2 * w + 0.9), roll=3.0 * sin(w), yaw=1.5 * sin(w + 0.7),
                                 sway=6.0, sw=2 * w)
-    earth(fk, scales, 1.0, 1.0 + 0.07 * sin(2 * w + 0.5), wave=0.07 * sin(2 * w - 1.2),
-          tilt=Ry(radians(1.5) * sin(2 * w)) @ Rx(radians(1.2) * sin(w)))
+    earth(fk, scales, 1.0, 1.0 + 0.13 * sin(2 * w + 0.5), wave=0.10 * sin(2 * w - 1.2),
+          tilt=Ry(radians(5.0) * sin(2 * w)) @ Rx(radians(4.0) * sin(w)))
     for i, nm in enumerate(CLODS):
         a = (0.6, -0.7, 0.1)[i]
         p0 = MOUND_C + V((0.95 * cos(a), 0.85 * sin(a), 0.38))
@@ -757,8 +703,11 @@ def burrowed_leave(f):
                                 roll=4.0 * shake * sin(2 * pi * f / 4 + 1.2),
                                 pitch=curve([(0, 0, 's'), (7, -4, 's'), (20, 2, 's'), (LEAVE_FRAMES, 0, 's')], f),
                                 sway=10.0 * shake, sw=2 * pi * f / 4)
-    g = curve([(0, 1, 's'), (3, 1.08, 's'), (17, 1.2, 's')], f)
-    earth(fk, scales, g if f < 18 else 0.0, curve([(0, 1, 's'), (3, 1.3, 's'), (17, 0.03, 's')], f))
+    if f < 6:      # the heap heaves, then crumbles into the ground under the unit
+        earth(fk, scales, 1.0, curve([(0, 1, 's'), (2.5, 1.25, 's'), (6, 1, 's')], f))
+    else:
+        earth(fk, scales, 0.0)
+        sink_pose(fk, scales, 'mound', curve([(6, 0, 's'), (22, 1, 's')], f))
     for i, nm in enumerate(CLODS):
         fling(fk, scales, nm, f, 2 + 2 * i, 10, CLOD_FROM[i], apex=0.95 - 0.15 * (i % 2))
     return fk, foot, scales
