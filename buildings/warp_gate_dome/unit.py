@@ -13,7 +13,8 @@ the keystone grows, claws open, crystals rise, then energy, gems, circuit lines,
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'kit'))
 from buildingkit import *
-from math import floor, hypot, acos
+from math import floor, hypot, acos, degrees
+import buildingkit
 
 # ------------------------------------------------------------------ colours and materials
 SIL = L(0.70, 0.72, 0.78); SIL_L = L(0.88, 0.89, 0.94); SIL_D = L(0.46, 0.47, 0.57)
@@ -374,12 +375,12 @@ def idle(f):
     fk['swirl2'] = (Rx(pi * f / IDLE),)
     for k, n in enumerate(NS):                               # crystals bob and sway in turn, the energy winds upward
         ph = w + k * pi
-        fk['pcry' + n] = (Rz(0.22 * sin(ph)), (0, 0, 0.028 + 0.028 * sin(ph)))
+        fk['pcry' + n] = (Rz(0.22 * sin(ph)), (0, 0, 0.028 * (1 - cos(w))))      # from the rest pose, where Construct ends
         fk['ptube' + n] = (Rz(-pi * f / IDLE), (0, 0, 0))
     for k, n in enumerate(GEMS):                             # a pulse runs over the hood's gems
         sc[n] = uni(1 + 0.16 * max(0.0, cos(w - k * 2 * pi / 5)) ** 3 - 0.16 * max(0.0, cos(k * 2 * pi / 5)) ** 3)
     for k, n in enumerate(STARN):                            # stars twinkle
-        sc[n] = uni(0.55 + 0.75 * (0.5 + 0.5 * cos(w * (1 + k % 2) + k * 1.9)) ** 2)
+        sc[n] = uni(0.55 + 0.75 * (0.5 + 0.5 * cos(w * (1 + k % 2) + 0.9884 * (-1) ** k)) ** 2)     # the phase at which the scale is 1 at f = 0
     return fk, planted, sc
 
 CONSTRUCT = 72
@@ -420,6 +421,53 @@ def construct(f):
         sc[n] = OFF if f < 62 else on(f, 64 + k)
     return fk, planted, sc
 
+# ------------------------------------------------------------------ the turn toward the game camera
+# The gate is modelled and painted in its own axes (portal facing +X, pylons on the y axis). After the paint views are
+# framed, mesh and bones are turned by YAW about the vertical and scaled so that the turned outline fills the footprint
+# again; reference views and the bake work on the unturned mesh, so the painted pictures keep fitting.
+YAW = radians(-27)
+HALF = 1.5                               # half the footprint (metres)
+TURN = {}                                # 'm': the turn as a 4 x 4 matrix, set once the model is built
+_bk_views = buildingkit.set_views
+_refviews, _bake = buildingkit.unitkit.render_refviews, buildingkit.unitkit.bake_atlas
+
+def _move(ob, m):
+    for v in ob.data.vertices:
+        v.co = m @ v.co
+    ob.data.update()
+
+def set_views(ob, limb_bones):
+    _bk_views(ob, limb_bones)
+    rz = Matrix.Rotation(YAW, 4, 'Z')
+    sc = HALF / max(max(abs((rz @ v.co).x), abs((rz @ v.co).y)) for v in ob.data.vertices)
+    TURN['m'] = rz @ Matrix.Diagonal((sc, sc, sc, 1.0))
+    print('UNIT turned %.1f degrees, scaled %.4f' % (degrees(YAW), sc), flush=True)
+    _move(ob, TURN['m'])
+    for v in ob.data.vertices:           # cap bevels dip a centimetre below the ground
+        v.co.z = max(0.0, v.co.z)
+    ob.parent.data.transform(TURN['m'])
+
+def _unturned(fn):
+    def g(ob, *a):
+        _move(ob, TURN['m'].inverted())
+        try:
+            return fn(ob, *a)
+        finally:
+            _move(ob, TURN['m'])
+    return g
+
+buildingkit.set_views = set_views
+buildingkit.unitkit.render_refviews, buildingkit.unitkit.bake_atlas = _unturned(_refviews), _unturned(_bake)
+
+def turned(pose):
+    """The clip `pose`, written in the gate's own axes, as the world-axis rotations and offsets the rig wants."""
+    def f(fr):
+        fk, foot, sc = pose(fr)
+        m = TURN['m']
+        r = m.to_quaternion().to_matrix().to_4x4()
+        return {n: (r @ v[0] @ r.inverted(),) + tuple(tuple(m.to_3x3() @ V(t)) for t in v[1:]) for n, v in fk.items()}, foot, sc
+    return f
+
 UNIT = dict(
     slug='warp_gate_dome',
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/warp_gate_dome_idle.png',
@@ -433,7 +481,7 @@ UNIT = dict(
     build=build,
     materials=MATS,
     legs=lambda: [],
-    clips={'Idle': dict(frames=IDLE, pose=idle, loop=True),
-           'Construct': dict(frames=CONSTRUCT, pose=construct)},
+    clips={'Idle': dict(frames=IDLE, pose=turned(idle), loop=True),
+           'Construct': dict(frames=CONSTRUCT, pose=turned(construct))},
 )
 run(UNIT, __file__)

@@ -19,7 +19,7 @@ import sys, os, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'kit'))
 from buildingkit import *
 import buildingkit
-from math import hypot, floor, acos, asin
+from math import hypot, floor, acos, asin, degrees
 
 # ------------------------------------------------------------------ colours and materials
 STONE_D = L(0.20, 0.085, 0.075); STONE = L(0.33, 0.125, 0.105); STONE_L = L(0.44, 0.19, 0.15)     # the brick
@@ -94,6 +94,7 @@ def vbone(name, p, parent='root'):
 
 def make_bones():
     bone('root', (0, 0, 0), (0, 0, 0.1), None)
+    bone('slab', (0, 0, 0), (0, 0, 0.1), 'root')           # the footprint's paving: it stays square when the cathedral is turned
     for n, p in (('butL', (-1.0, -2.1, 0)), ('butR', (-1.0, 2.1, 0)), ('aisL', (-0.7, -1.4, 0)), ('aisR', (-0.7, 1.4, 0)),
                  ('nave', (-0.7, 0, 0)), ('front', (1.6, 0, 0)), ('roof', (-0.1, 0, Z_E - 0.05)), ('crest', (-0.1, 0, Z_R - 0.05)),
                  ('flyL', (-1.0, -1.5, Z_P - 0.6)), ('flyR', (-1.0, 1.5, Z_P - 0.6)), ('bpL', (-1.0, -1.9, Z_P)), ('bpR', (-1.0, 1.9, Z_P)),
@@ -550,7 +551,14 @@ def batfinial(b, p, n, bone_):
 # ------------------------------------------------------------------ parts
 def build_ground(b):
     """The foundation slab (unpainted)."""
-    block(b, (-H, -H, 0.0), (H, H, 0.03), 'root', DARK, BASEM, cap=mix(DARK, DARK_L, 0.4))
+    block(b, (-H, -H, 0.0), (H, H, 0.03), 'slab', DARK, BASEM, cap=mix(DARK, DARK_L, 0.4))
+    n, g = 10, 0.012                                          # flagstones, so the corners the turned cathedral leaves free read as paving
+    for i in range(n):
+        for j in range(n):
+            x0, y0 = -H + 2 * H * i / n, -H + 2 * H * j / n
+            c = mix(DARK, DARK_L, 0.25 + 0.55 * hsh(i, j, 4.0))
+            poly(b, [(x0 + g, y0 + g, 0.034), (x0 + 2 * H / n - g, y0 + g, 0.034), (x0 + 2 * H / n - g, y0 + 2 * H / n - g, 0.034), (x0 + g, y0 + 2 * H / n - g, 0.034)],
+                 c, 'slab', BASEM, Z)
 
 def flyer(b, x, s, bone_):
     """A flying buttress from the pier at x over the aisle to the clerestory: straight bone coping, arched soffit."""
@@ -797,8 +805,8 @@ SCALED = (['butL', 'butR', 'aisL', 'aisR', 'nave', 'front', 'roof', 'crest', 'fl
 MOVED = sorted(set(GARGS + BANN + WINGN + FLN + sorted(HZ)))
 OFF = (0.002, 0.002, 0.002)
 # flickering layers: bone, how far the layer is pulled in (as a part of its distance from the bone), speed, phase
-CORES = [('coN0', 0.05, 1, 0.0), ('coN1', 0.05, 1, 2.6), ('coR0', 0.03, 1, 1.1), ('coR1', 0.03, 2, 3.9),
-         ('coT00', 0.07, 1, 4.4), ('coT01', 0.07, 1, 1.7), ('coT10', 0.07, 1, 3.0), ('coT11', 0.07, 1, 5.5)]
+CORES = [('coN0', 0.05, 1, 0.0), ('coN1', 0.05, 1, 3.6), ('coR0', 0.03, 1, 5.0), ('coR1', 0.03, 2, 3.9),       # phases at which a layer
+         ('coT00', 0.07, 1, 4.4), ('coT01', 0.07, 1, 4.9), ('coT10', 0.07, 1, 3.0), ('coT11', 0.07, 1, 5.5)]     # is at rest at f = 0
 
 def rest():
     """Every animated bone at rest: each clip keys them all, so no clip inherits what another one left."""
@@ -810,15 +818,15 @@ def idle(f):
     fk, sc = rest()
     w = 2 * pi * f / IDLE
     for i, (n, ax) in enumerate(BANNERS):
-        fk[n] = (Matrix.Rotation((4.0 * sin(w + 1.7 * i) + 1.5 * sin(2 * w + i)) * D, 4, ax), (0, 0, 0))
+        fk[n] = (Matrix.Rotation((4.0 * (sin(w + 1.7 * i) - sin(1.7 * i)) + 1.5 * (sin(2 * w + i) - sin(i))) * D, 4, ax), (0, 0, 0))
     for i, (n, ax, amp) in enumerate(WINGS):
-        fk[n] = (Matrix.Rotation(amp * D * sin(w + 0.9 * (i // 2)), 4, ax), (0, 0, 0))
+        fk[n] = (Matrix.Rotation(amp * D * (sin(w + 0.9 * (i // 2)) - sin(0.9 * (i // 2))), 4, ax), (0, 0, 0))
     for n, k, sp, ph in CORES:                                # the bright layers sink behind the panes and come back
         c = 1 - k * ss(0.0, 0.7, sin(w * sp + ph) - 0.15)
         sc[n] = (c, 1.0, c)
     for i, n in enumerate(FLN):
-        a = 1 + 0.22 * sin(3 * w + 2.0 * i) + 0.10 * sin(5 * w + i)
-        sc[n] = (1 + 0.15 * sin(4 * w + 1.3 * i), a, 1 + 0.15 * sin(2 * w + 2.1 * i))
+        a = 1 + 0.22 * (sin(3 * w + 2.0 * i) - sin(2.0 * i)) + 0.10 * (sin(5 * w + i) - sin(i))
+        sc[n] = (1 + 0.15 * (sin(4 * w + 1.3 * i) - sin(1.3 * i)), a, 1 + 0.15 * (sin(2 * w + 2.1 * i) - sin(2.1 * i)))
     return fk, planted, sc
 
 CONSTRUCT = 72
@@ -885,11 +893,72 @@ def construct(f):
 # ------------------------------------------------------------------ paint views: 'left' is the +Y flank
 _bk_views, _bk_jobs = buildingkit.set_views, buildingkit.write_jobs
 
+# The cathedral is modelled and painted in its own axes (west front toward +X). After the paint views are framed,
+# everything but the square paving slab is turned by YAW about the vertical, toward the game camera, and scaled so that
+# the turned plan still fits the footprint; the height is scaled by ZK times that, which makes the cathedral as broad
+# against its height as the artwork draws it. Reference views and the bake work on the unturned mesh, so the painted
+# pictures keep fitting.
+YAW = -25 * D
+ZK = 0.88
+STATIC = ('slab',)
+TURN = {}                                # 'm': the turn as a 4 x 4 matrix, set once the model is built
+
+def _move(ob, m):
+    keep_ = {g.index for g in ob.vertex_groups if g.name in STATIC}
+    for v in ob.data.vertices:
+        if not any(g.group in keep_ for g in v.groups):
+            v.co = m @ v.co
+    ob.data.update()
+
 def set_views(ob, limb_bones):
     _bk_views(ob, limb_bones)
     right, up_, cr_, cu, W, _, _ = VIEWS['side']
     VIEWS['side'] = (right, up_, cr_, cu, W, False, False)
     VIEWS['left'] = (-right, up_, -cr_, cu, W, False, False)
+    rz = Matrix.Rotation(YAW, 4, 'Z')
+    sc = H / max(max(abs((rz @ v.co).x), abs((rz @ v.co).y)) for v in ob.data.vertices)
+    TURN['m'] = rz @ Matrix.Diagonal((sc, sc, sc * ZK, 1.0))
+    print('UNIT turned %.1f degrees, scaled %.4f, height %.4f' % (degrees(YAW), sc, sc * ZK), flush=True)
+    _move(ob, TURN['m'])
+    ob.parent.data.transform(TURN['m'])
+
+def _unturned(fn):
+    def g(ob, *a):
+        _move(ob, TURN['m'].inverted())
+        try:
+            return fn(ob, *a)
+        finally:
+            _move(ob, TURN['m'])
+    return g
+
+def turned(pose):
+    """The clip `pose`, written in the cathedral's own axes, as the world-axis rotations and offsets the rig wants."""
+    def f(fr):
+        fk, foot, sc = pose(fr)
+        m, r = TURN['m'], Matrix.Rotation(YAW, 4, 'Z')
+        return {n: (r @ v[0] @ r.inverted(),) + tuple(tuple(m.to_3x3() @ V(t)) for t in v[1:]) for n, v in fk.items()}, foot, sc
+    return f
+
+buildingkit.unitkit.render_refviews = _unturned(buildingkit.unitkit.render_refviews)
+
+# Flow draws the towers a little narrower than they are, so the model's outline reaches into the picture's grey backdrop
+# along the tower edges, and the bake would paint that grey onto the corner buttresses. Where a fitted picture shows
+# backdrop, it paints nothing: those texels take another view or the vertex colours.
+_load = buildingkit.unitkit.load_painted
+
+def load_painted(name):
+    import numpy as np
+    from PIL import Image, ImageFilter
+    lin, valid = _load(name)
+    srgb = (np.clip(lin, 0, 1) ** (1 / 2.2) * 255)
+    fg = Image.fromarray(((np.abs(srgb - 128).max(axis=2) > 24) * 255).astype(np.uint8))
+    fg = fg.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(15))
+    drawn = np.asarray(fg) > 127
+    print('PAINT %s: %d outline pixels on the backdrop left unpainted' % (name, int((valid & ~drawn).sum())), flush=True)
+    return lin, valid & drawn
+
+buildingkit.unitkit.load_painted = load_painted
+buildingkit.unitkit.bake_atlas = _unturned(buildingkit.unitkit.bake_atlas)
 
 def write_jobs(unit):
     left = VIEWS.pop('left')
@@ -908,6 +977,8 @@ NOTE = ('The walls are dark red-brown brick, the trim is bone-coloured stone, th
         'must stay as dark as rendered, never pale, pink or orange. The red windows, the rose window, the red runes and the torch flames glow exactly '
         'as rendered: keep their shapes and paint nothing over them. Keep every wall, tower, spire, pinnacle, buttress, arch and gargoyle exactly '
         'where the render shows it and add no parts, no extra towers, no banners on poles, no ground.')
+WIDTH_NOTE = ('The towers are exactly as wide as rendered from their bases to their gables, with straight vertical outer edges: do not narrow or taper them, '
+              'and fill the render\'s outline exactly, edge to edge. ')
 TOP_NOTE = NOTE + ' Seen from above: a long near-black slate roof with an iron ridge cresting, two lean-to slate aisle roofs, and two octagonal spires seen from their tips.'
 
 UNIT = dict(
@@ -915,11 +986,11 @@ UNIT = dict(
     keyframe='/home/cl/scratch/media-pipeline/raw/keyframes_g3/cathedral_of_night_idle.png',
     describe='a tall gothic vampire cathedral of dark red-brown brick with bone-coloured stone trim on a black base: a west front with two tall square towers, each with corner buttresses, glowing red lancet windows, blind arcades, louvred belfry openings, four gables, black corner pinnacles and a tall black ribbed spire in tiers with dark red-brown panels; between the towers a gable with a big round glowing red rose window with bone tracery over a deep arched portal with a wooden double door, a dark bat above it, two torches and dark red banners; behind, a long nave with a near-black slate roof and iron cresting, a bone parapet, red lancet windows, lean-to aisles, a row of stepped buttresses with black pinnacles and glowing red rune strips, flying buttresses and crouching winged stone gargoyles',
     paint_style='hand-painted dark gothic fantasy architecture: dark red-brown brick walls with fine darker mortar joints and a few lighter worn bricks, bone-coloured ivory stone trim, string courses, window frames, gable copings and colonnettes with brown shading, near-black stone bases, near-black slate roof tiles, black spire ribs and pinnacles, dark red-brown spire panels, black wrought iron, dark brown wooden door planks with black iron bands, dark red cloth banners with a gold edge, grey-brown stone gargoyles, glowing red stained glass. Dark overall with strong contrast between dark red brick, ivory bone and glowing red. Matte, nothing metallic or shiny, no snow, no moss, no pale or pink walls.',
-    paint_notes={'side': NOTE, 'front': NOTE, 'back': NOTE, 'top': TOP_NOTE},      # write_jobs copies the side prompt for 'left'
+    paint_notes={'side': NOTE, 'front': WIDTH_NOTE + NOTE, 'back': WIDTH_NOTE + NOTE, 'top': TOP_NOTE},      # write_jobs copies the side prompt for 'left'
     build=build,
     materials=MATS,
     legs=lambda: [],
-    clips={'Idle': dict(frames=IDLE, pose=idle, loop=True),
-           'Construct': dict(frames=CONSTRUCT, pose=construct)},
+    clips={'Idle': dict(frames=IDLE, pose=turned(idle), loop=True),
+           'Construct': dict(frames=CONSTRUCT, pose=turned(construct))},
 )
 run(UNIT, __file__)

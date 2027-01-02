@@ -466,3 +466,10 @@ Sweep of 2027-01-02: 23 of 71 buildings failed `Idle loops`; contact sheets in `
   `spine_den_dome` (chitin dark teal, cave gradient), `ancient_tree_dome` (amber cells), `grave_cairn` (charcoal
   stone). Gains are modest: they fix colour, not shape. Leftover: spine den cave lacks the yellow core; amber
   reads as honeycomb, not glass; `tunnel` untested on a building.
+- **B3 (done):** turns. `warp_gate_dome` -27° (scaled 1.09; loop by symmetry entries), `abomination_vault` -25°
+  and `cathedral_of_night` -25°: both now stand on an unturned square paved slab and are about a quarter smaller
+  in plan (a square that fills its footprint cannot turn inside it); the cathedral is also lower (7.65 m, was
+  11.55 m). Vault stone darkened, its gargoyles free-standing. Paint views are taken before the turn, so old
+  paint keeps fitting. Leftover: warp portal flatter and paler than drawn; cathedral rose window an ellipse,
+  front overlap 0.876 (unpainted buttress corners show vertex colours). Open for the owner: turned-and-smaller
+  on a slab (default, kept) against full-size and foreshortened.

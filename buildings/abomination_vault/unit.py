@@ -17,10 +17,10 @@ import sys, os, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'kit'))
 from buildingkit import *
 import buildingkit
-from math import hypot, floor
+from math import hypot, floor, degrees
 
 # ------------------------------------------------------------------ colours and materials
-ST = L(0.17, 0.17, 0.19); ST_D = L(0.085, 0.085, 0.10); ST_L = L(0.30, 0.30, 0.33); JOINT = L(0.03, 0.03, 0.035)
+ST = L(0.145, 0.145, 0.16); ST_D = L(0.075, 0.075, 0.09); ST_L = L(0.25, 0.25, 0.275); JOINT = L(0.03, 0.03, 0.035)
 PAVE = L(0.13, 0.125, 0.135); PAVE_D = L(0.07, 0.07, 0.08)
 GARG = L(0.37, 0.37, 0.40); GARG_D = L(0.15, 0.15, 0.17); MEMB = L(0.25, 0.24, 0.26); MEMB_D = L(0.11, 0.10, 0.11)
 BONE = L(0.86, 0.80, 0.62); BONE_D = L(0.56, 0.47, 0.33); BONE_L = L(0.94, 0.90, 0.77)
@@ -45,6 +45,7 @@ D = pi / 180
 # ------------------------------------------------------------------ layout (metres)
 H = 1.5                            # half footprint
 Z_SLAB = 0.04
+Z_PAVE = 0.02                      # top of the square paving slab that is not turned (the castle's own floor lies above it)
 TC, TS, TF, TT = 1.09, 0.34, 0.41, 0.40   # towers: centre offset, half side of the shaft, of the foot, of the top
 T_FL, T_TOP = 1.14, 1.27           # tower floor, top of the merlons
 WT, WALL_Z, W_TOP = 0.30, 0.80, 0.92      # curtain walls: thickness, walkway, top of the merlons
@@ -58,7 +59,8 @@ G_BACK = 0.905                     # back of the tunnel
 PORT_X = 1.165
 TUSK_X, TUSK_Y = 1.31, 0.585
 TUR_YAW = [-50, 10, -120, -70]     # where the turret gargoyles look (degrees), turrets in the order of TOWERS
-FLANK = [(0, -90), (1, 90), (2, 180)]      # relief gargoyles: (tower, yaw of the face)
+FLANK = [(0, -90), (1, 90), (2, 180)]      # gargoyles perched on the towers' flanks: (tower, yaw of the face)
+LEDGE = 0.25                       # how far their ledge stands out of the tower face
 GS_T, GS_F = 0.70, 0.74            # gargoyle sizes: turrets, flanks
 # banners: (frame position, yaw, x of the face, y along it, top, width, length)
 BANS = [((TC, -TC), 0, TS, -0.13, 0.955, 0.20, 0.44), ((TC, TC), 0, TS, 0.13, 0.955, 0.20, 0.44),
@@ -87,6 +89,7 @@ def vbone(name, p, parent='root'):
 
 def make_bones():
     bone('root', (0, 0, 0), (0, 0, 0.1), None)
+    vbone('slab', (0, 0, 0))                               # the footprint's paving: it stays square when the castle is turned
     for i in range(4):
         x, y = tpos(i)
         vbone('tf%d' % i, (x, y, 0)); vbone('tw%d' % i, (x, y, 0)); vbone('tt%d' % i, (x, y, 0.96)); vbone('ts%d' % i, (x, y, 0.10))
@@ -398,7 +401,8 @@ def gargoyle(b, bn, wl, wr):
 # ------------------------------------------------------------------ parts
 def build_ground(b):
     """The unpainted foundation slab, the courtyard's flagstones and the apron in front of the gate."""
-    block(b, (-H, -H, 0.0), (H, H, Z_SLAB), 'root', mix(JOINT, ST_D, 0.6), DARKM, cap=mix(JOINT, ST_D, 0.6))
+    block(b, (-H, -H, 0.0), (H, H, Z_PAVE), 'slab', mix(JOINT, ST_D, 0.6), DARKM, cap=mix(JOINT, ST_D, 0.6))
+    courses(b, (0, 0, Z_PAVE), Y, X, Z, -H + 0.01, H - 0.01, -H + 0.01, H - 0.01, 12, 0.25, 'slab', DARKM, lo=PAVE_D, hi=PAVE, d=0.004)
     kx, ky = KC
     under = lambda a, v: (abs(a - ky) < KH - 0.06 and abs(v - kx) < KH - 0.06) or (v > 0.72 and abs(a) < 0.40)
     courses(b, (0, 0, Z_SLAB), Y, X, Z, -1.09, 1.09, -1.09, 0.91, 9, 0.24, 'root', DARKM, skip=under, lo=PAVE_D, hi=PAVE, d=0.004)
@@ -621,11 +625,11 @@ def build_gargoyles(b):
     for i in range(4):
         with moved(b, lm(turpos(i), TUR_YAW[i], TUR_Z) @ Matrix.Scale(GS_T, 4)):
             gargoyle(b, 'g%d' % i, 'g%dwl' % i, 'g%dwr' % i)
-    for k, (ti, yaw) in enumerate(FLANK):                     # reliefs: flattened against the tower face, on a ledge
+    for k, (ti, yaw) in enumerate(FLANK):                     # free-standing, perched on a corbelled ledge of the tower face
         fg = 'fg%d' % k
         with moved(b, lm(tpos(ti), yaw)):
-            block(b, (TS, -0.11, 0.655), (TS + 0.06, 0.11, 0.70), fg, stone(0.6, 0.75, ST, ST_L))
-            with moved(b, Matrix.Translation((TS - 0.012, 0, 0.70)) @ Matrix.Diagonal((0.40 * GS_F, GS_F, GS_F, 1.0))):
+            stack(b, (TS + LEDGE / 2, 0), [(0.56, 0.02, 0.06), (0.655, LEDGE / 2, 0.12), (0.70, LEDGE / 2, 0.12)], fg, stone(0.55, 0.75, ST, ST_L))
+            with moved(b, Matrix.Translation((TS + 0.105, 0, 0.70)) @ Matrix.Scale(GS_F, 4)):
                 gargoyle(b, fg, fg, fg)
 
 def build(b):
@@ -677,15 +681,15 @@ IDLE = 48
 def idle(f):
     fk, sc = rest()
     w = 2 * pi * f / IDLE
-    p = 0.5 + 0.5 * sin(w)
+    p = 0.5 - 0.5 * cos(w)                                    # every motion starts from the rest pose, where Construct ends
     sc['core'] = (1 + 0.45 * p, 1 + 0.30 * p, 1 + 0.45 * p)               # the gate light pulses
     sc['glow'] = (1.0, 1 + 0.012 * p, 1.0)
     for i, (n, ax) in enumerate(BANNERS):
-        fk[n] = (Matrix.Rotation((2.2 * sin(w + 1.7 * i) + 0.8 * sin(2 * w + i)) * D, 4, ax), (0, 0, 0))
+        fk[n] = (Matrix.Rotation((2.2 * (sin(w + 1.7 * i) - sin(1.7 * i)) + 0.8 * (sin(2 * w + i) - sin(i))) * D, 4, ax), (0, 0, 0))
     fk['chain'] = (Matrix.Rotation(5.0 * D * sin(w), 4, Y), (0, 0, 0))
     for i, (n, ax) in enumerate(WINGS):                       # the two front gargoyles shift their wings
         amp = 8.0 if i < 4 else 0.0
-        fk[n] = (Matrix.Rotation(amp * D * (0.5 - 0.5 * cos(w + 1.6 * (i // 2))), 4, ax), (0, 0, 0))
+        fk[n] = (Matrix.Rotation(amp * D * 0.5 * (cos(1.6 * (i // 2)) - cos(w + 1.6 * (i // 2))), 4, ax), (0, 0, 0))
     return fk, planted, sc
 
 CONSTRUCT = 72
@@ -754,11 +758,86 @@ def construct(f):
 # ------------------------------------------------------------------ paint views: the flanks differ, so 'left' is a view of its own
 _bk_views, _bk_jobs = buildingkit.set_views, buildingkit.write_jobs
 
+# The castle is modelled and painted in its own axes (gate toward +X). After the paint views are framed, everything but
+# the square paving slab is turned by YAW about the vertical, toward the game camera, and scaled so that the turned castle's
+# foot still fits the footprint; reference views and the bake work on the unturned mesh, so the painted pictures keep fitting.
+YAW = -25 * D
+STATIC = ('slab',)
+TURN = {}                                # 'm': the turn as a 4 x 4 matrix, set once the model is built
+
+def _move(ob, m):
+    keep_ = {g.index for g in ob.vertex_groups if g.name in STATIC}
+    for v in ob.data.vertices:
+        if not any(g.group in keep_ for g in v.groups):
+            v.co = m @ v.co
+    ob.data.update()
+
 def set_views(ob, limb_bones):
     _bk_views(ob, limb_bones)
-    right, up_, cr_, cu, W, _, _ = VIEWS['side']
-    VIEWS['side'] = (right, up_, cr_, cu, W, False, False)
-    VIEWS['left'] = (-right, up_, -cr_, cu, W, False, False)
+    # the views are framed on the castle without the flank gargoyles, which stand out of the square: the frame the
+    # painted pictures were made in
+    fg = {g.index for g in ob.vertex_groups if g.name in FGN}
+    cs = [v.co for v in ob.data.vertices if v.groups[0].group not in fg]
+    lo, hi = (V([f(c[i] for c in cs) for i in range(3)]) for f in (min, max))
+    c, d = (lo + hi) / 2, hi - lo
+    fit = lambda w, h: max(w, h * 16 / 9) * 1.1
+    VIEWS.clear()
+    VIEWS['side'] = (X, Z, c.x, c.z, fit(d.x, d.z), False, False)
+    VIEWS['top'] = (X, Y, c.x, 0.0, fit(d.x, d.y), False, False)
+    VIEWS['front'] = (Y, Z, 0.0, c.z, fit(d.y, d.z), False, False)
+    VIEWS['back'] = (-Y, Z, 0.0, c.z, fit(d.y, d.z), False, False)
+    VIEWS['left'] = (-X, Z, -c.x, c.z, fit(d.x, d.z), False, False)
+    rz = Matrix.Rotation(YAW, 4, 'Z')
+    foot = [rz @ v.co for v in ob.data.vertices if v.co.z < 0.3]
+    sc = H / max(max(abs(p.x), abs(p.y)) for p in foot)
+    TURN['m'] = rz @ Matrix.Diagonal((sc, sc, sc, 1.0))
+    print('UNIT turned %.1f degrees, scaled %.4f' % (degrees(YAW), sc), flush=True)
+    _move(ob, TURN['m'])
+    ob.parent.data.transform(TURN['m'])
+    over = max(max(abs(v.co.x), abs(v.co.y)) for v in ob.data.vertices) - H
+    print('UNIT overhang above the ground %.3f' % over, flush=True)
+
+def _unturned(fn):
+    def g(ob, *a):
+        _move(ob, TURN['m'].inverted())
+        try:
+            return fn(ob, *a)
+        finally:
+            _move(ob, TURN['m'])
+    return g
+
+def turned(pose):
+    """The clip `pose`, written in the castle's own axes, as the world-axis rotations and offsets the rig wants."""
+    def f(fr):
+        fk, foot, sc = pose(fr)
+        m = TURN['m']
+        r = m.to_quaternion().to_matrix().to_4x4()
+        return {n: (r @ v[0] @ r.inverted(),) + tuple(tuple(m.to_3x3() @ V(t)) for t in v[1:]) for n, v in fk.items()}, foot, sc
+    return f
+
+_refviews = buildingkit.unitkit.render_refviews
+
+def render_refviews(ob, cam):
+    """The reference views and their masks show the flank gargoyles pressed flat against their tower faces, as they were
+    when the pictures were painted: the kit fits each picture to its mask's outline, and gargoyles standing out of the
+    square would stretch every picture. The bake projects the pictures onto the free-standing gargoyles."""
+    saved = {}
+    for k, (ti, yaw) in enumerate(FLANK):
+        gi = ob.vertex_groups['fg%d' % k].index
+        m = lm(tpos(ti), yaw)
+        for v in ob.data.vertices:
+            if v.groups[0].group == gi:
+                saved[v.index] = v.co.copy()
+                q = m.inverted() @ v.co
+                v.co = m @ V((TS + (q.x - TS) * 0.25, q.y, q.z))
+    try:
+        _refviews(ob, cam)
+    finally:
+        for i, co in saved.items():
+            ob.data.vertices[i].co = co
+        ob.data.update()
+
+buildingkit.unitkit.render_refviews = _unturned(render_refviews)
 
 def write_jobs(unit):
     left = VIEWS.pop('left')
@@ -795,10 +874,23 @@ def bake_atlas(ob, R=2048):
     v = 0.5 * (g + b_) + 0.12 * (r - g) + 4
     for c, k in ((0, 1.0), (1, 1.0), (2, 1.06)):
         a[..., c] = np.where(red, np.clip(v * k, 0, 255), a[..., c])
+    # Flow paints the stone mid-grey, lightest on the faces that look up; the artwork's stone is near-black. Bring the
+    # stone texels down, the upward faces most (the gargoyles stay: they are a lighter grey in the artwork too).
+    garg = {g.index for g in ob.vertex_groups if g.name in G_ + FGN + WINGN}
+    for top, k in ((False, DARK_SIDE), (True, DARK_TOP)):
+        m2 = Image.new('L', im.size, 0)
+        dr = ImageDraw.Draw(m2)
+        for p in ob.data.polygons:
+            if p.material_index == STONEM and (p.normal.z > 0.7) == top and ob.data.vertices[p.vertices[0]].groups[0].group not in garg:
+                dr.polygon([(uv[l].uv.x * im.width, (1 - uv[l].uv.y) * im.height) for l in p.loop_indices], fill=255, outline=255)
+        m2 = np.asarray(m2) > 0
+        a[m2] *= k
+        print('PAINT stone %s mean sRGB' % ('tops' if top else 'sides'), [round(float(x), 1) for x in a[m2].mean(axis=0)], flush=True)
     Image.fromarray(a.astype(np.uint8)).save(path)
     print('PAINT greyed', int(red.sum()), 'red texels on stone, iron and bone', flush=True)
 
-buildingkit.unitkit.bake_atlas = bake_atlas
+DARK_SIDE, DARK_TOP = 0.85, 0.66
+buildingkit.unitkit.bake_atlas = _unturned(bake_atlas)
 
 NOTE = ('The stone is near-black charcoal and must stay dark, as dark as rendered, never pale or mid-grey; only the edges of the blocks are a little lighter. '
         'The two huge tusks, the rib bands and the small spikes are ivory bone. The red windows, the red rune marks and the red light behind the portcullis '
@@ -816,7 +908,7 @@ UNIT = dict(
     build=build,
     materials=MATS,
     legs=lambda: [],
-    clips={'Idle': dict(frames=IDLE, pose=idle, loop=True),
-           'Construct': dict(frames=CONSTRUCT, pose=construct)},
+    clips={'Idle': dict(frames=IDLE, pose=turned(idle), loop=True),
+           'Construct': dict(frames=CONSTRUCT, pose=turned(construct))},
 )
 run(UNIT, __file__)
