@@ -1,64 +1,69 @@
 # To do
 
-## Handover (2027-01-01, end of the missing-animations stage)
+## Handover (2027-01-02, end of the units improvement round)
 
-Read this first. The sections below it are the detailed lists.
+Read this first. The sections below it are the detailed lists; section 6 is the record of this round.
 
-**Order of work, set by the owner on 2026-12-31:** map objects, then missing animations, then improvement rounds:
-units (section 1), buildings (2), map objects (3). A new request for models comes first; the rounds resume after it.
+**Order of work, set by the owner on 2026-12-31:** map objects, missing animations, then improvement rounds: units
+(done), **buildings (next, section 2)**, map objects (section 3). A new request for models comes first.
 
-**Done and pushed (`main`, last commit "Clips batch 12"):**
-- 79 units, 71 buildings, 21 map objects, all built and painted.
-- Missing animations: every row of `kit/CLIPS.md` is done (batches 0 to 12). Every unit has `Idle`; 16 have `Cast`;
-  the burrowing units, the two burrowing buildings and the four machines have their mode clips.
+**State (`main`, all pushed):** 79 units, 71 buildings, 21 map objects, built and painted, all clips of
+`kit/CLIPS.md`. Every unit passes `python3 kit/glbcheck.py <slug>/<slug>.glb` (sweep of 2027-01-02, no FAIL).
 
-**Next: the units improvement round.** Sources of work, in this order:
-1. Section 5: per-batch leftovers of the new clips. The worst: `jet_jumper` and `psi_grey` Idle read as attacks;
-   burrow mounds flat, `BurrowedLeave` pops; the machine-mode leftovers of batch 6.
-2. Section 5: old `Attack`/`Walk` clips that fail `kit/glbcheck.py` (they end off the rest pose, or a turning part
-   ends a partial turn). Fix the clip, or relax the checker for symmetric turning parts; decide once, in the kit.
-3. Section 1: model leftovers (unpainted backs, `crypt_stalker`, `twin_soul_avatar`, plain `Hatch` interiors).
-Then buildings (section 2), then map objects (section 3; fix the three `mapkit` faults listed there first).
+**Units round, what was decided once:**
+- Checker: `kit/symmetry.json` `{slug: {bone: n}}` accepts an n-fold symmetric turning part ending a partial turn;
+  n = 0 skips a bone (tread cleats). Non-symmetric parts got clips with whole turns.
+- All 20 burrowers carry the kit heap (`mound`/`clods` with `rough=1.0`, `sink_pose`; brief `kit/BRIEF_HEAP.md`).
+- All hatchers but `soul_ferry_shroud` (fine as it is) have painted insides (`inside_texels`; `kit/BRIEF_HATCH.md`).
+- The game keeps only atlas colour times (light + one emission strength per material): glow structure, insides and
+  fills are written into the atlas per texel after `bake` (`repaint`, `inside_texels`, `refill` in the units).
+- Remaining unit leftovers are small and listed per batch in section 6; none is queued.
+
+**Next: the buildings improvement round** (section 2, last paragraph before "Every structure..."). Sources:
+1. Weak models: `graveyard_pit`, `gargoyle_rookery`, `shadow_tunnel`, `caustic_nursery_dome`,
+   `subterranean_network_dome`; a turn for `abomination_vault`, `cathedral_of_night`, `warp_gate_dome`.
+2. Sylvan buildings painted from dark views: repaint from lifted views (`lift_dark`, Flow, one builder at a time).
+3. Kit-level fixes first, in one builder before the batches: pale chitin, opaque amber, flat orange hole interiors
+   (Swarm); mid-grey stone, thin gargoyles, soft paint on tall towers (Coven); `trim_paintings()` into the kit.
+4. Run the checker over all buildings first and fix what fails; look at the contact sheets before writing briefs.
+Then map objects (section 3; fix the three `mapkit` faults listed there first).
 
 **How the work is orchestrated:**
-- One delegated builder per batch (`delegate_task`, role implementation, async), three or four units per batch,
-  at most four builders at once. Do not poll; each reports back to the session that started it.
-- Briefs are in `kit/`: `BRIEF.md` (units), `BRIEF_BUILDING.md`, `BRIEF_MAPOBJECT.md`, `BRIEF_CLIPS.md`. The task
-  text names the brief, the units and what to fix; builders do not commit.
-- Task texts say: render one Blender at a time while the load is under 20, in background commands of at most
-  three units (two-hour limit); run `kit/glbcheck.py <new.glb> <old.glb>` on every changed unit.
-- On each report: look at the game-view strips yourself, append leftovers here, commit unsigned
-  (`git commit --no-gpg-sign`), push, and report to the owner with a picture.
-- At the end of each round, with no builder running: rewrite this handover (ideally around 40 lines), commit, push,
-  and restart the thread with fresh context pointing here.
-- Flow (textures) only through `kit/flow.sh`, one job at a time, three attempts per picture; if it is signed out
-  or out of credits, stop and tell the owner. Nothing in the game repository is changed by this work.
+- One delegated builder per batch (`delegate_task`, role implementation, async), three or four models per batch,
+  at most four builders at once, one of them at most with Flow. Do not poll; each reports back.
+- Briefs in `kit/`: `BRIEF.md`, `BRIEF_BUILDING.md`, `BRIEF_MAPOBJECT.md`, `BRIEF_CLIPS.md`, `BRIEF_CLIPFIX.md`,
+  `BRIEF_HEAP.md`, `BRIEF_HATCH.md`. The task text names the brief, the models and what to fix. Builders do not
+  commit. Tell them: full renders one model per background command (two-hour limit; about 20 minutes per clip),
+  re-render every clip after an atlas change (`Idle` too), checker against a copy of the old `.glb`.
+- On each report: run the checker, look at the game-view strips yourself, append leftovers to this file, commit
+  unsigned (`git commit --no-gpg-sign`, only that batch's directories), push, report to the owner with a picture.
+- At the end of each round, with no builder running: rewrite this handover (around 40 lines), commit, push, and
+  restart the thread (`t3_thread_send`, `freshContext: true`) pointing here.
+- Nothing in `/home/cl/projects/space-scuffle` is changed; never read, print or commit its `.env` files or root `tmp`.
 
-**Owner decision of 2027-01-01 (side chat, checked in that thread):** "you are allowed to use flow for whatever you
-think is useful". Flow video is allowed; the other Flow rules stay (only through `kit/flow.sh`, one job at a time,
-three attempts, no credentials, stop when signed out or out of credits). Second message the same day: "you are also
-allowed to use the paid model, but only if the free flow webpage doesn't provide the same feature": `omni_api.py`
-only for a feature the Flow page lacks altogether (not because the page is slow or failed), budget 50 $ in all (set by
-the owner on 2027-01-01; spent so far: 0 $, keep this figure up to date); tell the owner each use and its cost. Builders use neither video nor the paid route
-unless their task text says so. Flow video works since 2027-01-02: `kit/flow.sh <slug> video` with
-`<slug>/flow/jobs_video.json` = `{name: {"start": png, "prompt": str}}` (runner `kit/flow_video.py`, same lock;
-9 credits for 3 s at 720p; `FLOW_DRY=1` prints the cost only; a finished generation is never paid twice).
-Trial U15 on `razor_mantis` `Attack` (files in `~/scratch/tmp/flowvideo_trial/`, `compare.png`): magenta dots on
-bone tips stay trackable except on the fast limb round the strike; the video has a longer wind-up (43 % against
-23 %), a bigger rear and a follow-through to the ground, but runs 2 to 3 times longer than a game clip. Verdict:
-use a video as a reference to look at for a clip nobody can picture (odd bodies, casts, hatches); copy poses and
-phase proportions, not numbers; not worth it where the clip already reads well. The mantis clip was left as it is.
+**Owner decisions of 2027-01-01 and 02:**
+- Flow may be used for anything useful, video too: only through `kit/flow.sh` (`sheets`, `paint`, `video`; video
+  jobs in `<slug>/flow/jobs_video.json` = `{name: {"start": png, "prompt": str}}`, 9 credits for 3 s), one job at a
+  time, three attempts per picture, never enter or ask for credentials, stop and tell the owner when signed out or
+  out of credits. Trial U15: a video is a reference to look at for a clip nobody can picture; copy poses and phase
+  proportions, not numbers (`~/scratch/tmp/flowvideo_trial/compare.png`). `kit/flow_video.py` was moved into the
+  kit after the trial and not run from there yet.
+- Paid model (`omni_api.py`) only for a feature the Flow page lacks altogether. **Budget 50 $ in all; spent so
+  far: 0 $** (keep this figure current; tell the owner each use and its cost). Builders use it only if the task says so.
+- A unit or building that needs unreasonable effort may be replaced by a different kind. No third rework pass
+  (my threshold): list the candidate with a proposed replacement for the owner, since a swap needs artwork and a
+  catalog change in the game repository. Candidates: `twin_soul_avatar` (light body, two faces), `crypt_stalker`
+  (pauldrons are boxy trays, hood is a cap; not reworked again this round).
 
 **Open decisions (the owner has not answered; do not wait for them):**
 - Mantis glow colour; an upright rebuild of `ghoul_thrall`; `watchtower` turned 45°; whether `fx_plume` is wanted.
-- Orientation of `cathedral_of_night`, `abomination_vault`, `warp_gate_dome`.
+- Orientation of `cathedral_of_night`, `abomination_vault`, `warp_gate_dome` (default: turn them in this round).
 - `Cast` clips for Blink, Shadow Stride, Lunge, Explode; worker load pictures (`-minerals`, `-gas`).
-- The clip names (`Idle`, `Cast`, `<Mode><Slice>`) are ours; the owner has not objected.
 - Before the repository can be public: remove the Flow project URL and the rejected pictures.
 - The game's `tools/unit_models/reduce.py` reads only `Walk` and `Attack`; it must change before the game can use
   the new clips. That is work in the game repository, not started.
 
-## 1. Units: improvement round (next)
+## 1. Units: improvement round (done 2027-01-02; see section 6)
 
 All 79 units are built and painted. The round goes over them again, always fixing the unit that is furthest from
 its artwork, judged from the game camera in `<slug>/overview.jpg`.
@@ -318,12 +323,6 @@ Leftovers of the trial, for the improvement round:
 - Batch 10 (Idle): `jet_jumper` raised pistol arm sticks out sideways and reads as aiming; `psi_grey` blade is held forward for about half the loop and reads as a jab; `napalm_wheeler` nearly static in stills; `mothership_carrier` bay doors barely visible; `prismatic_saucer` rings turn four times faster than in Walk. Old clips failing the checker unchanged: `mothership_carrier` Walk (crown), `phase_prism_saucer` Walk (halo, shards, fan), `prismatic_saucer` Walk/Attack (ring, cage, crystal), `psi_grey` Attack (fingers.R, uarm.R).
 - Batch 12 (Idle): `specter_android` subtle next to the long rifle; `spore_matriarch` feeler/claw flick too small; `twin_soul_avatar` Idle resembles its hover Walk; `vampire_bat_fiend` wing sweep large (34°); `void_goliath` dome swell barely visible. Old clip failing the checker unchanged: `twin_soul_avatar` Attack (six shard bones, 0.010 to 0.083).
 
-**Owner decision of 2027-01-01 (this thread):** a unit or building that would need unreasonable effort to get
-right may be replaced by a different kind; the set was chosen without any requirement. No third rework pass on a
-model that still misses its artwork: write down a simpler replacement instead. A swap needs new artwork and a
-catalog change in the game repository, which this work does not touch, so list swap candidates here for the owner.
-Candidates so far: `twin_soul_avatar` (light body and two faces, two passes plus U8), `crypt_stalker` (cowl).
-
 ## 6. Units improvement round (started 2027-01-01; brief for clip fixes: `kit/BRIEF_CLIPFIX.md`)
 
 - U3, done: `jet_jumper` Idle (pistols at the hips), `psi_grey` Idle (blades low) and Attack (ends in rest),
@@ -438,3 +437,8 @@ Candidates so far: `twin_soul_avatar` (light body and two faces, two passes plus
   material `Hand` (it had turned dark red); `brood_lord_cocoon` petal tips no longer repainted lime (sign in
   `petal_inside`). Leftover: the flesh in `burial_shroud`'s front tear is dark maroon instead of the old bright
   red (brightening it means recolouring the figure `Hatch` bares).
+- U19, done (no Flow): `ghoul_thrall` and `pulse_bot` fill unpainted texels after `bake` (thrall: nearest paint of
+  the same material and bone; bot: paint of the opposite side of the part, then nearest; `refill` redoes it;
+  writes `paint/cover.png`, `paint/atlas_projected.png`; a bake takes about 10 minutes longer; the bot's `.glb`
+  grew to 6.7 MB). Stills runs of `colossus_mech` and `ghoul_thrall` end cleanly. Leftovers: filled leg areas are
+  smooth; the bot's inner faces mirror the outer ones.
