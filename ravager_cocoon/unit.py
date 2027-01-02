@@ -10,7 +10,12 @@ so the Hatch clip can throw them off; the stump, the antlers, the head and the t
 import sys, os, random
 from math import atan2
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
+import unitkit
 from unitkit import *
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import inside
+from inside import noise, sm, lerp, flat, veins
 
 # ------------------------------------------------------------------ colours and materials
 PL = L(0.24, 0.54, 0.36); PL_L = L(0.52, 0.76, 0.50); PL_D = L(0.10, 0.27, 0.22); PLUM = L(0.50, 0.38, 0.42)
@@ -30,8 +35,10 @@ MATS = [
     dict(name='Leaf', tex='leaf', normal=1.5, rough=0.5, coat=0.15),
     dict(name='Bark', rough=0.7, coat=0.05),
     dict(name='Horn', rough=0.30, coat=0.5),
+    # the inner side of the husk plates: no paint view sees it, its atlas texels are written by TEXELS below
+    dict(name='Lining', rough=0.4, coat=0.5, emit=0.15, paint=False),
 ]
-CHITIN, GLOWSKIN, GLOW, LEAF, BARKM, HORNM = range(6)
+CHITIN, GLOWSKIN, GLOW, LEAF, BARKM, HORNM, LININGM = range(7)
 
 # ------------------------------------------------------------------ husk layout
 C = V((-0.22, 0.0, 0.95))
@@ -116,6 +123,50 @@ def plate(b, az, phi, rad, ns, rot, tint):
         for r in range(len(rings) - 1):
             f([rings[r][s], rings[r + 1][s], rings[r + 1][(s + 1) % NS], rings[r][(s + 1) % NS]])
 
+NEW = []    # charts added after the paint was baked: build() tucks them into empty atlas space
+PART = {}   # vertex index ranges: core, core1, thr, thr1
+
+def lining(b, az, phi, rad, ns, rot):
+    """The inner side of a plate: a shallower sheet just under it, so a thrown-off plate shows a wet membrane
+    instead of the back of its own paint."""
+    n0 = sph(radians(az), radians(phi))
+    ex = Z.cross(n0).normalized()
+    ey = n0.cross(ex)
+    R = radians(rad)
+    NS = 2 * ns
+    b.charts.append([2 * R, 2 * R, []])
+    NEW.append(b.charts[-1])
+
+    def mk(rr, th, lift):
+        rho = R * rr * poly(th, ns, rot)
+        d = n0 * cos(rho) + (ex * cos(th) + ey * sin(th)) * sin(rho)
+        return b.vert(D(d, lift), mix(L(0.62, 0.66, 0.36), L(0.16, 0.22, 0.12), ss(0.6, 1.0, rr)), grp(az), rr), \
+            (0.5 + 0.5 * rr * cos(th), 0.5 + 0.5 * rr * sin(th))
+    c0 = mk(0.0, 0.0, 0.085)
+    rings = [[mk(rr, 2 * pi * s / NS, lift) for s in range(NS)] for rr, lift in ((0.5, 0.08), (0.82, 0.066), (0.97, 0.018))]
+
+    def f(vs):
+        b.face([v[0] for v in vs], [(v[1][0] * 2, v[1][1] * 2) for v in vs], LININGM, [(v[1][0] * 2 * R, v[1][1] * 2 * R) for v in vs])
+    for s in range(NS):
+        f([c0, rings[0][(s + 1) % NS], rings[0][s]])
+        for r in range(len(rings) - 1):
+            f([rings[r][s], rings[r][(s + 1) % NS], rings[r + 1][(s + 1) % NS], rings[r + 1][s]])
+
+def threads(b):
+    """Strings of bile between the body and the plates: short and hidden under the plates, drawn out long when the
+    husk bursts (one end follows the plate's bone, the other the body)."""
+    PART['thr'] = len(b.bm.verts)
+    for j in (0, 3, 5, 7, 10, 12, 4):
+        az, phi, rad = PLATES[j][:3]
+        for da, dp in ((0.35, -0.25), (-0.3, 0.3)) if j == 3 else ((0.2, 0.2),):
+            a = E(az + rad * da, phi + rad * dp, 0.07)
+            e = E(az + rad * da * 0.4, phi + rad * dp * 0.4, 0.0)
+            g = grp(az)
+            b.tube([a, a.lerp(e, 0.5), e], [0.014, 0.006, 0.020], lambda t, co, g=g: [(g, 1 - t), ('core', t)],
+                   lambda t, th, co: mix(BILE_D, BILE, 0.35 + 0.3 * sin(9 * t)), n=3, mat=LININGM, capk=0.3)
+            NEW.append(b.charts[-1])
+    PART['thr1'] = len(b.bm.verts)
+
 def inner(t, th, co):
     """The body under the plates: dark wet green in the seams, glowing bile where it wells up and under the plates."""
     d = co - C
@@ -135,9 +186,13 @@ def inner(t, th, co):
 
 def husk(b):
     b.side = 1
+    PART['core'] = len(b.bm.verts)
     b.blob(C, (RX, 0, 0), RY, RZ, 'core', inner, n=26, k=15, mat=GLOWSKIN)
+    PART['core1'] = len(b.bm.verts)
     for az, phi, rad, ns, rot, tint in PLATES:
         plate(b, az, phi, rad, ns, rot, tint)
+        lining(b, az, phi, rad, ns, rot)
+    threads(b)
     # glowing knots on the plates
     for az, phi, r in ((-62, 30, 0.05), (-22, 70, 0.055), (-84, 72, 0.06), (-128, 64, 0.045), (4, 34, 0.045), (30, 70, 0.05),
                        (82, 68, 0.055), (-58, 104, 0.04), (132, 66, 0.045), (176, 80, 0.05)):
@@ -344,6 +399,68 @@ def build(b):
         fore(b, s)
         leg(b, s, -0.10, 0.04, 0.05)
         leg(b, s, -0.70, -0.36, 0.0)
+    inside.tuck(b, NEW, inside.free_rooms(b, skip=NEW))
+
+# ------------------------------------------------------------------ what the hatch bares
+PDn = np.array([tuple(p) for p, _ in PDIR], np.float32)
+PRn = np.array([r for _, r in PDIR], np.float32)
+PEX = np.array([tuple(Z.cross(p).normalized()) for p, _ in PDIR], np.float32)
+PEY = np.cross(PDn, PEX)
+PNS = np.array([p[3] for p in PLATES], np.float32)
+
+def cell(P):
+    """For points on the husk: (unit direction, index of the plate over it, distance from that plate's centre in plate
+    radii, angle round the centre)."""
+    d = (P - np.array(tuple(C), np.float32)) / np.array([RX, RY, RZ], np.float32)
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    rr = np.arccos(np.clip(d @ PDn.T, -1, 1)) / PRn[None]
+    j = rr.argmin(1)
+    return d, j, rr.min(1), np.arctan2((d * PEY[j]).sum(1), (d * PEX[j]).sum(1))
+
+def core_rgb(P, old):
+    """The body under the plates: one swollen pupal segment per plate, dark wet green, lit on its upper slope, with
+    wrinkles round its edge, mauve mottling and glowing capillaries; bile glows in the furrows between the
+    segments. In the seams the paint views saw, and on the belly, the baked colour stays."""
+    d, j, rr, th = cell(P)
+    n = len(P)
+    rnd = 0.5 + 0.5 * np.sin(2.3 * j + 1.0)
+    base = lerp(flat(SEG_D, n), SEG, rnd)
+    nf = d + (d - PDn[j]) * 1.8
+    nf /= np.linalg.norm(nf, axis=1, keepdims=True)
+    lit = sm(-0.25, 0.9, nf @ np.array([0.35, -0.45, 0.82], np.float32))
+    c = lerp(base * 0.40, lerp(base, SEG_L, 0.8), lit)
+    c = c * (1 + 0.25 * np.sin(rr * 28 + 5 * noise(P, 3, 4.0)) * sm(0.15, 0.45, rr))[:, None]
+    c = lerp(c, PLUM, 0.35 * sm(0.05, 0.45, noise(P, 4, 5.0)))
+    c = lerp(c, BILE, 0.6 * veins(P, 5, 4.5, 0.04))
+    c = lerp(c, L(0.78, 1.0, 0.62), 0.55 * sm(0.38, 0.55, noise(P, 9, 15.0)) * lit)
+    c = lerp(c, L(0.03, 0.09, 0.06), 0.8 * sm(0.45, 0.70, rr) * sm(0.86, 0.74, rr))       # the fold beside the furrow
+    c = lerp(c, mix(BILE_D, BILE, 0.7), sm(0.76, 0.88, rr))
+    c = lerp(c, BILE_L, 0.35 * sm(0.84, 0.92, rr))
+    return lerp(old, c, sm(0.97, 0.84, rr) * sm(0.56, 0.72, P[:, 2]))
+
+def glowskin_rgb(P, col, vid, X):
+    core = (vid >= PART['core']) & (vid < PART['core1'])
+    out = np.zeros_like(P)
+    if core.any():
+        out[core] = core_rgb(P[core], inside.OLD[core])
+    return out, core
+
+def lining_rgb(P, col, vid, X):
+    """Inner side of a plate: a pale wet membrane, ribbed from the middle outward, dark toward the rim, with dark
+    green veins, growth rings and smears of bile."""
+    d, j, rr, th = cell(P)
+    n = len(P)
+    c = lerp(flat(L(0.36, 0.42, 0.20), n), L(0.66, 0.64, 0.36), sm(-0.3, 0.4, noise(P, 20, 3.0)))
+    c = c * (1 - 0.38 * sm(0.3, 1.0, np.sin(th * PNS[j] * 2)) * sm(0.15, 0.5, rr))[:, None]
+    c = c * (1 + 0.14 * np.sin(rr * 34))[:, None]
+    c = lerp(c, L(0.08, 0.26, 0.14), 0.75 * veins(P, 21, 6.0, 0.05))
+    c = lerp(c, mix(BILE_D, BILE, 0.35), 0.6 * sm(0.18, 0.42, noise(P, 25, 3.5)))
+    c = lerp(c, L(0.40, 0.22, 0.16), 0.6 * sm(0.20, 0.06, rr))
+    c = lerp(c, L(0.10, 0.16, 0.09), 0.85 * sm(0.66, 0.98, rr))
+    thr = (vid >= PART['thr']) & (vid < PART['thr1'])      # the bile strings: their vertex colours
+    c[thr] = col[thr]
+    return c
+TEXELS = {GLOWSKIN: glowskin_rgb, LININGM: lining_rgb}
 
 # ------------------------------------------------------------------ clips
 I4 = Matrix.Identity(4)
@@ -438,14 +555,14 @@ def ray(i):
         return TOP + dirv * (0.3 + 0.5 * u), TOP + dirv * (0.6 + 1.3 * u ** 0.7)
     return dict(seg=seg, window=(F0, F0 + 3.0), reach=0.9, sparks=0.10, fade=4.0, color=HOTC, spark_size=1.5)
 
-def ring(i, f0, z, rmax, life, n=16):
+def ring(i, f0, z, rmax, life, n=16, fade=2.2):
     def seg(f):
         u = max(0.0, min(1.0, (f - f0) / life))
         r = 0.5 + rmax * (1 - (1 - u) ** 2.2)
         a0, a1 = d(i * 360 / n - 180 / n - 0.4), d(i * 360 / n + 180 / n + 0.4)
         zz = z + 0.2 * u
         return V((C.x + cos(a0) * r, sin(a0) * r, zz)), V((C.x + cos(a1) * r, sin(a1) * r, zz))
-    return dict(seg=seg, window=(f0, f0 + life), reach=1.0, sparks=0.22, fade=4.5)
+    return dict(seg=seg, window=(f0, f0 + life), reach=1.0, sparks=0.22, fade=fade)
 
 def mote(i):
     a = d(i * 67 + 10)
@@ -458,8 +575,8 @@ def mote(i):
     return dict(seg=seg, window=(f0, f0 + 5.0), reach=1.0, sparks=0.06, fade=4.0)
 
 FX = dict(clip='Hatch', color=BEAM,
-          trails=[ray(i) for i in range(8)] + [ring(i, F0, 0.95, 1.5, 6.0) for i in range(16)]
-          + [ring(i, F0 + 4, 0.55, 1.1, 5.0) for i in range(16)] + [mote(i) for i in range(8)])
+          trails=[ray(i) for i in range(8)] + [ring(i, F0, 0.22, 1.5, 6.0) for i in range(16)]
+          + [ring(i, F0 + 4, 0.10, 1.1, 5.0) for i in range(16)] + [mote(i) for i in range(8)])
 
 UNIT = dict(
     slug='ravager_cocoon',
@@ -475,5 +592,18 @@ UNIT = dict(
            'Hatch': dict(frames=NH, pose=hatch, loop=False)},
     fx=FX,
 )
+def green_bloom(path):
+    """The kit's bloom at reduced strength and for green pixels only: the stock one washed the bared body out."""
+    from PIL import Image, ImageFilter
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
+    bright = a * np.clip((a.max(2, keepdims=True) - 0.82) / 0.18, 0, 1) * (a.min(2, keepdims=True) < 0.75)
+    bright = bright * (a[:, :, 1:2] > a[:, :, 0:1] * 1.25)
+    g = Image.fromarray((bright * 255).astype(np.uint8))
+    glow = sum(np.asarray(g.filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255 * k for r, k in ((5, 0.3), (16, 0.3), (40, 0.2)))
+    Image.fromarray((np.clip(a + glow, 0, 1) * 255).astype(np.uint8)).save(path)
+
+unitkit.bloom = green_bloom
+inside.install(TEXELS)
 if __name__ == '__main__':
     run(UNIT, __file__)
+    inside.probe(UNIT)

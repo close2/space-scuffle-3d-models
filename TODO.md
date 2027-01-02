@@ -422,3 +422,9 @@ Candidates so far: `twin_soul_avatar` (light body and two faces, two passes plus
   burrowers now carry the kit heap. Leftovers: a thin teal sliver on the beetle's near slope; juggernaut's skull
   lift in `BurrowedAttack` small; a tall clump beside the acolyte's staff; the acolyte's `Idle`, `Walk`, `Attack`,
   `Cast` videos predate the bone rename (names only).
+- U17, done: Hatch interiors of `grave_burrower_shroud` (wyrm and wrap lining painted, sinews),
+  `necro_mortar_shroud` (pleated `Lining`, molten chest crust, sinews), `ravager_cocoon` (inner sheets on the husk
+  plates, dark pupal core with bile furrows, ring lowered and bloom reduced); `Idle` re-rendered.
+  `soul_ferry_shroud` left as it was (its lantern reads well). Each changed unit has `inside.py` and
+  `tex/atlas_base.png` (the atlas as baked, which `repaint` starts from). Leftovers: wyrm's belly pale at game
+  size; mortar's sinews are straight and read as wires; ravager's core is a smooth ball with a bright furrow net.

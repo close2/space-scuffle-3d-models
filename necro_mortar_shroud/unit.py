@@ -8,6 +8,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import unitkit
 from unitkit import *
 from math import exp, atan2
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import inside
+from inside import noise, sm, lerp, flat, veins
 
 MATS = [
     dict(name='Cloth', rough=0.9, coat=0.0),
@@ -18,8 +22,12 @@ MATS = [
     dict(name='Flesh', rough=0.5, coat=0.3),
     dict(name='SeamGlow', color=L(0.80, 0.11, 0.07), emit=0.7, rough=0.5),   # the red line under the stitches: dimmer than the runes
     dict(name='Ember', rough=0.6, coat=0.0, emit=0.7, paint=False),            # molten parts: glow with a vertex-colour pattern
+    # the inside of the sack and the sinews across the split: no paint view sees them, TEXELS writes their texels
+    dict(name='Lining', rough=0.65, coat=0.25, emit=0.10, paint=False),
 ]
-CLOTH, IRONM, GLOWM, LEATHER, BONEM, FLESH, SEAMM, EMBERM = range(8)
+CLOTH, IRONM, GLOWM, LEATHER, BONEM, FLESH, SEAMM, EMBERM, LININGM = range(9)
+NEW = []    # charts added after the paint was baked: build() tucks them into empty atlas space
+PART = {}   # vertex index ranges: core, core1, thr
 
 # vertex colours are tuned to the painted atlas: the faces no paint view sees (rear left, inside) keep them
 C_LIGHT, C_SHADE, C_SLATE = L(0.66, 0.62, 0.53), L(0.42, 0.39, 0.35), L(0.40, 0.41, 0.44)
@@ -146,8 +154,12 @@ def build_shell(b):
             return th, z
         patch(b, lambda u, v: S(*at(u, v)), 22, 26,
               lambda u, v, co: cloth(*at(u, v), edge=u * pi), wt(name), CLOTH, size=(3.2, 2.2))
-        patch(b, lambda u, v: Sn(*at(u, v), -0.035)[0], 10, 8, lambda u, v, co: mix(L(0.30, 0.10, 0.09), C_INNER, v * 0.6),
-              wt(name), CLOTH, size=(0.8, 0.5))
+        def lin(u, v):
+            # pleats sewn into the inside, flat at the split, at the torn rim and on the ground
+            th, z = at(u, v)
+            pleat = (0.5 + 0.5 * sin(14 * th + 2 * sin(3 * z))) ** 2 * ss(0.0, 0.12, u) * ss(1.0, 0.85, v) * ss(0.0, 0.1, v)
+            return Sn(th, z, -0.035 - 0.045 * pleat)[0]
+        patch(b, lin, 22, 14, lambda u, v, co: mix(L(0.30, 0.10, 0.09), C_INNER, v * 0.6), wt(name), LININGM, size=(0.8, 0.5))   # the chart of the former plain lining
     # frayed flaps hanging from the torn rim toward the camera
     for dth, dz, w in ((-0.55, 0.16, 0.07), (-0.12, 0.20, 0.09), (0.38, 0.15, 0.07), (0.85, 0.13, 0.06), (-1.0, 0.11, 0.05)):
         th = CAM + 0.2 + dth
@@ -156,6 +168,23 @@ def build_shell(b):
         p1, p2 = Sn(th + 0.03, z - dz * 0.5, 0.05)[0], Sn(th + 0.05, z - dz, 0.035)[0]
         b.tube([p0, p1, p2], [(w, 0.007), (w * 0.8, 0.007), (w * 0.2, 0.004)], rg(th, z),
                lambda t, th_, co: mix(C_LIGHT, C_SHADE, 0.2 + 0.7 * t), up=n, n=6, k=5, capk=2.0, mat=CLOTH)
+
+def build_threads(b):
+    """Sinews inside the sack: a few across the split from half to half, more from each half to the beast. They are
+    short and hidden while the sack is shut and are drawn out when it gapes (each end follows its own bone)."""
+    PART['thr'] = len(b.bm.verts)
+    col = lambda t, th, co: mix(L(0.86, 0.50, 0.42), L(0.60, 0.10, 0.08), ss(0.0, 0.5, abs(2 * t - 1)))
+
+    def string(a, e, ba, be, r=0.011):
+        b.tube([a, a.lerp(e, 0.33), a.lerp(e, 0.67), e], [r * 1.8, r, r, r * 1.8], lambda t, co: [(ba, 1 - t), (be, t)], col,
+               n=3, mat=LININGM, capk=0.3)
+        NEW.append(b.charts[-1])
+    for z0, z1 in ((0.55, 0.70), (1.05, 0.92), (1.42, 1.55)):
+        string(Sn(seam(z0) + 0.05, z0, -0.03)[0], Sn(seam(z1) - 0.05, z1, -0.03)[0], 'shellA', 'shellB')
+    for sg, bn in ((1, 'shellA'), (-1, 'shellB')):
+        for dth, z, zc in ((0.55, 0.50, 0.62), (0.9, 1.00, 0.95), (0.45, 1.35, 1.20), (1.5, 0.75, 0.80)):
+            th = seam(z) + sg * dth
+            string(Sn(th, z, -0.05)[0], out(th, 0.60 * prof(zc) * 0.9, zc), bn, 'core')
 
 # ------------------------------------------------------------------ bindings
 def strip(b, path, m, w, h, color, bone, mat, off=0.0, nu=6):
@@ -332,10 +361,12 @@ def build_core(b):
     def crack(t, th):
         # the burning chest behind the ribs (the tube's th = pi/2 faces FWD), and a few embers down the back
         return (sin(th) > 0.25 and 0.16 < t < 0.80) or sin(5 * th + 3.0 * sin(9 * t) + 2) * sin(11 * t) > 0.86
+    PART['core'] = len(b.bm.verts)
     b.tube([(0, 0, z) for z in zs], [0.60 * prof(z) * (1 - 0.45 * ss(1.2, 1.72, z)) for z in zs], 'core',
            lambda t, th, co: molten(t, th, co) if crack(t, th) else mix(IRON_D, mix(HIDE_L, IRON, 0.5), 0.5 + 0.5 * sin(9 * th + 14 * t)),
            n=16, up=FWD, mat=lambda t, th: EMBERM if crack(t, th) else FLESH, capk=0.3,
            mod=lambda t, th: 1 + 0.05 * sin(t * 62) * ss(0.72, 0.80, t))
+    PART['core1'] = len(b.bm.verts)
     # ribs clasping the body from the spine at the back, open toward the skull
     for i, z in enumerate((0.45, 0.68, 0.91, 1.14, 1.37)):
         R = 0.60 * prof(z) * (1 - 0.45 * ss(1.2, 1.72, z)) + 0.035
@@ -416,6 +447,63 @@ def build(b):
     build_seams(b)
     build_bones(b)
     build_badge(b)
+    build_threads(b)
+    inside.tuck(b, NEW, inside.free_rooms(b, skip=NEW))
+
+# ------------------------------------------------------------------ what the hatch bares
+def nadiff(a, b_):
+    return (a - b_ + pi) % (2 * pi) - pi
+
+def lining_rgb(P, col, vid, X):
+    """Inside of the sack: blood-soaked cloth in pleats, the belts and bands showing through as dark cinched rows
+    with pale stitches, dried and wet blood, a web of pale sinew that thickens toward the torn split."""
+    n = len(P)
+    th, z = np.arctan2(P[:, 1], P[:, 0]), P[:, 2]
+    e = np.abs(nadiff(th, CAM - 0.04 + 0.05 * np.sin(4 * z + 0.5)))
+    pl = (0.5 + 0.5 * np.sin(14 * th + 2 * np.sin(3 * z))) ** 2
+    c = lerp(flat(L(0.40, 0.12, 0.10), n), L(0.12, 0.03, 0.04), sm(0.15, 0.85, pl))
+    c = lerp(c, L(0.62, 0.24, 0.18), 0.55 * sm(0.25, 0.0, pl))
+    c = c * (1 + 0.25 * noise(P, 70, 40.0))[:, None]
+    for rz, tilt, az, kind in RINGS:
+        dz = z - (rz + tilt * np.cos(th - az))
+        c = lerp(c, L(0.07, 0.03, 0.03), 0.8 * np.exp(-(dz / 0.06) ** 2))
+        c = lerp(c, THREAD, 0.8 * np.exp(-((np.abs(dz) - 0.10) / 0.018) ** 2) * (np.sin(th * 46) > 0.35))
+    c = lerp(c, L(0.16, 0.03, 0.04), 0.6 * sm(0.0, 0.35, noise(P, 71, 3.0)))
+    c = lerp(c, L(0.80, 0.14, 0.09), 0.5 * sm(0.30, 0.5, noise(P, 72, 6.0)))
+    web = veins(P, 73, 3.4, 0.04) * (0.35 + 0.65 * sm(1.3, 0.2, e)) * sm(-0.3, 0.05, noise(P, 77, 1.4))
+    c = lerp(c, L(0.86, 0.56, 0.46), 0.7 * web)
+    c = lerp(c, L(0.70, 0.08, 0.06), 0.4 * veins(P, 78, 8.0, 0.04))
+    c = lerp(c, C_STAIN, 0.6 * sm(0.14, 0.02, e))
+    c = c * (0.55 + 0.45 * sm(2.3, 1.7, z) * sm(0.0, 0.35, z))[:, None]
+    thr = vid >= PART['thr']
+    c[thr] = col[thr] * (1 + 0.3 * noise(P[thr], 79, 30.0))[:, None]
+    return c
+
+def core_mask(vid, z):
+    return (vid >= PART['core']) & (vid < PART['core1']) & (z < 1.65)
+
+def ember_rgb(P, col, vid, X):
+    """The burning chest: a dark crust broken into plates, glowing orange in the breaks and hottest in the middle."""
+    n = len(P)
+    a, z = np.abs(nadiff(np.arctan2(P[:, 1], P[:, 0]), CAM + 0.05)), P[:, 2]
+    heat = sm(1.3, 0.1, a) * sm(0.1, 0.5, z) * sm(1.5, 1.0, z)
+    c = lerp(flat(L(0.25, 0.02, 0.02), n), L(0.90, 0.13, 0.04), sm(-0.3, 0.3, noise(P, 32, 5.0)))
+    c = lerp(c, L(1.0, 0.48, 0.08), 0.85 * heat * sm(-0.25, 0.35, noise(P, 33, 9.0)))
+    c = lerp(c, L(0.09, 0.02, 0.02), 0.8 * sm(0.12, 0.38, noise(P, 34, 7.0)) * (1 - 0.45 * heat))
+    c = lerp(c, L(1.0, 0.88, 0.42), veins(P, 35, 6.0, 0.06) * (0.45 + 0.55 * heat))
+    w = sm(1.65, 1.45, z)
+    return lerp(inside.OLD, c, w), core_mask(vid, z)
+
+def hide_rgb(P, col, vid, X):
+    """The beast's hide: dark, wrinkled across, with pale scars and thin ember veins."""
+    n = len(P)
+    z = P[:, 2]
+    c = lerp(flat(L(0.12, 0.09, 0.11), n), L(0.38, 0.25, 0.25), sm(-0.3, 0.4, noise(P, 41, 6.0)))
+    c = c * (1 + 0.32 * np.sin(z * 40 + 5 * noise(P, 42, 3.0)))[:, None]
+    c = lerp(c, L(0.58, 0.42, 0.40), 0.45 * veins(P, 43, 3.0, 0.03))
+    c = lerp(c, L(0.95, 0.22, 0.05), 0.8 * veins(P, 47, 5.0, 0.035) * sm(-0.05, 0.25, noise(P, 51, 2.0)))
+    return lerp(inside.OLD, c, sm(1.65, 1.45, z)), core_mask(vid, z)
+TEXELS = {LININGM: lining_rgb, EMBERM: ember_rgb, FLESH: hide_rgb}
 
 # ------------------------------------------------------------------ clips
 IDLE_FRAMES, HATCH_FRAMES = 48, 24
@@ -562,5 +650,7 @@ UNIT = dict(
            'Hatch': dict(frames=HATCH_FRAMES, pose=hatch, loop=False)},
     fx=dict(clip='Hatch', color=FXC, trails=fx_trails()),
 )
+inside.install(TEXELS)
 if __name__ == '__main__':
     run(UNIT, __file__)
+    inside.probe(UNIT)

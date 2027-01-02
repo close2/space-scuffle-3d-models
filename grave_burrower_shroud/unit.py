@@ -7,21 +7,25 @@ import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
 from math import exp, atan2, floor
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import inside
+from inside import noise, sm, lerp, flat, veins
 
 MATS = [
     dict(name='Cloth', rough=0.9, coat=0.0),
-    dict(name='WyrmPlate', color=L(0.25, 0.23, 0.24), rough=0.42, coat=0.3, metallic=0.4, emit=0.08),
+    dict(name='WyrmPlate', rough=0.42, coat=0.3, metallic=0.4, emit=0.08, paint=False),
     dict(name='Glow', color=L(0.85, 0.10, 0.06), emit=1.1, rough=0.4),
     dict(name='Leather', rough=0.6, coat=0.1),
     dict(name='Bone', rough=0.4, coat=0.3),
     dict(name='Metal', rough=0.38, coat=0.3, metallic=0.5),
-    # constant colours: the kit never paints these, so the wyrm and the wraps' lining need no atlas texels
-    dict(name='WyrmPlateDark', color=L(0.11, 0.10, 0.10), rough=0.45, coat=0.3, metallic=0.3, emit=0.08),
-    dict(name='WyrmBone', color=L(0.70, 0.61, 0.42), rough=0.55, coat=0.15, emit=0.08),
-    dict(name='WyrmIvory', color=L(0.82, 0.75, 0.56), rough=0.55, coat=0.15, emit=0.08),
-    dict(name='WyrmBoneDark', color=L(0.44, 0.35, 0.23), rough=0.55, coat=0.15, emit=0.08),
-    dict(name='DarkRed', color=L(0.26, 0.06, 0.06), rough=0.7, coat=0.1, emit=0.08),
-    dict(name='ClothInner', color=L(0.21, 0.17, 0.14), rough=0.95, coat=0.0, emit=0.08),
+    # the wyrm and the wraps' lining: no paint view sees them, their atlas texels are written by texels() below
+    dict(name='WyrmPlateDark', rough=0.45, coat=0.3, metallic=0.3, emit=0.08, paint=False),
+    dict(name='WyrmBone', rough=0.55, coat=0.15, emit=0.08, paint=False),
+    dict(name='WyrmIvory', rough=0.55, coat=0.15, emit=0.08, paint=False),
+    dict(name='WyrmBoneDark', rough=0.55, coat=0.15, emit=0.08, paint=False),
+    dict(name='DarkRed', rough=0.7, coat=0.1, emit=0.08, paint=False),
+    dict(name='ClothInner', rough=0.95, coat=0.0, emit=0.08, paint=False),
 ]
 CLOTH, WPLATE, GLOWM, LEATHER, BONEM, METAL, WPLATED, WBONE, WIVORY, WBONED, DARKRED, CLOTHIN = range(12)
 
@@ -339,6 +343,7 @@ def shrink(b, v0):
     """Shrinks the wyrm (the vertices from v0 on) onto its bones, by exactly what scaling those bones undoes, and
     reports how far it then stays inside the inner face of the wraps."""
     worst, n = 1e9, 0
+    PART['full'] = np.array([tuple(v.co) for v in b.bm.verts], np.float32)   # the wyrm at full size, for texels()
     for v in list(b.bm.verts)[v0:]:
         p = V((0, 0, 0))
         for gi, wgt in v[b.dl].items():
@@ -479,6 +484,141 @@ def build_bindings(b):
         th = th0(q) + pi + sg * 0.95
         b.blob(SP(q, th, 0.004), C(q)[1] * 0.075, 0.05, 0.012, rigid(q, th), L(1.0, 0.3, 0.15), up=nrm(q, th), n=6, k=4, mat=GLOWM)
 
+# ------------------------------------------------------------------ what the hatch bares
+PART = {}   # first vertex index of: threads, plug, body, head (the build order); 'full': the unshrunk positions
+# (q on the wraps, wrap half, place across the half 0..1, q on the wyrm)
+THREADS = [(9.7, 1, 0.30, 9.9), (10.1, -1, 0.62, 10.0), (10.5, 1, 0.55, 10.8), (10.9, -1, 0.35, 11.1), (11.3, 1, 0.42, 11.2)]
+
+def build_threads(b):
+    """Sinew strings between the wraps and the wyrm, low on the column where the halves stay near: they lie in the
+    gap while the wyrm is shrunk and are drawn taut when it swells and the halves peel away."""
+    for q, s, u, q2 in THREADS:
+        th = th0(q) + (0 if s > 0 else pi) + u * pi
+        a = SP(q, th, -0.03)
+        p, t, _, _, r = C(q2)
+        e = p + (a - p - t * (a - p).dot(t)).normalized() * r * 0.70 * S_HID * 0.92
+        ww, wy = W(q, s), WQ(q2)
+        wf = lambda t_, co, ww=ww, wy=wy: [(n, x * (1 - t_)) for n, x in ww] + [(n, x * t_) for n, x in wy]
+        pts = [a.lerp(e, f) for f in (0, 0.33, 0.67, 1)]
+        b.tube(pts, [0.016, 0.010, 0.010, 0.018], wf, lambda t_, th_, co: mix(L(0.80, 0.30, 0.24), L(0.52, 0.07, 0.07), ss(0.0, 0.5, t_)),
+               n=3, mat=DARKRED, capk=0.3)
+
+TPn, TTn, TRn, TAn = (np.array([tuple(x) if hasattr(x, 'x') else x for x in tab], np.float32) for tab in (TP, TT, TR, TA))
+TNn = np.array([tuple((n - t * n.dot(t)).normalized()) for n, t in zip(TN, TT)], np.float32)
+TBn = np.cross(TTn, TNn)
+DORS = TNn * np.cos(np.array(TS, np.float32) + pi)[:, None] + TBn * np.sin(np.array(TS, np.float32) + pi)[:, None]
+
+def along(X, i0, i1):
+    """For points X near the centre line between samples i0 and i1: (index of the nearest sample, arc length,
+    unit vector from the centre line, distance from it)."""
+    idx = np.empty(len(X), int)
+    for a in range(0, len(X), 20000):
+        idx[a:a + 20000] = ((X[a:a + 20000, None, :] - TPn[None, i0:i1]) ** 2).sum(2).argmin(1) + i0
+    rel = X - TPn[idx]
+    ax = (rel * TTn[idx]).sum(1)
+    rad = rel - TTn[idx] * ax[:, None]
+    rl = np.linalg.norm(rad, axis=1) + 1e-6
+    return idx, TAn[idx] + ax, rad / rl[:, None], rl
+
+def band_ph(idx, arc_, rad):
+    """Phase 0..1 across one bandage turn (as band_phase)."""
+    ang = np.arctan2((rad * TBn[idx]).sum(1), (rad * TNn[idx]).sum(1))
+    return (arc_ / PITCH + 3 * ang / (2 * pi)) % 1.0
+
+def body_rgb(mi, col, X):
+    """The wyrm's body at full size: iron shingles with a worn lip, pitting and red rune cracks; belly scutes of old
+    bone with dark grooves, stains, smears of blood and scraps of bandage still stuck on; spines dark at the root."""
+    n = len(X)
+    idx, arc_, rad, rl = along(X, 78, 160)
+    s = (rad * DORS[idx]).sum(1)
+    a0, a1 = arc(QW0), arc(QW1)
+    f = ((arc_ - a0) / (a1 - a0) * round((a1 - a0) / 0.24)) % 1.0
+    if mi in (WPLATE, WPLATED):
+        c = flat(L(0.33, 0.31, 0.34) if mi == WPLATE else L(0.15, 0.14, 0.15), n)
+        c = lerp(c, L(0.66, 0.64, 0.68), 0.6 * sm(0.20, 0.04, f))
+        c = lerp(c, L(0.03, 0.03, 0.04), 0.85 * sm(0.78, 0.97, f))
+        c = c * (1 + 0.45 * noise(X, 41, 16.0))[:, None]
+        rune = veins(X, 42, 4.5, 0.05) * sm(-0.05, 0.25, noise(X, 46, 2.0)) * sm(0.15, 0.3, f) * sm(0.85, 0.7, f)
+        c = lerp(c, L(0.55, 0.05, 0.04), 0.5 * sm(0.0, 0.5, rune))
+        return lerp(c, L(1.0, 0.22, 0.10), sm(0.45, 0.8, rune))
+    tt = np.clip((col[:, 0] - C_BONE[0]) / (C_IVORY[0] - C_BONE[0]), 0, 1)
+    spine = (mi == WIVORY) | (s > -0.3)
+    c = lerp(flat(L(0.60, 0.49, 0.31), n), L(0.93, 0.86, 0.64), sm(0.12, 0.45, f) * sm(1.0, 0.55, f))     # belly scutes
+    c = lerp(c, L(0.55, 0.42, 0.25), 0.45 * sm(-0.1, 0.4, noise(X, 51, 3.0)))
+    c = lerp(c, L(0.16, 0.08, 0.05), 0.95 * np.maximum(sm(0.15, 0.03, f), sm(0.85, 0.97, f)))
+    c = lerp(c, L(0.40, 0.28, 0.16), 0.35 * sm(0.55, 0.9, f))
+    c = c * (1 + 0.16 * noise(np.stack([s * 9, arc_ * 1.2, s * 0], 1), 52, 3.0))[:, None]
+    c = lerp(c, L(0.25, 0.14, 0.08), 0.5 * sm(-0.55, -0.32, s))                                          # under the plates
+    c = lerp(c, L(0.44, 0.05, 0.04), 0.75 * sm(0.10, 0.30, noise(X, 53, 2.6) + 0.25 * noise(X, 54, 9.0)))   # blood
+    scrap = sm(0.0, 0.08, band_ph(idx, arc_, rad) - 0.1) * sm(0.55, 0.47, band_ph(idx, arc_, rad)) * sm(0.12, 0.2, noise(X, 55, 1.3))
+    cl = lerp(flat(C_LIGHT, n), C_DARK, 0.5 * sm(0.38, 0.55, band_ph(idx, arc_, rad)))
+    c = lerp(c, cl * (1 + 0.25 * noise(X, 56, 40.0))[:, None], 0.92 * scrap)
+    sp = lerp(flat(L(0.30, 0.18, 0.10), n), L(0.97, 0.92, 0.72), sm(0.0, 0.75, tt))                      # spines and ribs
+    sp = sp * (1 + 0.22 * noise(X, 57, 26.0))[:, None]
+    sp = lerp(sp, L(0.45, 0.06, 0.05), 0.6 * sm(0.35, 0.05, tt) * sm(-0.2, 0.2, noise(X, 58, 6.0)))
+    ribs = tt > 0.995
+    sp = lerp(sp, L(0.50, 0.36, 0.20), 0.55 * ribs * sm(0.1, -0.3, noise(X, 59, 12.0)))
+    return np.where(spine[:, None], sp, c)
+
+EYES = None
+
+def head_rgb(mi, col, X):
+    """The skull at full size: old bone shaded into its hollows, brown cracks and stains, red seeping round the eye
+    sockets; ringed dark horns; a wet ribbed gullet."""
+    global EYES
+    n = len(X)
+    if EYES is None:
+        EYES = [np.array(tuple(sk(0.46, sg * 0.235, 0.09)), np.float32) for sg in (1, -1)]
+    rel = X - np.array(tuple(HO), np.float32)
+    hx, hz = rel @ np.array(tuple(HA), np.float32), rel @ np.array(tuple(HU), np.float32)
+    de = np.minimum(*[np.linalg.norm(X - e, axis=1) for e in EYES])
+    if mi == DARKRED:
+        c = lerp(flat(L(0.26, 0.04, 0.05), n), L(0.70, 0.20, 0.17), 0.6 * sm(0.2, 1.0, np.sin(hx * 46)))
+        return lerp(c, L(0.95, 0.55, 0.50), 0.35 * sm(0.3, 0.5, noise(X, 60, 15.0)))
+    if mi in (WPLATE, WPLATED):
+        c = col * (0.95 + 0.55 * np.sin(np.linalg.norm(rel, axis=1) * 70))[:, None] + 0.02
+        c = lerp(c, L(0.55, 0.50, 0.46), 0.3 * sm(0.1, 0.45, noise(X, 61, 18.0)))
+        return lerp(c, L(0.75, 0.08, 0.05), 0.75 * sm(0.16, 0.07, de))
+    c = col * (0.66 if mi == WBONED else 1.0)
+    c = c * (0.68 + 0.32 * sm(-0.30, 0.12, hz))[:, None]
+    c = lerp(c, L(0.58, 0.42, 0.24), 0.45 * sm(0.0, 0.4, noise(X, 62, 3.5)))
+    c = lerp(c, L(1.0, 0.97, 0.82), 0.35 * sm(0.1, 0.45, noise(X, 63, 7.0)) * sm(0.0, 0.2, hz))
+    c = lerp(c, L(0.22, 0.12, 0.07), 0.8 * veins(X, 64, 5.5, 0.035) * sm(-0.1, 0.2, noise(X, 68, 2.0)))
+    c = lerp(c, L(0.70, 0.09, 0.06), 0.6 * sm(0.24, 0.11, de))
+    return lerp(c, L(1.0, 0.22, 0.10), 0.9 * veins(X, 69, 8.0, 0.05) * sm(0.30, 0.14, de))
+
+def lining_rgb(mi, P):
+    """Inside of the wraps: the turns of the bandage from behind (a lit edge, a shadow under the next turn), coarse
+    weave, dried and fresh blood, a web of pale sinew with fine red veins."""
+    n = len(P)
+    idx, arc_, rad, rl = along(P, 84, len(TP))
+    f = band_ph(idx, arc_, rad)
+    c = flat(L(0.27, 0.21, 0.17) if mi == CLOTHIN else L(0.25, 0.07, 0.06), n)
+    c = lerp(c, L(0.52, 0.44, 0.33) if mi == CLOTHIN else L(0.42, 0.14, 0.11), 0.6 * sm(0.30, 0.05, f))
+    c = lerp(c, L(0.05, 0.03, 0.03), 0.8 * sm(0.72, 0.95, f))
+    c = c * (1 + 0.28 * noise(P, 70, 42.0))[:, None]
+    c = lerp(c, L(0.20, 0.04, 0.04), 0.6 * sm(0.0, 0.35, noise(P, 71, 3.2)))
+    c = lerp(c, L(0.50, 0.07, 0.05), 0.4 * sm(0.28, 0.5, noise(P, 72, 5.0)))
+    web = veins(P, 73, 3.6, 0.035) * sm(-0.25, 0.1, noise(P, 77, 1.5))
+    c = lerp(c, L(0.72, 0.50, 0.42), 0.55 * web)
+    return lerp(c, L(0.60, 0.07, 0.05), 0.3 * veins(P, 78, 8.0, 0.04))
+
+def texels(mi):
+    def fn(P, col, vid, X):
+        if mi == GLOWM:
+            return flat(MATS[GLOWM]['color'], len(P))
+        out = col * (1 + 0.2 * noise(P, 80, 30.0))[:, None]          # threads and the plug: their vertex colours
+        lin, body, head = vid < PART['threads'], (vid >= PART['body']) & (vid < PART['head']), vid >= PART['head']
+        if lin.any():
+            out[lin] = lining_rgb(mi, P[lin])
+        if body.any():
+            out[body] = body_rgb(mi, col[body], X[body])
+        if head.any():
+            out[head] = head_rgb(mi, col[head], X[head])
+        return out
+    return fn
+TEXELS = {m: texels(m) for m in (WPLATE, GLOWM, WPLATED, WBONE, WIVORY, WBONED, DARKRED, CLOTHIN)}
+
 # Chart sizes of the former inner worm. The painted atlas was packed with them, so they stay in the chart list as
 # empty rectangles: the bandages, chains and trophies keep their places in tex/atlas.png.
 OLD_INNER = ([(1.5, 3.6)] + [(0.2199115, 0.1787656)] * 13 + [(1.2, 0.8), (0.8, 0.5), (0.6, 0.4)]
@@ -500,15 +640,21 @@ def build(b):
     for i, n in enumerate(WB):   # siblings, not a chain: each is scaled about its own head
         bone(n, C(wq(i))[0], C(wq(i) + 0.3)[0], 'coil' if wq(i) < Q_BODY else 'body' if wq(i) < Q_NECK else 'neck')
     build_wraps(b)
-    b.charts += [[w, h, []] for w, h in OLD_INNER]
+    old = [[w, h, []] for w, h in OLD_INNER]
+    b.charts += old
     build_bindings(b)
     nc = len(b.charts)
+    PART['threads'] = len(b.bm.verts)
+    build_threads(b)
+    PART['plug'] = len(b.bm.verts)
     # a plug of grubby cloth closes the end of the muzzle, which the shrunken skull no longer fills
     b.blob(C(17.9)[0], C(17.9)[1] * 0.06, 0.118, 0.118, lambda t, co: W(QMAX, 1), C_SHADE, n=8, k=4, mat=WBONED)
-    nv = len(b.bm.verts)
+    nv = PART['body'] = len(b.bm.verts)
     build_wyrm_body(b)
+    PART['head'] = len(b.bm.verts)
     build_wyrm_head(b)
-    del b.charts[nc:]            # unpainted: these take no room in the atlas
+    # the wyrm's charts go into the four big rectangles the former inner worm left empty in the painted atlas
+    inside.tuck(b, nc, [(old[i], (0, 0, old[i][0], old[i][1])) for i in (0, 14, 15, 16)])
     shrink(b, nv)
 
 # ------------------------------------------------------------------ clips
@@ -659,4 +805,6 @@ UNIT = dict(
     frame=((0.12, -0.05, 1.45), 3.15),
     fx=dict(clip='Hatch', color=FXC, trails=fx_trails()),
 )
+inside.install(TEXELS, lambda: PART['full'])
 run(UNIT, __file__)
+inside.probe(UNIT)
