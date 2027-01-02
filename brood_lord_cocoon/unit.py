@@ -8,6 +8,7 @@ import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 from unitkit import *
 import unitkit
+import numpy as np
 
 d = radians
 I4 = Matrix.Identity(4)
@@ -20,9 +21,11 @@ MATS = [
     dict(name='Sac', rough=0.25, coat=0.8, emit=0.22),
     dict(name='Horn', tex='horn', normal=1.0, rough=0.3, coat=0.5, tile=0.35),
     dict(name='Body', rough=0.4, coat=0.4),
-    dict(name='Core', emit=0.12, rough=0.45, coat=0.3, paint=False),   # hidden in every paint view: vertex colours
+    # the larva and its wing buds are hidden in every paint view: inside_texels writes their texels
+    dict(name='Core', emit=0.12, rough=0.45, coat=0.3, paint=False),
+    dict(name='Bud', emit=0.12, rough=0.35, coat=0.5, paint=False),
 ]
-CHITIN, EYE, GLOW, WING, SAC, HORN, BODY, CORE = range(8)
+CHITIN, EYE, GLOW, WING, SAC, HORN, BODY, CORE, BUD = range(9)
 
 AMB = L(1.0, 0.56, 0.05); AMB_L = L(1.0, 0.88, 0.42); AMB_D = L(0.78, 0.34, 0.04)
 BAND = L(0.50, 0.27, 0.08)
@@ -162,15 +165,261 @@ def build_sacs(b):
 LIDS = []   # (bone, azimuth in degrees)
 PTOP = 3.02
 
+AZC = radians(-60)           # the larva's belly faces the game camera
+CB, CLEN = CZ + 0.04, 0.72   # foot height and length of the larva at rest (Hatch stretches it to about 1.6 times)
+
+def larva_r(t):
+    """Radius of the larva at t = 0 (foot) .. 1 (head)."""
+    return 0.33 * np.sin(pi * (0.05 + 0.93 * t)) ** 0.8 * (1 - 0.28 * t)
+
+def larva_axis(t):
+    """Its axis: the head is bowed a little toward the camera."""
+    o = 0.06 * (lambda u: u * u * (3 - 2 * u))(np.clip((t - 0.55) / 0.45, 0, 1))
+    return o * cos(AZC), o * sin(AZC), CB + CLEN * t
+
+def larva_relief(a, t):
+    """Relief of the curled larva at the azimuth a from its belly and t along it, about -1..1: back plates that
+    overlap like shingles, a keel down the back, a ringed belly with three pairs of folded legs, and on the bowed
+    head two bulging eyes over the mandibles. Works on floats and arrays."""
+    G = lambda x, w: np.exp(-(x / w) ** 2)
+    sm = lambda e0, e1, x: (lambda u: u * u * (3 - 2 * u))(np.clip((x - e0) / (e1 - e0), 0, 1))
+    a = (a + pi) % (2 * pi) - pi
+    front = sm(1.5, 0.8, np.abs(a))
+    plate = ((6 * t + 0.10 * np.cos(a)) % 1.0) ** 0.6 - 0.5
+    h = 0.9 * plate * (1 - 0.6 * front) * sm(0.93, 0.80, t)
+    h = h + 0.45 * G(np.abs(a) - pi, 0.22)
+    h = h + 0.35 * front * np.sin(2 * pi * 9 * t) * sm(0.74, 0.66, t)
+    for s in (1, -1):
+        h = h + 0.55 * G(a - s * 0.50, 0.15) * (0.5 + 0.5 * np.sin(2 * pi * 4.5 * t + 1)) * sm(0.26, 0.34, t) * sm(0.74, 0.66, t)
+        h = h + 0.85 * G(a - s * 0.55, 0.24) * G(t - 0.86, 0.055)
+        h = h + 0.45 * G(a - s * 0.17, 0.10) * G(t - 0.765, 0.035)
+    return h
+
+def build_larva(b):
+    """The Spore Matriarch's larva curled in the bud (colours: larva_rgb, bud_rgb per texel), a collar of amber sacs
+    where it will emerge, two folded wing buds on its flanks, and slime threads to the four petals that stretch
+    when the bud bursts."""
+    k = 22
+    ts = [i / (k - 1) for i in range(k)]
+    fcol = mix(SLIME_D, PL_G, 0.5)
+    # the tube's ring angle th runs from +Y toward +X: azimuth = pi/2 - th
+    b.tube([V(larva_axis(t)) for t in ts], [float(larva_r(t)) for t in ts], 'core', fcol, n=24, up=(1, 0, 0), mat=CORE,
+           capk=0.5, mod=lambda t, th: 1 + 0.10 * float(larva_relief(pi / 2 - th - AZC, t)))
+    def on(t, az, lift=0.0):
+        ax = larva_axis(t)
+        r = float(larva_r(t)) + lift
+        return V((ax[0] + r * cos(az), ax[1] + r * sin(az), ax[2]))
+    for i in range(7):                                   # amber sacs
+        az = AZC + d(25 + i * 51)
+        p = on(0.40 + 0.04 * (i % 2), az, -0.01)
+        sac(b, p, V((cos(az), sin(az), 0.25)).normalized(), 0.055 + 0.015 * (i % 3), 'core')
+    for s in (1, -1):                                    # wing buds, folded down the flanks
+        az = lambda t: AZC + s * (1.75 + 0.35 * t)
+        pts = [on(t, az(t), 0.022) for t in (0.80, 0.68, 0.56, 0.44, 0.32, 0.22)]
+        nrm = V((cos(az(0.5)), sin(az(0.5)), 0))
+        b.tube(pts, [(0.03, 0.02), (0.085, 0.022), (0.11, 0.022), (0.10, 0.02), (0.07, 0.018), (0.02, 0.012)], 'core',
+               mix(WG, WY, 0.4), n=8, k=9, up=nrm, mat=BUD, capk=1.5)
+    for name, azd in (('lid0.L', 45), ('lid1.L', 135), ('lid0.R', -45), ('lid1.R', -135)):      # slime threads
+        az = d(azd)
+        p0, p1 = on(0.70, az, -0.02), surf(2.62, az, 0.04)[0]
+        b.tube([p0, p0.lerp(p1, 0.5), p1], [0.034, 0.008, 0.026],
+               (lambda name: lambda t, co: [('core', 1 - ss(0.1, 0.9, t)), (name, ss(0.1, 0.9, t))])(name),
+               SLIME, n=5, k=6, mat=CORE, caps=(False, False))
+
+# ------------------------------------------------------------------ the inside, painted per texel into the atlas
+# The game keeps of a material only the atlas colour and one emission strength, so hollows, veins and wet highlights
+# of the parts the Hatch clip bares are written into the atlas here (the idea of twin_soul_avatar's energy_texels).
+def _noise(P, seed, freq):
+    """Smooth 3D value noise, about -0.7..0.7, at the points P (n, 3)."""
+    G = np.random.RandomState(seed).uniform(-1, 1, (32, 32, 32)).astype(np.float32)
+    Q = P * freq + 100.0
+    i = np.floor(Q).astype(int)
+    f = Q - i
+    f = f * f * (3 - 2 * f)
+    out = np.zeros(len(P), np.float32)
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                out += w * G[(i[:, 0] + dx) % 32, (i[:, 1] + dy) % 32, (i[:, 2] + dz) % 32]
+    return out
+
+def _sm(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+def _lerp(a, b, f):
+    return a + (np.array(b, np.float32) - a) * np.asarray(f, np.float32)[:, None]
+
+def _larva(P):
+    """(azimuth from the belly, t along the larva) of rest-pose points."""
+    t = np.clip((P[:, 2] - CB) / CLEN, 0, 1)
+    ax = larva_axis(t)
+    return (np.arctan2(P[:, 1] - ax[1], P[:, 0] - ax[0]) - AZC + pi) % (2 * pi) - pi, t
+
+def larva_rgb(P):
+    """Linear colour of the larva at the rest-pose points P (n, 3): dark green back plates with teal and plum
+    patches, lime slime glowing under each overlap, a pale ringed belly, brown folded legs, amber speckles on the
+    flanks, lime veins, a highlight on every upper slope, two bright lime eyes in dark rings."""
+    a, t = _larva(P)
+    ax = larva_axis(t)
+    thread = _sm(1.25, 1.45, np.hypot(P[:, 0] - ax[0], P[:, 1] - ax[1]) / (larva_r(t) + 0.02))
+    h = larva_relief(a, t)
+    lit = np.clip((h - larva_relief(a, t + 0.035)) * 1.6, 0, 1)
+    shd = np.clip((h - larva_relief(a, t - 0.035)) * 1.6, 0, 1)
+    front = _sm(1.5, 0.8, np.abs(a))
+    belly = front * _sm(0.78, 0.68, t)
+    c = _lerp(np.tile(np.array(PL_DK, np.float32), (len(P), 1)), PL_G, _sm(-0.4, 0.3, h))
+    c = _lerp(c, PL_T, 0.6 * _sm(0.0, 0.4, _noise(P, 1, 3.0)))
+    c = _lerp(c, PL_P, 0.5 * _sm(0.1, 0.5, _noise(P, 2, 2.4)) * (1 - belly))
+    c = _lerp(c, L(0.66, 0.74, 0.30), 0.8 * belly)
+    c = _lerp(c, L(0.36, 0.42, 0.14), 0.6 * belly * _sm(0.2, -0.6, np.sin(2 * pi * 9 * t)))
+    f = (6 * t + 0.10 * np.cos(a)) % 1.0
+    c = _lerp(c, PL_RIM, 0.6 * _sm(0.80, 0.97, f) * (1 - belly))                     # the rim of each plate
+    c = _lerp(c, CRACK, 0.85 * _sm(0.12, 0.0, f) * (1 - 0.7 * belly) * _sm(0.93, 0.85, t))
+    for s in (1, -1):                                                                 # legs
+        leg = np.exp(-((a - s * 0.50) / 0.15) ** 2) * _sm(0.26, 0.34, t) * _sm(0.74, 0.66, t)
+        c = _lerp(c, VINE, 0.8 * leg * _sm(-0.2, 0.5, np.sin(2 * pi * 4.5 * t + 1)))
+    warp = np.stack([_noise(P, 3 + k, 9.0) for k in range(3)], 1) * 0.04
+    c = _lerp(c, CRACK, 0.45 * np.exp(-(_noise(P + warp, 6, 7.0) / 0.04) ** 2) * (1 - belly))
+    n = _noise(P, 7, 9.0) * _sm(0.5, 1.2, np.abs(a)) * _sm(2.6, 1.9, np.abs(a))
+    c = _lerp(c, AMB, 0.9 * _sm(0.22, 0.30, n))
+    c = _lerp(c, AMB_L, 0.8 * _sm(0.33, 0.42, n))
+    c = _lerp(c, mix(PL_DK, (0, 0, 0), 0.5), 0.7 * shd)
+    c = _lerp(c, PL_HI, 0.55 * lit + 0.3 * lit * np.exp(-(_noise(P, 8, 18.0) / 0.12) ** 2))
+    for s in (1, -1):                                                                 # eyes
+        e = np.hypot((a - s * 0.55) / 0.26, (t - 0.86) / 0.060)
+        c = _lerp(c, mix(PL_DK, (0, 0, 0), 0.6), _sm(1.15, 0.85, e))
+        c = _lerp(c, SLIME, _sm(0.85, 0.65, e))
+        c = _lerp(c, SLIME_L, _sm(0.55, 0.15, np.hypot((a - s * 0.50) / 0.26, (t - 0.875) / 0.060)))
+    c = c * (0.45 + 0.55 * _sm(0.10, 0.45, t))[:, None]                               # its foot is deep in the pod
+    c = np.clip(c, 0, 1) ** 1.1
+    return _lerp(c, mix(SLIME_D, SLIME, 0.6), thread)
+
+def bud_rgb(P):
+    """Linear colour of the folded wing buds: wing green with an amber middle, crumpled, with brown veins."""
+    a, t = _larva(P)
+    c = _lerp(np.tile(np.array(WG, np.float32), (len(P), 1)), WG_T, _sm(0.6, 0.25, t))
+    c = _lerp(c, WY, 0.8 * _sm(0.25, 0.45, t) * _sm(0.78, 0.55, t) * _sm(-0.2, 0.3, _noise(P, 31, 5.0)))
+    c = _lerp(c, PL_DK, 0.5 * _sm(0.0, 0.4, _noise(P, 32, 11.0)))                     # crumples
+    c = _lerp(c, VEIN, 0.8 * np.exp(-(_noise(P, 33, 9.0) / 0.05) ** 2))
+    return _lerp(c, WCELL, 0.35 * _sm(0.1, 0.4, _noise(P, 34, 16.0)))
+
+def petal_inside(P, N):
+    """(mask, colours) for the chitin texels: the inner faces of the four petals, which no paint view sees, are a
+    dark wet green with lime veins, pale slime strands and a darker hinge."""
+    r = np.hypot(P[:, 0], P[:, 1])
+    inward = (P[:, 0] * N[:, 0] + P[:, 1] * N[:, 1]) / np.maximum(r, 1e-4) - 0.6 * N[:, 2]
+    mask = (P[:, 2] > surf(PLID, 0.0)[0].z - 0.04) & (inward < -0.25)
+    c = _lerp(np.tile(np.array(L(0.07, 0.24, 0.10), np.float32), (len(P), 1)), L(0.24, 0.55, 0.16), _sm(-0.2, 0.4, _noise(P, 41, 4.0)))
+    c = _lerp(c, L(0.04, 0.12, 0.07), 0.6 * _sm(0.05, 0.4, _noise(P, 42, 7.0)))
+    warp = np.stack([_noise(P, 43 + k, 7.0) for k in range(3)], 1) * 0.05
+    c = _lerp(c, CRACK, 0.8 * np.exp(-(_noise(P + warp, 46, 6.0) / 0.045) ** 2))
+    c = _lerp(c, SLIME_L, 0.55 * np.exp(-(_noise(P - warp, 47, 3.5) / 0.03) ** 2))
+    c = _lerp(c, L(0.03, 0.10, 0.05), 0.6 * _sm(CZ + 0.80, CZ + 0.58, P[:, 2]))
+    # the petals' edges and tips show in the gaps of the closed bud: they keep the glow they had
+    az = np.arctan2(P[:, 1], P[:, 0])
+    off = np.abs((az - pi / 4 + pi / 4) % (pi / 2) - pi / 4)
+    return mask, _lerp(c, CRACK, np.maximum(_sm(d(22), d(34), off), _sm(0.30, 0.16, np.hypot(P[:, 0] / RX, P[:, 1] / RY))))
+
+INSIDE = {CORE: larva_rgb, BUD: bud_rgb}
+def cap_inside(P, N):
+    """(mask, colours) for the slime texels: the pod's top under the petals, bared when the bud opens, is a torn
+    wet membrane: dark green folds running to the hole the larva leaves, lime veins, pale bubbles."""
+    r = np.hypot(P[:, 0] / RX, P[:, 1] / RY)
+    az = np.arctan2(P[:, 1], P[:, 0])
+    # only under the petals: along the four seams between them the closed bud shows this surface, and keeps its paint
+    off = np.abs((az - pi / 4 + pi / 4) % (pi / 2) - pi / 4)          # angle from the middle of the nearest petal
+    mask = (P[:, 2] > surf(PLID + 0.06, 0.0)[0].z) & (off < d(29)) & (r > 0.30)
+    fold = np.sin(az * 9 + 2.5 * _noise(P, 51, 3.0) + 6 * r)
+    c = _lerp(np.tile(np.array(L(0.05, 0.20, 0.06), np.float32), (len(P), 1)), L(0.22, 0.58, 0.12), _sm(-0.6, 0.7, fold))
+    c = _lerp(c, L(0.55, 0.90, 0.30), 0.5 * _sm(0.75, 1.0, fold))
+    c = _lerp(c, PL_P, 0.35 * _sm(0.1, 0.5, _noise(P, 52, 3.0)))
+    warp = np.stack([_noise(P, 53 + k, 8.0) for k in range(3)], 1) * 0.04
+    c = _lerp(c, CRACK, 0.7 * np.exp(-(_noise(P + warp, 56, 7.0) / 0.04) ** 2))
+    n = _noise(P, 57, 13.0)
+    c = _lerp(c, L(0.04, 0.14, 0.05), 0.7 * _sm(0.24, 0.31, n))                       # bubbles: dark ring,
+    c = _lerp(c, SLIME_L, 0.6 * _sm(0.34, 0.42, n))                                   # pale drop
+    return mask, _lerp(c, mix(SLIME_D, SLIME, 0.6), np.maximum(_sm(d(16), d(29), off), _sm(0.48, 0.30, r)))
+
+INSIDE_N = {CHITIN: petal_inside, GLOW: cap_inside}
+
+def inside_texels(ob, R=2048):
+    """Repaints the atlas texels of the INSIDE materials from their rest position."""
+    from PIL import Image
+    me = ob.data
+    me.calc_loop_triangles()
+    T = len(me.loop_triangles)
+    tl = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('loops', tl); tl = tl.reshape(T, 3)
+    tv = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('vertices', tv); tv = tv.reshape(T, 3)
+    tm = np.zeros(T, np.int32); me.loop_triangles.foreach_get('material_index', tm)
+    co = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    ua = np.zeros(len(me.loops) * 2, np.float32); me.uv_layers['Atlas'].data.foreach_get('uv', ua); ua = ua.reshape(-1, 2)
+    cn = np.zeros(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3)
+    pos = np.zeros((R, R, 3), np.float32); nor = np.zeros((R, R, 3), np.float32)
+    mat = np.full((R, R), -1, np.int8)
+    for t in range(T):          # the kit's rasterisation (bake_atlas), so the texels are the same ones
+        p = ua[tl[t]] * R
+        x0, y0 = np.floor(p.min(0)).astype(int) - 1
+        x1, y1 = np.ceil(p.max(0)).astype(int) + 1
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, R - 1), min(y1, R - 1)
+        (a0, a1), (b0, b1), (c0, c1) = p
+        den = (b1 - c1) * (a0 - c0) + (c0 - b0) * (a1 - c1)
+        if abs(den) < 1e-9 or x1 < x0 or y1 < y0:
+            continue
+        X_, Y_ = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((b1 - c1) * (X_ - c0) + (c0 - b0) * (Y_ - c1)) / den
+        w1 = ((c1 - a1) * (X_ - c0) + (a0 - c0) * (Y_ - c1)) / den
+        w2 = 1 - w0 - w1
+        m = (w0 >= -0.3) & (w1 >= -0.3) & (w2 >= -0.3)
+        m &= ((w0 >= 0) & (w1 >= 0) & (w2 >= 0)) | (mat[y0:y1 + 1, x0:x1 + 1] < 0)
+        if not m.any():
+            continue
+        ys, xs = np.nonzero(m)
+        ys += y0; xs += x0
+        W_ = np.stack([w0[m], w1[m], w2[m]], 1)
+        pos[ys, xs] = W_ @ co[tv[t]]
+        nor[ys, xs] = W_ @ cn[tl[t]]
+        mat[ys, xs] = tm[t]
+    path = os.path.join(unitkit.OUT, 'tex', 'atlas.png')
+    out = ((np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255) ** 2.2)[::-1].copy()
+    n = 0
+    for mi, fn in INSIDE.items():
+        sel = mat == mi
+        out[sel] = np.clip(fn(pos[sel]), 0, 1)
+        n += int(sel.sum())
+    for mi, fn in INSIDE_N.items():      # hidden faces of a painted material: fn gives (mask, colours)
+        ys, xs = np.nonzero(mat == mi)
+        m, rgb = fn(pos[ys, xs], nor[ys, xs])
+        out[ys[m], xs[m]] = np.clip(rgb[m], 0, 1)
+        n += int(m.sum())
+    filled = mat >= 0
+    for _ in range(8):          # grow the islands into the empty texels around them, as the kit does
+        f = filled.astype(np.float32)
+        acc = np.zeros_like(out); cnt = np.zeros_like(f)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            acc += np.roll(out * f[..., None], (dy, dx), (0, 1)); cnt += np.roll(f, (dy, dx), (0, 1))
+        grow = ~filled & (cnt > 0)
+        out[grow] = acc[grow] / cnt[grow][:, None]
+        filled = filled | grow
+    out[~filled] = 0.2
+    Image.fromarray((np.clip(out, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(path)
+    print('PAINT inside: %d texels' % n, flush=True)
+
+_bake_atlas, _use_atlas = unitkit.bake_atlas, unitkit.use_atlas
+def bake_atlas(ob, R=2048):
+    _bake_atlas(ob, R)
+    inside_texels(ob, R)
+def use_atlas(ob):
+    if 'repaint' in ARGS and 'bake' not in ARGS:     # only the inside texels again, without a new projection
+        inside_texels(ob)
+    _use_atlas(ob)
+unitkit.bake_atlas, unitkit.use_atlas = bake_atlas, use_atlas
+
 def build_bud(b):
     b.side = 1
     bone('core', (0, 0, CZ + 0.05), (0, 0, CZ + 0.55), 'pod')
-    def core_col(t, th, co):     # a veined green bud, darker at its foot, pale at the tip
-        c = mix(SLIME_D, SLIME, ss(0.0, 0.6, t))
-        c = mix(c, PL_DK, 0.55 * ss(0.72, 1.0, abs(sin(4 * th + 7 * t))))
-        c = mix(c, AMB, 0.35 * ss(0.5, 1.0, sin(3 * th - 5 * t)) * ss(0.9, 0.3, t))
-        return mix(mix(c, SLIME_L, 0.3 * ss(0.72, 1.0, t)), (0, 0, 0), 0.3)
-    b.blob((0, 0, CZ + 0.40), (0, 0, 0.36), 0.34, 0.32, 'core', core_col, up=(1, 0, 0), n=12, k=8, mat=CORE)
+    build_larva(b)
     for s in (1, -1):
         b.side = s
         sfx = '.L' if s > 0 else '.R'

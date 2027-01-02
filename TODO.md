@@ -402,3 +402,10 @@ Candidates so far: `twin_soul_avatar` (light body and two faces, two passes plus
   forward out of the heap). Leftovers: viper's coil passes through bare ground beside the young heap in the enter
   clip; spitter's muzzle overhangs the heap's foot; matron's abdomen dips through bare ground behind the heap for
   a few frames; matriarch's crown is hidden and the far wing is an edge-on sliver.
+- U16, done (brief for the rest: `kit/BRIEF_HATCH.md`): Hatch interiors of `burial_shroud` (bound figure with
+  ember eyes, blood-soaked cloth lining), `blighted_bloater_shroud` (pale stitched body, veined lining, sinew
+  threads), `brood_lord_cocoon` (curled larva, slime threads), `dread_nosferatu_shroud` (creature wrapped in its
+  wings; `Hatch` moves the ears to its head). Each `unit.py` has an `inside_texels` step after `bake`. Leftovers:
+  `Idle` of these four was not re-rendered (strips and videos are the old ones; one-frame probes look unchanged,
+  the bloater shroud's was not probed); burial figure's fallen shell halves are flat sheets; the bloater's red bloom
+  washes the body toward white; the larva is half hidden by the light ring; nosferatu body reads as a glossy red drop.

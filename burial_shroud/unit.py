@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 from unitkit import *
 from math import exp, atan2
 import unitkit
+import numpy as np
 
 _set_views = unitkit.set_views
 def _views_unmirrored(ob, limb_bones):
@@ -26,8 +27,10 @@ MATS = [
     dict(name='Leather', rough=0.6, coat=0.1),
     dict(name='Bone', rough=0.4, coat=0.3),
     dict(name='Metal', rough=0.35, coat=0.2, metallic=0.9),
+    # the inside of the cloth: no paint view sees it, its texels are written by inside_texels
+    dict(name='Lining', rough=0.85, coat=0.0, paint=False),
 ]
-CLOTH, FLESH, GLOWM, ROPEM, LEATHER, BONEM, METAL = range(7)
+CLOTH, FLESH, GLOWM, ROPEM, LEATHER, BONEM, METAL, LINING = range(8)
 
 C_LIGHT, C_SHADE, C_SLATE = L(0.66, 0.61, 0.53), L(0.33, 0.30, 0.27), L(0.36, 0.38, 0.43)
 C_DIRT = L(0.38, 0.31, 0.24)
@@ -139,6 +142,14 @@ def cloth(th, z, edge=1.0):
     c = mix(c, C_DIRT, 0.45 * (0.5 + 0.5 * sin(5 * th - 7 * z + 2 * sin(3 * z))) ** 2)
     return mix(c, C_LIGHT, 0.10 * sin(23 * th + 31 * z))
 
+def strip_pos(th, z):
+    """Position across the bandage strips as seen from inside: whole numbers are the strip edges."""
+    return z / 0.17 + 0.9 * np.sin(th - CAM)
+
+def strip_relief(th, z):
+    """0..1 across one strip: each strip overlaps the next like a shingle."""
+    return float(strip_pos(th, z) % 1.0)
+
 def build_shell(b):
     def hz(v):
         return Z_BASE + (Z_HOOD - Z_BASE) * v
@@ -150,15 +161,15 @@ def build_shell(b):
             return seam(z) + sg * (gap(z) + u * (pi - gap(z)))
         patch(b, lambda u, v: S(th(u, hz(v)), hz(v)), 22, 40,
               lambda u, v, co: cloth(th(u, hz(v)), hz(v), u * pi), wt(name), CLOTH, size=(1.8, 1.4))
-        patch(b, lambda u, v: S(th(u, hz(v)), hz(v), -0.03), 12, 12, inner, wt(name), CLOTH,
-              size=(0.5, 0.4))
+        patch(b, lambda u, v: S(th(u, hz(v)), hz(v), -0.03 - 0.016 * strip_relief(th(u, hz(v)), hz(v))), 20, 30, inner,
+              wt(name), LINING, size=(1.0, 0.8))
     def cz(v):
         return Z_HOOD - 0.07 + (TOP - Z_HOOD + 0.07) * sin(v * pi / 2)
     patch(b, lambda u, v: S(2 * pi * u, min(cz(v), TOP), 0.014 * ss(Z_HOOD + 0.12, Z_HOOD - 0.03, cz(v))), 40, 9,
           lambda u, v, co: cloth(2 * pi * u, cz(v), abs((2 * pi * u - seam(cz(v)) + pi) % (2 * pi) - pi) * 2.5 + 0.2),
           'hood', CLOTH, ring=True, size=(3.0, 0.6))
     patch(b, lambda u, v: S(2 * pi * u, min(cz(v), TOP - 0.004), -min(0.03, 0.5 * prof(min(cz(v), TOP - 0.004)))), 14, 5, inner, 'hood',
-          CLOTH, ring=True, size=(0.6, 0.2))
+          LINING, ring=True, size=(0.8, 0.3))
     patch(b, lambda u, v: S(2 * pi * u, Z_BASE * v), 40, 8, lambda u, v, co: cloth(2 * pi * u, Z_BASE * v), 'base',
           CLOTH, ring=True, size=(2.6, 0.5))
     # frayed flaps: on the hood (upper right of the picture), beside the big tear and at the foot
@@ -242,32 +253,199 @@ def build_wraps(b):
                lambda t, th, co: mix(mix(C_LIGHT, C_DIRT, 0.4), C_SHADE, 0.3 + 0.6 * t), up=(cos(th0), sin(th0), 0.2),
                n=6, k=6, capk=2.0, mat=CLOTH)
 
+AZF = CAM - radians(10)      # the pupa's front at rest: Hatch ends with the core turned 10 degrees, facing the camera
+GLOW_AT = -0.8               # only the bottom of each crease glows: thin ember lines, not bands
+
+def core_t(z):
+    """Tube parameter of the core at model height z (inverse of its ring heights)."""
+    return 2 / pi * np.arcsin(np.clip((z - 0.20) / 2.04, 0.0, 1.0) ** (1 / 0.85))
+
+def core_seg(z):
+    """Segment phase: +1 on the swell of a segment, -1 in the glowing crease between two."""
+    t = core_t(z)
+    return np.sin(t * 30 + 1.5 * np.sin(t * 9))
+
+def core_relief(a, z):
+    """Relief of the pupa at the azimuth a from its front and model height z, about -1..1: segment rings on the
+    back and flanks, and in front a mummy's pose pressed into the skin: bowed head with brow and eye sockets,
+    arms crossed over the chest, shoulders, knees and the groove between the legs. Works on floats and arrays."""
+    G = lambda x, w: np.exp(-(x / w) ** 2)
+    sm = lambda e0, e1, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - e0) / (e1 - e0), 0, 1))
+    a = (a + pi) % (2 * pi) - pi
+    front = sm(1.9, 1.1, np.abs(a))
+    h = 0.5 * core_seg(z) * (1 - 0.8 * front * sm(1.22, 1.36, z))
+    for s in (1, -1):
+        ac = s * (1.15 - 1.45 * sm(1.80, 1.40, z))
+        h = h + 1.0 * G(a - ac, 0.17) * sm(1.33, 1.41, z) * sm(1.86, 1.76, z)      # forearm
+        h = h + 0.5 * G(a + s * 0.34, 0.20) * G(z - 1.39, 0.06)                     # hand
+        h = h + 0.8 * G(a - s * 1.2, 0.30) * G(z - 1.74, 0.09)                      # shoulder
+        h = h + 0.6 * G(a - s * 0.36, 0.22) * G(z - 0.80, 0.11)                     # knee
+        h = h - 0.9 * G(a - s * 0.36, 0.15) * G(z - 2.05, 0.045)                    # eye socket
+    h = h - 0.8 * G(a, 0.10) * sm(1.20, 1.0, z) * sm(0.3, 0.5, z)                   # between the legs
+    h = h + 0.5 * G(a, 0.75) * G(z - 2.13, 0.04)                                    # brow
+    h = h + 0.35 * G(a, 0.14) * G(z - 1.99, 0.05)                                   # nose
+    return h - 0.5 * G(a, 0.25) * G(z - 1.92, 0.03)                                 # mouth
+
 def build_core(b):
-    """The grub inside: dark flesh with glowing bands, seen through the tears and bared by the Hatch clip."""
+    """The pupa inside: dark flesh with glowing creases, seen through the tears and bared by the Hatch clip. Its
+    colours here are only the fallback: flesh_rgb writes them per texel into the atlas."""
     bone('core', (0, 0, 0.08), (0, 0, 1.1 * ZS), 'root')
     bone('core2', (0, 0, 1.1 * ZS), (0, 0, 2.1 * ZS), 'core')
     k = 37
-    GLOW_AT = -0.8   # only the bottom of each crease glows: thin ember lines, not bands
-
-    def g(t):   # segment phase: +1 on the swell of a segment, -1 in the glowing crease between two
-        return sin(t * 30 + 1.5 * sin(t * 9))
     zs = [0.20 + 2.04 * sin(pi / 2 * i / (k - 1)) ** 0.85 for i in range(k)]
+    zt = lambda t: 0.20 + 2.04 * sin(pi / 2 * t) ** 0.85
 
     def w(t, co):
         f = ss(0.85 * ZS, 1.35 * ZS, co.z)
         return [('core', 1 - f), ('core2', f)]
     def flesh(t, th, co):
-        # painted look: dark wet maroon segments with a paler crown and blotches, ember creases that are
-        # hottest in the middle and broken up around the body instead of one flat neon band
-        m = 0.5 + 0.5 * sin(5 * th + 40 * t) * sin(3 * th - 17 * t + 1)
-        if g(t) < GLOW_AT:
-            return mix(L(0.50, 0.06, 0.05), L(0.92, 0.20, 0.09), ss(GLOW_AT, -1.0, g(t)) * (0.4 + 0.6 * m))
-        c = mix(L(0.27, 0.06, 0.08), L(0.66, 0.25, 0.20), ss(GLOW_AT, 0.9, g(t)))
-        return mix(c, L(0.40, 0.10, 0.11), 0.45 * m)
+        return mix(L(0.27, 0.06, 0.08), L(0.66, 0.25, 0.20), ss(GLOW_AT, 0.9, float(core_seg(zt(t)))))
+    # the tube's ring angle th runs from +Y toward +X: azimuth = pi/2 - th
     b.tube([(0.03 * sin(2 * z), 0, ZS * z) for z in zs], [0.80 * prof(z) - 0.03 for z in zs], w,
            flesh,
-           n=16, up=(1, 0, 0), mat=lambda t, th: GLOWM if g(t) < GLOW_AT else FLESH,
-           mod=lambda t, th: 1 + 0.045 * g(t), capk=0.25)
+           n=28, up=(1, 0, 0), mat=lambda t, th: GLOWM if float(core_seg(zt(t))) < GLOW_AT else FLESH,
+           mod=lambda t, th: 1 + 0.075 * float(core_relief(pi / 2 - th - AZF, zt(t))), capk=0.25)
+
+# ------------------------------------------------------------------ the inside, painted per texel into the atlas
+# The game keeps of a material only the atlas colour and one emission strength, so hollows, veins and wet highlights
+# of the parts the Hatch clip bares are written into the atlas here (the idea of twin_soul_avatar's energy_texels).
+def _noise(P, seed, freq):
+    """Smooth 3D value noise, about -0.7..0.7, at the points P (n, 3)."""
+    G = np.random.RandomState(seed).uniform(-1, 1, (32, 32, 32)).astype(np.float32)
+    Q = P * freq + 100.0
+    i = np.floor(Q).astype(int)
+    f = Q - i
+    f = f * f * (3 - 2 * f)
+    out = np.zeros(len(P), np.float32)
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                out += w * G[(i[:, 0] + dx) % 32, (i[:, 1] + dy) % 32, (i[:, 2] + dz) % 32]
+    return out
+
+def _sm(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+def _lerp(a, b, f):
+    return a + (np.array(b, np.float32) - a) * np.asarray(f, np.float32)[:, None]
+
+def _cyl(P):
+    """(azimuth, model height) of rest-pose points on or inside the bundle."""
+    z = P[:, 2] / ZS
+    return np.arctan2(P[:, 1], P[:, 0] - 0.03 * np.sin(2 * z)), z
+
+def flesh_rgb(P):
+    """Linear colour of the pupa at the rest-pose points P (n, 3): maroon skin shaded by its relief (dark hollows,
+    paler raised limbs, a wet highlight on every upper slope), blotches, dark veins, broken ember lines in the
+    creases and two ember eyes."""
+    th, z = _cyl(P)
+    a = (th - AZF + pi) % (2 * pi) - pi
+    h = core_relief(a, z)
+    lit = np.clip((h - core_relief(a, z + 0.035)) * 1.5, 0, 1)
+    shd = np.clip((h - core_relief(a, z - 0.035)) * 1.5, 0, 1)
+    c = _lerp(np.tile(np.array(L(0.10, 0.015, 0.03), np.float32), (len(P), 1)), L(0.40, 0.07, 0.08), _sm(-0.55, 0.2, h))
+    c = _lerp(c, L(0.64, 0.27, 0.22), 0.5 * _sm(0.3, 1.0, h))
+    c = _lerp(c, L(0.30, 0.04, 0.13), 0.5 * _sm(-0.05, 0.45, _noise(P, 1, 6.0) + 0.5 * _noise(P, 2, 14.0)))
+    warp = np.stack([_noise(P, 3 + k, 8.0) for k in range(3)], 1) * 0.05
+    c = _lerp(c, L(0.13, 0.01, 0.06), 0.85 * np.exp(-(_noise(P + warp, 6, 5.0) / 0.05) ** 2) * _sm(-0.3, 0.2, _noise(P, 7, 1.7)))
+    c = _lerp(c, L(0.16, 0.01, 0.05), 0.6 * np.exp(-(_noise(P - warp, 10, 11.0) / 0.05) ** 2) * _sm(-0.1, 0.3, _noise(P, 11, 2.3)))
+    c = _lerp(c, L(0.08, 0.01, 0.03), 0.7 * shd)
+    c = _lerp(c, L(0.90, 0.50, 0.42), 0.30 * lit + 0.45 * lit * np.exp(-(_noise(P, 8, 16.0) / 0.12) ** 2))
+    c = c * (0.72 + 0.28 * _sm(0.3, 1.3, z))[:, None]                               # the foot stands in the cup's shadow
+    seg = core_seg(z)
+    chest = _sm(1.9, 1.1, np.abs(a)) * _sm(1.22, 1.36, z)
+    e = (1 - 0.9 * chest) * (0.25 + 0.75 * _sm(-0.25, 0.25, _noise(P, 9, 5.0)))
+    c = np.clip(c, 0, 1) ** 1.25
+    c = _lerp(c, L(0.42, 0.04, 0.04), 0.85 * _sm(-0.70, -0.92, seg) * (1 - 0.9 * chest))
+    c = _lerp(c, L(1.0, 0.34, 0.10), _sm(-0.90, -1.0, seg) * e)
+    eye = sum(np.exp(-((a - s * 0.36) / 0.075) ** 2 - ((z - 2.05) / 0.024) ** 2) for s in (1, -1))
+    return _lerp(c, L(1.0, 0.45, 0.14), np.clip(eye * 1.3, 0, 1))
+
+def lining_rgb(P):
+    """Linear colour of the cloth's inside: overlapping bandage strips soaked with blood, each strip its own tone,
+    dry pale patches, dark seams under the overlaps, drip streaks and pale sinew strands."""
+    th, z = _cyl(P)
+    s = strip_pos(th, z) + 0.35 * _noise(P, 28, 1.5)
+    k, f = np.floor(s), s % 1.0
+    tone = np.sin(k * 12.9898) * 43758.5453 % 1.0 - 0.5
+    c = _lerp(np.tile(np.array(L(0.28, 0.06, 0.06), np.float32), (len(P), 1)), L(0.52, 0.32, 0.26),
+              _sm(0.0, 0.55, _noise(P, 21, 2.4) + 0.5 * tone + 0.25 * _noise(P, 22, 9.0)))
+    c = _lerp(c, L(0.14, 0.02, 0.03), 0.6 * _sm(0.05, 0.45, _noise(P, 23, 3.3) - 0.3 * tone))
+    c = c * (1 + 0.16 * _noise(P, 24, 40.0))[:, None]                               # the weave
+    c = _lerp(c, L(0.10, 0.02, 0.03), 0.85 * _sm(0.16, 0.0, f))                     # shadow under each overlap
+    c = _lerp(c, L(0.70, 0.50, 0.42), 0.35 * _sm(0.80, 0.97, f))                    # the frayed edge above it
+    Q = P * np.array([7.0, 7.0, 0.9], np.float32)
+    c = _lerp(c, L(0.15, 0.02, 0.03), 0.55 * _sm(0.12, 0.45, _noise(Q, 25, 1.0)))   # drips
+    c = _lerp(c, L(0.24, 0.05, 0.06), 0.5 * _sm(0.75, 0.50, z))                     # darker toward the ground
+    return np.clip(c, 0, 1) ** 1.25
+
+INSIDE = {FLESH: flesh_rgb, GLOWM: flesh_rgb, LINING: lining_rgb}
+
+def inside_texels(ob, R=2048):
+    """Repaints the atlas texels of the INSIDE materials from their rest position."""
+    from PIL import Image
+    me = ob.data
+    me.calc_loop_triangles()
+    T = len(me.loop_triangles)
+    tl = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('loops', tl); tl = tl.reshape(T, 3)
+    tv = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('vertices', tv); tv = tv.reshape(T, 3)
+    tm = np.zeros(T, np.int32); me.loop_triangles.foreach_get('material_index', tm)
+    co = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    ua = np.zeros(len(me.loops) * 2, np.float32); me.uv_layers['Atlas'].data.foreach_get('uv', ua); ua = ua.reshape(-1, 2)
+    pos = np.zeros((R, R, 3), np.float32)
+    mat = np.full((R, R), -1, np.int8)
+    for t in range(T):          # the kit's rasterisation (bake_atlas), so the texels are the same ones
+        p = ua[tl[t]] * R
+        x0, y0 = np.floor(p.min(0)).astype(int) - 1
+        x1, y1 = np.ceil(p.max(0)).astype(int) + 1
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, R - 1), min(y1, R - 1)
+        (a0, a1), (b0, b1), (c0, c1) = p
+        den = (b1 - c1) * (a0 - c0) + (c0 - b0) * (a1 - c1)
+        if abs(den) < 1e-9 or x1 < x0 or y1 < y0:
+            continue
+        X_, Y_ = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((b1 - c1) * (X_ - c0) + (c0 - b0) * (Y_ - c1)) / den
+        w1 = ((c1 - a1) * (X_ - c0) + (a0 - c0) * (Y_ - c1)) / den
+        w2 = 1 - w0 - w1
+        m = (w0 >= -0.3) & (w1 >= -0.3) & (w2 >= -0.3)
+        m &= ((w0 >= 0) & (w1 >= 0) & (w2 >= 0)) | (mat[y0:y1 + 1, x0:x1 + 1] < 0)
+        if not m.any():
+            continue
+        ys, xs = np.nonzero(m)
+        ys += y0; xs += x0
+        pos[ys, xs] = np.stack([w0[m], w1[m], w2[m]], 1) @ co[tv[t]]
+        mat[ys, xs] = tm[t]
+    path = os.path.join(unitkit.OUT, 'tex', 'atlas.png')
+    out = ((np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255) ** 2.2)[::-1].copy()
+    n = 0
+    for mi, fn in INSIDE.items():
+        sel = mat == mi
+        out[sel] = np.clip(fn(pos[sel]), 0, 1)
+        n += int(sel.sum())
+    filled = mat >= 0
+    for _ in range(8):          # grow the islands into the empty texels around them, as the kit does
+        f = filled.astype(np.float32)
+        acc = np.zeros_like(out); cnt = np.zeros_like(f)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            acc += np.roll(out * f[..., None], (dy, dx), (0, 1)); cnt += np.roll(f, (dy, dx), (0, 1))
+        grow = ~filled & (cnt > 0)
+        out[grow] = acc[grow] / cnt[grow][:, None]
+        filled = filled | grow
+    out[~filled] = 0.2
+    Image.fromarray((np.clip(out, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(path)
+    print('PAINT inside: %d texels' % n, flush=True)
+
+_bake_atlas, _use_atlas = unitkit.bake_atlas, unitkit.use_atlas
+def bake_atlas(ob, R=2048):
+    _bake_atlas(ob, R)
+    inside_texels(ob, R)
+def use_atlas(ob):
+    if 'repaint' in ARGS and 'bake' not in ARGS:     # only the inside texels again, without a new projection
+        inside_texels(ob)
+    _use_atlas(ob)
+unitkit.bake_atlas, unitkit.use_atlas = bake_atlas, use_atlas
 
 def build_bindings(b):
     def arc(ring, th0, th1, piece):

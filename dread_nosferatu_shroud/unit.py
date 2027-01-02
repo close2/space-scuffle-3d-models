@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 from unitkit import *
 import json
 import unitkit as K
+import numpy as np
 
 # ------------------------------------------------------------------ paint views
 # The model is turned by AZF, so the kit's world-axis views are oblique: 'side' looks at the front from a little to
@@ -94,11 +95,12 @@ EAR = L(0.42, 0.36, 0.48); EAR_IN = L(0.72, 0.40, 0.50); FACE = L(0.50, 0.38, 0.
 MATS = [
     dict(name='Wrap', rough=0.55, coat=0.25, emit=0.10),
     dict(name='Seam', rough=0.40, emit=0.9),
-    dict(name='Lining', rough=0.50, emit=0.15),
+    # lining and core are hidden in every paint view: inside_texels writes their texels
+    dict(name='Lining', rough=0.50, emit=0.15, paint=False),
     dict(name='Bone', rough=0.45, coat=0.3, emit=0.06),
     dict(name='Membrane', rough=0.60, coat=0.15, emit=0.10),
     dict(name='Metal', rough=0.30, coat=0.6, emit=0.05),
-    dict(name='Core', rough=0.40, emit=0.30),
+    dict(name='Core', rough=0.40, emit=0.30, paint=False),
 ]
 WRAPM, SEAM, LINING, BONEM, MEMB, METAL, COREM = range(7)
 
@@ -211,15 +213,210 @@ def lining(b, s, bone):
     a0, a1 = (0.05, pi - 0.05) if s > 0 else (-0.05, -pi + 0.05)
     sheet(b, lambda u, v: coc(a0 + (a1 - a0) * u, 0.08 + 0.88 * v, k=0.90),
           lambda u, v: mix(mix(LIN_D, LIN_L, 0.5 + 0.5 * sin(11 * v + 5 * u)), VEIN, 0.55 * ss(0.80, 1.0, abs(sin(9 * u + 3 * sin(7 * v))))),
-          bone, LINING, 12, 13, (pi * CR * 0.4, CH * 0.4),
+          bone, LINING, 12, 13, (pi * CR * 0.6, CH * 0.6),
           want=lambda c: W(0, 0, c.z) - c)   # no paint view sees it: a small chart is enough
 
+AZH = radians(-106)      # world azimuth the creature faces at rest: Hatch turns the core 70 degrees, toward the camera
+VH, HV, RH = 0.745, 0.072, 0.22     # the head: height (as the cocoon's v), half height in v, radius
+
+def core_R(v):
+    """Radius of the creature at the cocoon height v: wrapped body, shoulders, neck, head."""
+    body = prof(min(v, 0.60)) * 0.72
+    if v <= 0.60:
+        return body
+    return max(body + (0.12 - body) * ss(0.60, 0.665, v), RH * sqrt(max(0.0, 1 - ((v - VH) / HV) ** 2)))
+
+def core_collar(a, v):
+    """0..1: the high collar standing behind and beside the head."""
+    sm = lambda e0, e1, x: (lambda u: u * u * (3 - 2 * u))(np.clip((x - e0) / (e1 - e0), 0, 1))
+    a = np.abs((a + pi) % (2 * pi) - pi)
+    return sm(0.8, 1.5, a) * np.exp(-((v - 0.70) / 0.04) ** 2)
+
+def core_relief(a, v):
+    """Relief of the creature at the azimuth a from its front and the height v, about -1..1. It hangs wrapped in
+    its own wings like a bat: each arm crosses the chest from its shoulder to the far side, three finger bones fan
+    down from each wrist to the tip, the membrane sags in folds between them; above the neck a bald head with
+    brow, eye sockets, nose, cheekbones and mouth. Works on floats and arrays."""
+    G = lambda x, w: np.exp(-(x / w) ** 2)
+    sm = lambda e0, e1, x: (lambda u: u * u * (3 - 2 * u))(np.clip((x - e0) / (e1 - e0), 0, 1))
+    a = (a + pi) % (2 * pi) - pi
+    mb = sm(0.64, 0.58, v)
+    h = (-0.3 + 0.15 * np.sin(9 * a + 14 * v)) * mb
+    for s in (1, -1):
+        arm = s * (1.25 - 1.6 * sm(0.60, 0.34, v))
+        h = h + 1.1 * G(a - arm, 0.16) * sm(0.30, 0.36, v) * sm(0.63, 0.57, v)
+        for k in (1, 2, 3, 4):
+            fin = -s * 0.35 + s * k * 0.5 * (0.34 - v) / 0.26
+            h = h + 0.9 * G(a - fin, 0.12) * sm(0.36, 0.32, v) * sm(0.06, 0.12, v)
+        h = h - 0.8 * G(a - s * 0.40, 0.20) * G(v - 0.755, 0.016)
+        h = h + 0.3 * G(a - s * 0.62, 0.20) * G(v - 0.730, 0.015)
+    h = h + 0.4 * G(a, 0.8) * G(v - 0.778, 0.012) + 0.4 * G(a, 0.12) * G(v - 0.740, 0.020)
+    return h - 0.4 * G(a, 0.30) * G(v - 0.712, 0.008)
+
 def core(b):
-    k = 12
-    pts = [W(0, 0, Z0 + CH * (0.08 + 0.74 * (i + 0.5) / k)) for i in range(k)]
-    rad = [prof(0.08 + 0.74 * (i + 0.5) / k) * 0.72 for i in range(k)]
-    b.tube(pts, rad, 'core', lambda t, th, co: mix(L(0.14, 0.03, 0.06), L(0.40, 0.06, 0.09), 0.5 + 0.5 * cos(2 * th + 5 * t)),   # dark flesh, no neon
-           n=12, up=XL, mat=COREM, capk=0.3)
+    """The creature inside (colours: core_rgb per texel) and threads of membrane from it to the two halves of the
+    cocoon, which stretch when the cocoon flies open."""
+    vs = [0.08 + 0.52 * i / 12 for i in range(13)] + [0.62, 0.635, 0.65, 0.665] + [0.68 + 0.135 * i / 8 for i in range(9)]
+    t_v = lambda t: vs[min(int(t * (len(vs) - 1) + 0.5), len(vs) - 1)]
+    def mod(t, th):       # the ring angle th runs from YL toward XL: world azimuth = pi/2 - th + AZF
+        v, a = t_v(t), pi / 2 - th + AZF - AZH
+        return 1 + (0.035 * float(core_relief(a, v)) + 0.16 * float(core_collar(a, v))) / max(core_R(v), 0.05)
+    b.tube([W(0, 0, Z0 + CH * v) for v in vs], [core_R(v) for v in vs], 'core', L(0.40, 0.06, 0.09), n=24, up=XL,
+           mat=COREM, capk=0.3, mod=mod)
+    for S, s in (('A', -1), ('B', 1)):
+        for v in (0.26, 0.42, 0.58):
+            p1 = coc(s * 0.22, v, k=0.90)
+            ax = W(0, 0, p1.z)
+            p0 = ax + (p1 - ax).normalized() * core_R(v) * 0.92
+            b.tube([p0, p0.lerp(p1, 0.5), p1], [0.040, 0.011, 0.034],
+                   (lambda S: lambda t, co: [('core', 1 - ss(0.1, 0.9, t)), ('shell' + S, ss(0.1, 0.9, t))])(S),
+                   LIN_L, n=5, k=6, mat=LINING, caps=(False, False))
+
+# ------------------------------------------------------------------ the inside, painted per texel into the atlas
+# The game keeps of a material only the atlas colour and one emission strength, so hollows, veins and wet highlights
+# of the parts the Hatch clip bares are written into the atlas here (the idea of twin_soul_avatar's energy_texels).
+def _noise(P, seed, freq):
+    """Smooth 3D value noise, about -0.7..0.7, at the points P (n, 3)."""
+    G = np.random.RandomState(seed).uniform(-1, 1, (32, 32, 32)).astype(np.float32)
+    Q = P * freq + 100.0
+    i = np.floor(Q).astype(int)
+    f = Q - i
+    f = f * f * (3 - 2 * f)
+    out = np.zeros(len(P), np.float32)
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                out += w * G[(i[:, 0] + dx) % 32, (i[:, 1] + dy) % 32, (i[:, 2] + dz) % 32]
+    return out
+
+def _sm(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+def _lerp(a, b, f):
+    return a + (np.array(b, np.float32) - a) * np.asarray(f, np.float32)[:, None]
+
+def _cocoon(P):
+    """(world azimuth, height v) of rest-pose points about the cocoon's axis."""
+    return np.arctan2(P[:, 1], P[:, 0]), (P[:, 2] - Z0) / CH
+
+def core_rgb(P):
+    """Linear colour of the creature at the rest-pose points P (n, 3): crimson wing membrane, darker in its folds,
+    with red veins; grey-ivory arm and finger bones; a pale bald head with violet shadows, dark sockets, red eyes
+    and two fangs; a black neck inside a red collar; a highlight on every upper slope."""
+    az, v = _cocoon(P)
+    a = (az - AZH + pi) % (2 * pi) - pi
+    h = core_relief(a, v)
+    lit = np.clip((h - core_relief(a, v + 0.018)) * 1.5, 0, 1)
+    shd = np.clip((h - core_relief(a, v - 0.018)) * 1.5, 0, 1)
+    c = _lerp(np.tile(np.array(L(0.10, 0.02, 0.05), np.float32), (len(P), 1)), L(0.40, 0.05, 0.08), _sm(-0.55, 0.05, h))
+    c = _lerp(c, MEM_D, 0.6 * _sm(0.0, 0.4, _noise(P, 1, 3.0)))                       # charcoal patches
+    warp = np.stack([_noise(P, 2 + k, 8.0) for k in range(3)], 1) * 0.05
+    c = _lerp(c, VEIN, 0.75 * np.exp(-(_noise(P + warp, 5, 5.5) / 0.04) ** 2) * _sm(-0.3, 0.1, _noise(P, 6, 1.5)))
+    c = _lerp(c, BONE_D, _sm(0.30, 0.55, h))
+    c = _lerp(c, BONE, _sm(0.55, 0.95, h))
+    c = _lerp(c, L(0.05, 0.01, 0.03), 0.7 * shd)
+    c = _lerp(c, L(0.95, 0.55, 0.50), 0.35 * lit)
+    c = c * (0.45 + 0.55 * _sm(0.08, 0.32, v))[:, None]                                # the tip hangs in the dark
+    # neck, collar, head
+    c = _lerp(c, L(0.06, 0.05, 0.08), _sm(0.625, 0.655, v))
+    col = core_collar(a, v)
+    skin = _lerp(np.tile(np.array(L(0.44, 0.40, 0.54), np.float32), (len(P), 1)), L(0.82, 0.80, 0.84),
+                 _sm(1.5, 0.5, np.abs(a)) * _sm(-0.5, 0.2, h))
+    skin = _lerp(skin, L(0.58, 0.40, 0.52), 0.35 * _sm(0.0, 0.4, _noise(P, 7, 9.0)))
+    skin = _lerp(skin, L(0.09, 0.04, 0.11), _sm(-0.25, -0.60, h))                      # sockets and mouth
+    skin = _lerp(skin, L(1.0, 1.0, 1.0), 0.3 * lit)
+    for s in (1, -1):
+        skin = _lerp(skin, L(1.0, 0.22, 0.14), np.clip(1.4 * np.exp(-((a - s * 0.40) / 0.10) ** 2 - ((v - 0.754) / 0.008) ** 2), 0, 1))
+        skin = _lerp(skin, L(0.98, 0.96, 0.90), np.clip(1.4 * np.exp(-((a - s * 0.13) / 0.05) ** 2 - ((v - 0.706) / 0.007) ** 2), 0, 1))
+    c = _lerp(c, skin, _sm(0.672, 0.684, v))
+    red = _lerp(np.tile(np.array(L(0.66, 0.07, 0.10), np.float32), (len(P), 1)), L(0.30, 0.03, 0.06), _sm(0.1, 0.5, _noise(P, 8, 6.0)))
+    red = _lerp(red, L(0.07, 0.06, 0.09), _sm(0.722, 0.735, v))                        # its dark rim
+    return _lerp(c, red, _sm(0.18, 0.32, col))
+
+def lining_rgb(P):
+    """Linear colour of the inside of the wraps (and of the threads): dark crimson membrane, each wrap a swell with a
+    dark seam, branching red veins, darker hollows, small wet highlights on the swells."""
+    az, v = _cocoon(P)
+    s = v * NB + 0.6 * np.sin(az - AZF + 2.0)
+    f = s % 1.0
+    tone = np.sin(np.floor(s) * 12.9898) * 43758.5453 % 1.0 - 0.5
+    c = _lerp(np.tile(np.array(LIN_D, np.float32), (len(P), 1)), L(0.34, 0.04, 0.07),
+              _sm(0.05, 0.6, np.sin(pi * f) + 0.5 * tone + 0.6 * _noise(P, 21, 3.0)))
+    c = _lerp(c, L(0.05, 0.01, 0.03), 0.8 * _sm(0.10, 0.0, np.minimum(f, 1 - f)))
+    c = _lerp(c, MEM_D, 0.5 * _sm(0.1, 0.5, _noise(P, 22, 2.6)))
+    warp = np.stack([_noise(P, 23 + k, 6.0) for k in range(3)], 1) * 0.07
+    c = _lerp(c, VEIN, 0.85 * np.exp(-(_noise(P + warp, 26, 3.2) / 0.04) ** 2) * _sm(-0.3, 0.1, _noise(P, 27, 1.4)))
+    c = _lerp(c, L(0.62, 0.09, 0.12), 0.6 * np.exp(-(_noise(P - warp, 28, 8.0) / 0.05) ** 2))
+    c = _lerp(c, L(0.90, 0.40, 0.40), 0.30 * _sm(0.8, 1.0, np.sin(pi * f)) * _sm(0.2, 0.4, _noise(P, 29, 20.0)))
+    return c * (0.5 + 0.5 * _sm(0.05, 0.35, v))[:, None]
+
+INSIDE = {COREM: core_rgb, LINING: lining_rgb}
+
+def inside_texels(ob, R=2048):
+    """Repaints the atlas texels of the INSIDE materials from their rest position."""
+    from PIL import Image
+    me = ob.data
+    me.calc_loop_triangles()
+    T = len(me.loop_triangles)
+    tl = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('loops', tl); tl = tl.reshape(T, 3)
+    tv = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('vertices', tv); tv = tv.reshape(T, 3)
+    tm = np.zeros(T, np.int32); me.loop_triangles.foreach_get('material_index', tm)
+    co = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    ua = np.zeros(len(me.loops) * 2, np.float32); me.uv_layers['Atlas'].data.foreach_get('uv', ua); ua = ua.reshape(-1, 2)
+    pos = np.zeros((R, R, 3), np.float32)
+    mat = np.full((R, R), -1, np.int8)
+    for t in range(T):          # the kit's rasterisation (bake_atlas), so the texels are the same ones
+        p = ua[tl[t]] * R
+        x0, y0 = np.floor(p.min(0)).astype(int) - 1
+        x1, y1 = np.ceil(p.max(0)).astype(int) + 1
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, R - 1), min(y1, R - 1)
+        (a0, a1), (b0, b1), (c0, c1) = p
+        den = (b1 - c1) * (a0 - c0) + (c0 - b0) * (a1 - c1)
+        if abs(den) < 1e-9 or x1 < x0 or y1 < y0:
+            continue
+        X_, Y_ = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((b1 - c1) * (X_ - c0) + (c0 - b0) * (Y_ - c1)) / den
+        w1 = ((c1 - a1) * (X_ - c0) + (a0 - c0) * (Y_ - c1)) / den
+        w2 = 1 - w0 - w1
+        m = (w0 >= -0.3) & (w1 >= -0.3) & (w2 >= -0.3)
+        m &= ((w0 >= 0) & (w1 >= 0) & (w2 >= 0)) | (mat[y0:y1 + 1, x0:x1 + 1] < 0)
+        if not m.any():
+            continue
+        ys, xs = np.nonzero(m)
+        ys += y0; xs += x0
+        pos[ys, xs] = np.stack([w0[m], w1[m], w2[m]], 1) @ co[tv[t]]
+        mat[ys, xs] = tm[t]
+    path = os.path.join(K.OUT, 'tex', 'atlas.png')
+    out = ((np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255) ** 2.2)[::-1].copy()
+    n = 0
+    for mi, fn in INSIDE.items():
+        sel = mat == mi
+        out[sel] = np.clip(fn(pos[sel]), 0, 1)
+        n += int(sel.sum())
+    filled = mat >= 0
+    for _ in range(8):          # grow the islands into the empty texels around them, as the kit does
+        f = filled.astype(np.float32)
+        acc = np.zeros_like(out); cnt = np.zeros_like(f)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            acc += np.roll(out * f[..., None], (dy, dx), (0, 1)); cnt += np.roll(f, (dy, dx), (0, 1))
+        grow = ~filled & (cnt > 0)
+        out[grow] = acc[grow] / cnt[grow][:, None]
+        filled = filled | grow
+    out[~filled] = 0.2
+    Image.fromarray((np.clip(out, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(path)
+    print('PAINT inside: %d texels' % n, flush=True)
+
+_bake_atlas, _use_atlas = K.bake_atlas, K.use_atlas
+def bake_atlas(ob, R=2048):
+    _bake_atlas(ob, R)
+    inside_texels(ob, R)
+def use_atlas(ob):
+    if 'repaint' in ARGS and 'bake' not in ARGS:     # only the inside texels again, without a new projection
+        inside_texels(ob)
+    _use_atlas(ob)
+K.bake_atlas, K.use_atlas = bake_atlas, use_atlas
 
 # ------------------------------------------------------------------ wings
 def pl(P, u):
@@ -434,7 +631,8 @@ def hatch(f):
     scales = {'body': 1 - 0.13 * curve([(0, 0, 's'), (4, 0.55, 's'), (6, 0.4, 's'), (BURST, 1, 'i'), (BURST + 4, 0.15, 'o'), (NH, 0, 's')], f),
               'core': 1 + 0.06 * pre + curve([(BURST, 0, 's'), (BURST + 4, 0.36, 'o'), (BURST + 9, 0.18, 's'), (NH, 0.22, 's')], f)}
     fk['core'] = (Rz(radians(70) * op), (0, 0, 0.22 * min(op, 1.0)))
-    fk['head'] = (RL(YL, -14 * op + 5 * pre * sin(f * 2.9)), W(0.05 * op, 0, 0.30 * op))
+    ho = min(op, 1.0)        # the ears come to sit at the sides of the creature's head as it rises, the face patch inside it
+    fk['head'] = (RL(YL, -14 * op + 5 * pre * sin(f * 2.9)), W(-0.44 * ho, -0.19 * ho, 0.46 * ho))
     for S, s in SIDES:
         fk['shell' + S] = (Rz(s * radians(5 * pre * (1 + 0.4 * sin(f * 2.2)) + 62 * op)) @ RL(XL, s * 10 * op), W(0, s * 0.06 * op, 0))
         fk['wing' + S] = (RL(XL, s * (-7 * pre + 30 * op)) @ RL(Z, s * 8 * op), W(0, s * 0.10 * op, 0.04 * op))

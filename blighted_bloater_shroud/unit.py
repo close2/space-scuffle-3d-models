@@ -14,6 +14,7 @@ from math import atan2, asin, ceil, exp, degrees, acos
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import unitkit
 from unitkit import *
+import numpy as np
 
 # ------------------------------------------------------------------ colours and materials
 CLOTH = L(0.66, 0.61, 0.49); CLOTH_L = L(0.70, 0.66, 0.55); CLOTH_D = L(0.42, 0.37, 0.30); DIRT = L(0.40, 0.32, 0.24)
@@ -33,9 +34,11 @@ MATS = [
     dict(name='Bone', rough=0.5, coat=0.2, emit=0.12),
     dict(name='Leather', rough=0.6, coat=0.15, emit=0.10),
     dict(name='Iron', rough=0.35, coat=0.3, metallic=0.55, emit=0.06),
-    dict(name='Flesh', rough=0.6, coat=0.15, emit=0.10),
+    # the body inside and the inside of the sack: no paint view sees them, inside_texels writes their texels
+    dict(name='Flesh', rough=0.6, coat=0.15, emit=0.10, paint=False),
+    dict(name='Lining', rough=0.7, coat=0.1, emit=0.10, paint=False),
 ]
-CLOTHM, GLOWSKIN, GLOW, BONEM, LEATHERM, IRONM, FLESHM = range(7)
+CLOTHM, GLOWSKIN, GLOW, BONEM, LEATHERM, IRONM, FLESHM, LININGM = range(8)
 
 # ------------------------------------------------------------------ directions on the sack
 C = V((0, 0, 1.40)); RX, RZ = 1.05, 0.98
@@ -135,7 +138,7 @@ def cloth(d):
     return mix(SEAMC, c, ss(0.0, 0.085, seam_dist(d)))
 
 # ------------------------------------------------------------------ the sack and what is tied onto it
-SHELL = []
+SHELL, LINED = [], []
 _pack = Builder.pack_atlas
 def pack_atlas(self):
     """The sack's pieces are open shells, and the kit's normal recalculation turned the lower cup inside out (no
@@ -144,6 +147,11 @@ def pack_atlas(self):
         for f in faces:
             f.normal_update()
             if f.normal.dot(f.calc_center_median() - C) < 0:
+                f.normal_flip()
+    for faces in LINED:          # the lining looks inward
+        for f in faces:
+            f.normal_update()
+            if f.normal.dot(f.calc_center_median() - C) > 0:
                 f.normal_flip()
     _pack(self)
 Builder.pack_atlas = pack_atlas
@@ -424,18 +432,41 @@ def hem(b):
         b.tube([top, top + rd * 0.07 - Z * ln * 0.55, top + rd * 0.05 - Z * ln], [(0.19, 0.014), (0.15, 0.012), (0.012, 0.008)], 'sack',
                lambda t, th, co: mix(DIRT, mix(CLOTH_D, SEAMC, 0.4), t), n=6, up=rd, mat=CLOTHM, capk=1.0)
 
+AZB = radians(-88)           # the belly's azimuth at rest: Hatch turns the core 28 degrees, then it faces the camera
+ELB = radians(6)
+
+def _adist(a, el, a0, el0):
+    """Angle between the directions (a, el) and (a0, el0), radians; floats or arrays."""
+    return np.arccos(np.clip(np.sin(el) * np.sin(el0) + np.cos(el) * np.cos(el0) * np.cos(a - a0), -1, 1))
+
+def core_relief(az, el):
+    """Relief of the swollen body at azimuth az and elevation el (radians), about -1..1: fat rolls running round
+    it, the taut belly with its navel toward the camera, two lumps of the shoulders above it, and the knobs of the
+    spine down its back. Works on floats and arrays."""
+    G = lambda x, w: np.exp(-(x / w) ** 2)
+    sm = lambda e0, e1, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - e0) / (e1 - e0), 0, 1))
+    a = (az - AZB + pi) % (2 * pi) - pi
+    ang = _adist(a, el, 0.0, ELB)
+    belly = G(ang, 0.62)
+    rolls = np.sin(7 * el + 1.2 * np.sin(2 * az + 1) + 0.6 * np.sin(5 * az))
+    h = 0.75 * rolls * (1 - 0.8 * belly) * sm(1.35, 0.9, el)
+    h = h + 0.9 * belly - 1.0 * G(ang, 0.07)
+    for s in (1, -1):
+        h = h + 0.6 * G(_adist(a, el, s * 0.72, 0.85), 0.33)
+    back = G((a + 2 * pi) % (2 * pi) - pi, 0.16)
+    return h + 0.7 * back * (0.5 + 0.5 * np.cos(el * 13)) * sm(-0.6, -0.2, el)
+
 def core(b):
-    """The swollen body inside: pale flesh with red veins and glowing sores (seen once the sack tears open)."""
+    """The swollen body inside, curled up with its belly to the camera: pale flesh in rolls with veins, sores and
+    stitched scars (flesh_rgb paints them per texel), bone spikes on its shoulders, glowing sores on its upper side,
+    and strands of sinew that still tie it to the three flaps and stretch when the sack tears open."""
     k = 12
     pts = [C + Z * (-0.84 * RZ * cos(pi * (i + 0.5) / k)) for i in range(k)]
     rad = [0.84 * RX * sin(pi * (i + 0.5) / k) for i in range(k)]
-
-    def col(t, th, co):
-        sore = ss(0.55, 0.9, sin(5 * th + 9 * t) * sin(3 * th - 13 * t + 1))
-        vein = ss(0.75, 1.0, 0.5 + 0.5 * sin(8 * th + 6 * sin(9 * t)))
-        c = mix(mix(FLESH_D, FLESH, ss(0.1, 0.8, t)), L(0.42, 0.05, 0.06), 0.8 * vein)
-        return mix(c, L(0.72, 0.10, 0.08), 0.7 * sore)
-    b.tube(pts, rad, 'core', col, n=28, k=24, mat=FLESHM, capk=0.3, mod=lambda t, th: 1 + 0.05 * sin(3 * th + 7 * t) * sin(pi * t))
+    el_t = lambda t: pi * (t * 11 / 12 + 1 / 24) - pi / 2      # elevation of the ring at the tube parameter t
+    # the tube's ring angle th runs from +Y toward +X: azimuth = pi/2 - th
+    b.tube(pts, rad, 'core', mix(FLESH, PINK, 0.5), n=36, k=32, up=(1, 0, 0), mat=FLESHM, capk=0.3,
+           mod=lambda t, th: 1 + 0.05 * float(core_relief(pi / 2 - th, el_t(t))))
     for i in range(7):                                    # glowing sores on its upper side
         d = D(i * 137.5 - 60, 68 - i * 9)
         r = 0.20 - 0.012 * i
@@ -444,6 +475,183 @@ def core(b):
         hl = p + d * r * 0.5 + ee * r * 0.3
         b.blob(p, ea * r, r, r * 0.6, 'core', (lambda hl, r: lambda t, th, co: mix(L(1.0, 0.45, 0.32), L(0.66, 0.07, 0.07), ss(0.05, 0.6, (co - hl).length / r)))(hl, r),
                up=d, n=8, k=5, mat=GLOWSKIN)
+    azb = degrees(AZB)
+    for da, el in ((128, 48), (-128, 48), (95, 30), (-95, 30), (165, 62), (-160, 20)):     # bone spikes
+        d = D(azb + da, el)
+        p = C + V((d.x * RX, d.y * RX, d.z * RZ)) * 0.80
+        b.tube([p, p + d * 0.08, p + d * 0.15 + Z * 0.02], [0.055, 0.034, 0.006], 'core',
+               lambda t, th, co: mix(BONE_D, BONE_L, ss(0.1, 0.9, t)), n=5, k=4, mat=BONEM, capk=1.0)
+    for i, az in enumerate(FLAP_AZ):                      # sinew between the body and each flap
+        for da, el in ((-34, 34), (30, 46), (2, 62)):
+            d = D(az + da, el)
+            p0 = C + V((d.x * RX, d.y * RX, d.z * RZ)) * 0.80
+            p1 = sack_pt(d, -0.05)
+            b.tube([p0, p0.lerp(p1, 0.5), p1], [0.050, 0.013, 0.040],
+                   (lambda i: lambda t, co: [('core', 1 - ss(0.1, 0.9, t)), ('flap%d' % i, ss(0.1, 0.9, t))])(i),
+                   L(0.70, 0.30, 0.28), n=5, k=6, mat=FLESHM, caps=(False, False))
+
+def lining(b):
+    """The inside of the three flaps: a thin second skin just under the cloth, dealt to the flaps like the sack."""
+    nu, nv = 36, 9
+    e0, e1 = degrees(ELS) + 0.5, 84.0
+    circ, hgt = 2 * pi * RX * 0.55, pi * RZ * 0.30
+    b.charts.append([circ, hgt, []])
+    LINED.append(b.charts[-1][2])
+    made = {}
+
+    def vx(i, j, g):
+        key = (i % nu, j, g)
+        if key not in made:
+            made[key] = b.vert(sack_pt(D(360 * (i % nu) / nu, e0 + (e1 - e0) * j / nv), -0.035), TORN, g, j / nv)
+        return made[key]
+    for j in range(nv):
+        for i in range(nu):
+            q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+            g = region(D(360 * (i + 0.5) / nu, e0 + (e1 - e0) * (j + 0.5) / nv))
+            b.face([vx(a, c, g) for a, c in q], [(a / nu * 6, c / nv * 2) for a, c in q], LININGM,
+                   [(a / nu * circ, c / nv * hgt) for a, c in q])
+
+# ------------------------------------------------------------------ the inside, painted per texel into the atlas
+# The game keeps of a material only the atlas colour and one emission strength, so hollows, veins and wet highlights
+# of the parts the Hatch clip bares are written into the atlas here (the idea of twin_soul_avatar's energy_texels).
+def _noise(P, seed, freq):
+    """Smooth 3D value noise, about -0.7..0.7, at the points P (n, 3)."""
+    G = np.random.RandomState(seed).uniform(-1, 1, (32, 32, 32)).astype(np.float32)
+    Q = P * freq + 100.0
+    i = np.floor(Q).astype(int)
+    f = Q - i
+    f = f * f * (3 - 2 * f)
+    out = np.zeros(len(P), np.float32)
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                out += w * G[(i[:, 0] + dx) % 32, (i[:, 1] + dy) % 32, (i[:, 2] + dz) % 32]
+    return out
+
+def _sm(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+def _lerp(a, b, f):
+    return a + (np.array(b, np.float32) - a) * np.asarray(f, np.float32)[:, None]
+
+def _dir(P):
+    """(azimuth, elevation, radius in sack radii) of rest-pose points, seen from the sack's centre."""
+    q = (P - np.array(C, np.float32)) / np.array([RX, RX, RZ], np.float32)
+    return np.arctan2(q[:, 1], q[:, 0]), np.arctan2(q[:, 2], np.hypot(q[:, 0], q[:, 1])), np.linalg.norm(q, axis=1)
+
+def flesh_rgb(P):
+    """Linear colour of the body at the rest-pose points P (n, 3): pale bloated skin shaded by its relief (dark
+    folds, a highlight on every upper slope), bruises, red veins, sores with hot centres, two stitched scars;
+    the sinew strands (outside the body's radius) are wet pink-red."""
+    az, el, r = _dir(P)
+    a = (az - AZB + pi) % (2 * pi) - pi
+    h = core_relief(az, el)
+    lit = np.clip((h - core_relief(az, el + 0.07)) * 1.4, 0, 1)
+    shd = np.clip((h - core_relief(az, el - 0.07)) * 1.4, 0, 1)
+    c = _lerp(np.tile(np.array(L(0.26, 0.07, 0.11), np.float32), (len(P), 1)), L(0.72, 0.52, 0.48), _sm(-0.5, 0.2, h))
+    c = _lerp(c, L(0.90, 0.78, 0.72), 0.6 * _sm(0.3, 1.0, h))
+    c = _lerp(c, L(0.46, 0.24, 0.42), 0.45 * _sm(0.0, 0.45, _noise(P, 1, 2.6)))            # bruises
+    c = _lerp(c, L(0.80, 0.26, 0.22), 0.45 * _sm(0.0, 0.5, _noise(P, 2, 1.9) + 0.3 * _noise(P, 3, 6.0)))
+    warp = np.stack([_noise(P, 4 + k, 6.0) for k in range(3)], 1) * 0.07
+    c = _lerp(c, L(0.55, 0.05, 0.08), 0.8 * np.exp(-(_noise(P + warp, 8, 3.4) / 0.045) ** 2) * _sm(-0.3, 0.1, _noise(P, 9, 1.3)))
+    c = _lerp(c, L(0.40, 0.08, 0.26), 0.6 * np.exp(-(_noise(P - warp, 10, 7.5) / 0.05) ** 2) * _sm(-0.1, 0.3, _noise(P, 11, 1.7)))
+    c = _lerp(c, L(0.20, 0.04, 0.08), 0.65 * shd)
+    c = _lerp(c, L(1.0, 0.90, 0.84), 0.40 * lit)
+    n = _noise(P, 12, 5.5) + 0.3 * _noise(P, 13, 11.0)                                     # sores
+    c = _lerp(c, L(0.34, 0.03, 0.06), 0.45 * _sm(0.26, 0.44, n))
+    c = _lerp(c, L(0.70, 0.08, 0.08), 0.85 * _sm(0.42, 0.60, n))
+    for e_s, a0, a1 in ((lambda x: ELB + 0.22 + 0.55 * x + 0.05 * np.sin(6 * x), -0.85, 0.75),       # stitched scars
+                        (lambda x: ELB - 0.18 - 0.50 * x + 0.04 * np.sin(7 * x), 0.15, 0.95)):
+        dist = np.abs(el - e_s(a))
+        on = _sm(a0 - 0.1, a0, a) * _sm(a1 + 0.1, a1, a)
+        c = _lerp(c, L(0.86, 0.60, 0.56), 0.6 * _sm(0.09, 0.03, dist) * on)
+        c = _lerp(c, L(0.16, 0.03, 0.05), on * np.maximum(_sm(0.022, 0.008, dist), _sm(0.075, 0.055, dist) * (np.sin(a * 40) > 0.72)))
+    c = c * (0.55 + 0.45 * _sm(-0.95, 0.1, np.sin(el)))[:, None]                           # its underside lies in the cup
+    c = np.clip(c, 0, 1) ** 1.15
+    wet = 0.5 + 0.5 * _noise(P, 14, 12.0)
+    return _lerp(c, L(0.50, 0.09, 0.10), _sm(0.875, 0.895, r)) + (0.25 * _sm(0.875, 0.895, r) * _sm(0.6, 0.9, wet))[:, None]
+
+def lining_rgb(P):
+    """Linear colour of the inside of the sack: dark blood-soaked burlap under a web of pale membrane strands,
+    darker blotches, paler where the cloth is dry near the hem of each flap."""
+    az, el, r = _dir(P)
+    c = _lerp(np.tile(np.array(L(0.32, 0.07, 0.07), np.float32), (len(P), 1)), L(0.56, 0.30, 0.24),
+              _sm(0.0, 0.5, _noise(P, 21, 2.2) + 0.3 * _noise(P, 22, 8.0)))
+    c = _lerp(c, L(0.13, 0.02, 0.03), 0.65 * _sm(0.05, 0.45, _noise(P, 23, 3.0)))
+    c = c * (1 + 0.18 * _noise(P, 24, 36.0))[:, None]                                       # the weave
+    warp = np.stack([_noise(P, 25 + k, 5.0) for k in range(3)], 1) * 0.08
+    web = np.exp(-(_noise(P + warp, 28, 4.0) / 0.05) ** 2)
+    c = _lerp(c, L(0.86, 0.52, 0.46), 0.7 * web * _sm(-0.25, 0.15, _noise(P, 29, 1.6)))     # membrane strands
+    c = _lerp(c, L(0.60, 0.07, 0.08), 0.5 * np.exp(-(_noise(P - warp, 30, 8.0) / 0.05) ** 2))   # fine veins
+    return np.clip(c, 0, 1) ** 1.2
+
+INSIDE = {FLESHM: flesh_rgb, LININGM: lining_rgb}
+
+def inside_texels(ob, R=2048):
+    """Repaints the atlas texels of the INSIDE materials from their rest position."""
+    from PIL import Image
+    me = ob.data
+    me.calc_loop_triangles()
+    T = len(me.loop_triangles)
+    tl = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('loops', tl); tl = tl.reshape(T, 3)
+    tv = np.zeros(T * 3, np.int32); me.loop_triangles.foreach_get('vertices', tv); tv = tv.reshape(T, 3)
+    tm = np.zeros(T, np.int32); me.loop_triangles.foreach_get('material_index', tm)
+    co = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    ua = np.zeros(len(me.loops) * 2, np.float32); me.uv_layers['Atlas'].data.foreach_get('uv', ua); ua = ua.reshape(-1, 2)
+    pos = np.zeros((R, R, 3), np.float32)
+    mat = np.full((R, R), -1, np.int8)
+    for t in range(T):          # the kit's rasterisation (bake_atlas), so the texels are the same ones
+        p = ua[tl[t]] * R
+        x0, y0 = np.floor(p.min(0)).astype(int) - 1
+        x1, y1 = np.ceil(p.max(0)).astype(int) + 1
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, R - 1), min(y1, R - 1)
+        (a0, a1), (b0, b1), (c0, c1) = p
+        den = (b1 - c1) * (a0 - c0) + (c0 - b0) * (a1 - c1)
+        if abs(den) < 1e-9 or x1 < x0 or y1 < y0:
+            continue
+        X_, Y_ = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((b1 - c1) * (X_ - c0) + (c0 - b0) * (Y_ - c1)) / den
+        w1 = ((c1 - a1) * (X_ - c0) + (a0 - c0) * (Y_ - c1)) / den
+        w2 = 1 - w0 - w1
+        m = (w0 >= -0.3) & (w1 >= -0.3) & (w2 >= -0.3)
+        m &= ((w0 >= 0) & (w1 >= 0) & (w2 >= 0)) | (mat[y0:y1 + 1, x0:x1 + 1] < 0)
+        if not m.any():
+            continue
+        ys, xs = np.nonzero(m)
+        ys += y0; xs += x0
+        pos[ys, xs] = np.stack([w0[m], w1[m], w2[m]], 1) @ co[tv[t]]
+        mat[ys, xs] = tm[t]
+    path = os.path.join(unitkit.OUT, 'tex', 'atlas.png')
+    out = ((np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255) ** 2.2)[::-1].copy()
+    n = 0
+    for mi, fn in INSIDE.items():
+        sel = mat == mi
+        out[sel] = np.clip(fn(pos[sel]), 0, 1)
+        n += int(sel.sum())
+    filled = mat >= 0
+    for _ in range(8):          # grow the islands into the empty texels around them, as the kit does
+        f = filled.astype(np.float32)
+        acc = np.zeros_like(out); cnt = np.zeros_like(f)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            acc += np.roll(out * f[..., None], (dy, dx), (0, 1)); cnt += np.roll(f, (dy, dx), (0, 1))
+        grow = ~filled & (cnt > 0)
+        out[grow] = acc[grow] / cnt[grow][:, None]
+        filled = filled | grow
+    out[~filled] = 0.2
+    Image.fromarray((np.clip(out, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[::-1]).save(path)
+    print('PAINT inside: %d texels' % n, flush=True)
+
+_bake_atlas, _use_atlas = unitkit.bake_atlas, unitkit.use_atlas
+def bake_atlas(ob, R=2048):
+    _bake_atlas(ob, R)
+    inside_texels(ob, R)
+def use_atlas(ob):
+    if 'repaint' in ARGS and 'bake' not in ARGS:     # only the inside texels again, without a new projection
+        inside_texels(ob)
+    _use_atlas(ob)
+unitkit.bake_atlas, unitkit.use_atlas = bake_atlas, use_atlas
 
 FLAP_AZ = [FA0 + 60 + 120 * i for i in range(3)]
 
@@ -466,6 +674,7 @@ def build(b):
     bone('hook', p0, p0 - Z * 0.6, 'sack')
     shell(b)
     core(b)
+    lining(b)
     straps(b)
     stitches(b)
     for d, r in PUSTULES:
