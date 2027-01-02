@@ -276,42 +276,11 @@ def heap_height(r, h):
             return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
     return h if r < 0.5 else 0.0
 
-def heap(b, name, c, rx, ry, h, mats, seed=1, clumps=14, ring=(0.30, 1.0), k=1.0):
-    """A rough heap of loose earth on its own bone `name` (copied from mortar_stag; rougher and higher than the
-    kit's `mound`): a bumpy dome of radii rx (along X), ry and height h around the ground point c with a ragged
-    outline, covered with `clumps` half-sunk clods of three tones between the relative radii `ring`, small ones at
-    the rim. World units. 72 + 17 per clump vertices. The bone's head is 0.04 below the ground; in bone space the
-    height is the second value."""
-    import random
-    rng = random.Random(seed)
-    c = V(c)
-    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
-    earth, light, dark = mats
-    prof = HEAP_PROF
-    N = 14
-    ph = [rng.uniform(0, 6.28) for _ in range(2)]
-    jit = [[rng.uniform(-1, 1) for _ in range(N)] for _ in prof]
-
-    def rough(t, th):
-        i, j = min(range(len(prof)), key=lambda q: abs(prof[q][0] - t)), round(th * N / (2 * pi)) % N
-        return 1 + (0.10 * sin(3 * th + ph[0]) + 0.07 * sin(5 * th + ph[1] + 5 * t)) * (1 - 0.4 * t) + 0.10 * jit[i][j]
-
-    b.tube([(c + V((0, 0, -0.03 + (h + 0.03) * t))) * k for t, _ in prof], [(ry * r * k, rx * r * k) for _, r in prof],
-           name, (0.3, 0.2, 0.1), n=N, up=(1, 0, 0), mat=earth, mod=rough, capk=0.03)
-    for i in range(clumps):
-        a = 2 * pi * (i * 0.618 + rng.uniform(-0.05, 0.05)) + ph[1]
-        r = ring[0] + (ring[1] - ring[0]) * ((i + 0.6) / clumps) ** 0.6
-        s = rng.uniform(0.85, 1.2) * (0.20 - 0.10 * ss(0.55, 1.0, r)) * (rx + ry) / 3.2
-        p = c + V((rx * r * cos(a), ry * r * sin(a), heap_height(min(r, 1.0), h) + s * 0.12))
-        ax = V((cos(a + rng.uniform(0.4, 1.6)), sin(a + 1.0), rng.uniform(-0.35, 0.35))).normalized()
-        b.blob(p * k, ax * s * 1.35 * k, s * k, s * 0.75 * k, name, (0.4, 0.3, 0.2), n=5, k=3,
-               mat=(light, earth, dark, earth, light)[i % 5], e=2.8)
-
 def build_burrow(b):
     """The heap of earth the ant lies under and four clods it throws up, on bones of their own."""
     with extras(b):
-        heap(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=3, clumps=12)
-        clods(b, CLODS, MOUND_C, 1.0, 0.08, EARTH[:2])
+        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=3, rough=1.0)
+        clods(b, CLODS, MOUND_C, 1.0, 0.08, EARTH, rough=1.0)
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 16, 24
@@ -350,7 +319,7 @@ def attack(f):
     d = radians
 
     def c(keys, lag=0.0):
-        return curve([(0, 0, 's')] + keys + [(ATTACK_FRAMES, 0, 's')], f - lag)
+        return curve([(0, 0, 's')] + keys + [(ATTACK_FRAMES - lag, 0, 's')], f - lag)   # a lagged part is back at rest at the last frame too
     fk = {
         'body': (Ry(d(c([(7, -5, 's'), (10, 5, 'i'), (14, 3, 'o')]))),
                  (c([(7, -0.13, 's'), (10, 0.27, 'i'), (14, 0.22, 'o')]), 0, c([(7, 0.03, 's'), (10, -0.05, 'i'), (14, -0.04, 'o')]))),
@@ -528,7 +497,7 @@ def burrowed_cast(f):
 
 def burrowed_leave(f):
     """From the burrowed pose: the heap heaves and bursts, the ant pushes itself up with churning legs, shakes the
-    earth off while the soil spreads flat and vanishes, and settles exactly into the rest pose."""
+    earth off while the heap crumbles into the ground, and settles exactly into the rest pose."""
     u = curve([(3, 1, 's'), (17, 0, 's')], f)
     churn = curve([(1, 0, 's'), (5, 1, 's'), (15, 1, 's'), (22, 0, 's')], f)
     shake = curve([(8, 0, 's'), (13, 1, 's'), (19, 1, 's'), (26, 0, 's')], f)
@@ -536,8 +505,10 @@ def burrowed_leave(f):
     fk, foot, scales = burrowed(u, churn, 2 * pi * f / 6, lift, yaw=5.0 * shake * sin(2 * pi * f / 4),
                                 pitch=curve([(0, 0, 's'), (8, -6, 's'), (18, 2, 's'), (LEAVE_FRAMES, 0, 's')], f),
                                 gast=curve([(0, 0, 's'), (10, -5, 's'), (20, 4, 's'), (LEAVE_FRAMES, 0, 's')], f))
-    g = curve([(0, 1, 's'), (3, 1.08, 's'), (16, 1.2, 's')], f)
-    earth(fk, scales, g if f < 17 else 0.0, curve([(0, 1, 's'), (3, 1.3, 's'), (16, 0.03, 's')], f))
+    if f < 6:      # the heap heaves, then crumbles into the ground under the unit: no frame in which a heap vanishes
+        earth(fk, scales, 1.0, curve([(0, 1, 's'), (2.5, 1.25, 's'), (6, 1, 's')], f))
+    else:
+        sink_pose(fk, scales, 'mound', curve([(6, 0, 's'), (22, 1, 's')], f))
     for i, nm in enumerate(CLODS):
         clod_pose(fk, scales, nm, f, 2 + 1.5 * i, 9, CLOD_FROM[i], apex=0.7 - 0.1 * (i % 2))
     return fk, foot, scales
@@ -555,8 +526,20 @@ def crack(a, f0, n=7.0):
 
 FX = dict(clip='Attack', color=GREENFX,
           trails=[dict(bone='mand.L', window=(10.0, 13.5)), dict(bone='mand.R', window=(10.0, 13.5))])
-CFX = dict(clip='Cast', color=GREENFX,
-           trails=[dict(bone='mand' + sfx, window=win, reach=0.5, sparks=0.03) for sfx in ('.L', '.R') for win in ((9.0, 12.5), (17.0, 20.5))])
+BITE = V((1.42, 0, 0.07))      # the ground point the bowed head bites at in Cast
+
+def streak(a, f0, n=5.0):
+    """A glowing streak running out over the ground from the bite in direction a (radians) from frame f0."""
+    def seg(f):
+        r = 0.10 + 0.42 * max(0.0, min(1.0, (f - f0) / n))
+        p = BITE + V((r * cos(a), r * sin(a), 0))
+        t = V((-sin(a), cos(a), 0)) * 0.04
+        return p - t, p + t
+    return dict(seg=seg, window=(f0, f0 + n), reach=1.0, fade=7.0, sparks=0.06)
+
+CFX = dict(clip='Cast', color=GREENFX,   # the mandible trails alone hid under the head: streaks burst from each bite
+           trails=[dict(bone='mand' + sfx, window=win, reach=1.0, sparks=0.02) for sfx in ('.L', '.R') for win in ((9.0, 12.5), (17.0, 20.5))]
+           + [streak(a, f0) for f0 in (10.5, 18.5) for a in ((-1.9, -0.7, 0.5, 1.7) if f0 < 11 else (-1.3, -0.1, 1.1, 2.2))])
 BFX = dict(clip='BurrowedAttack', color=GREENFX,
            trails=[dict(bone='mand.L', window=(BA_HIT - 0.5, BA_HIT + 3.0)), dict(bone='mand.R', window=(BA_HIT - 0.5, BA_HIT + 3.0))])
 BCFX = dict(clip='BurrowedCast', color=GREENFX,

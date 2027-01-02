@@ -403,53 +403,14 @@ def build(b):
 
 # ------------------------------------------------------------------ burrowed mode: the earth
 EARTH = (7, 8, 9)
-MOUND_C, MOUND_R, MOUND_H = V((0.70, 0, 0)), (1.3, 1.25), 0.50
+MOUND_C, MOUND_R, MOUND_H = V((0.45, 0, 0)), (1.15, 1.15), 0.50
 CLODS = ['clod1', 'clod2', 'clod3']
-
-def heap(b, name, c, rx, ry, h, mats, seed=1, lumps=9, k=1.0):
-    """A rough heap of loose earth on its own bone `name` (head 0.04 below the ground point c): a jagged dome of
-    radii rx (along X), ry and height h, in patches of the three earth colours, with
-    half-sunk clumps on it. World units; k rescales for a Builder that scales its vertices. mats = material
-    indices (earth, light, dark). 162 + 17 per clump vertices."""
-    import random
-    rng = random.Random(seed)
-    c = V(c)
-    bone(name, c - V((0, 0, 0.04)), c + V((0, 0, 0.3)), 'root')
-    prof = [(0.0, 1.00), (0.12, 0.95), (0.30, 0.86), (0.50, 0.74), (0.68, 0.58), (0.83, 0.40), (0.94, 0.22), (1.0, 0.07)]
-    ph = [rng.uniform(0, 6.28) for _ in range(4)]
-
-    def noise(t, th, q):
-        x = sin(th * 12.9898 + t * 78.233 + q + ph[3]) * 43758.5453
-        return x - int(x) if x >= 0 else x - int(x) + 1
-
-    def lump(t, th):   # broad lobes plus a jag at every vertex
-        return 1 + (0.08 * sin(2 * th + ph[0]) + 0.08 * sin(3 * th + ph[1] + 4 * t) + 0.07 * sin(5 * th + ph[2] - 7 * t)
-                    + 0.22 * (noise(t, th, 0.0) - 0.5) * (0.35 + t))
-
-    def patch(t, th):
-        x = noise(round(t * 9) / 9, round(th * 3.2) / 3.2, 1.7)
-        return mats[1] if x > 0.88 else mats[2] if x < 0.06 else mats[0]
-    b.tube([(c + V((0, 0, -0.03 + (h + 0.03) * t))) * k for t, _ in prof], [(ry * r * k, rx * r * k) for _, r in prof],
-           name, (0.3, 0.2, 0.1), n=20, up=(1, 0, 0), mat=patch, mod=lump, capk=0.03)
-
-    def height(r):
-        for (t0, r0), (t1, r1) in zip(prof, prof[1:]):
-            if r1 <= r <= r0:
-                return h * (t0 + (t1 - t0) * (r0 - r) / (r0 - r1))
-        return h
-    for i in range(lumps):
-        a = 2 * pi * (i * 0.382 + rng.uniform(-0.06, 0.06))
-        r = (0.35, 0.62, 0.85, 1.0)[i % 4] + rng.uniform(-0.07, 0.07)
-        s = rng.uniform(0.08, 0.15) * (rx + ry) / 2.4 * (0.75 if r > 0.9 else 1.0)
-        p = c + V((rx * r * cos(a), ry * r * sin(a), height(min(r, 1.0)) + s * 0.2))
-        ax = V((cos(a + rng.uniform(0.5, 2.5)), sin(a + 1.0), rng.uniform(-0.4, 0.4))).normalized()
-        b.blob(p * k, ax * s * 1.25 * k, s * k, s * 0.7 * k, name, (0.4, 0.3, 0.2), n=5, k=3, mat=mats[2 if i % 3 == 2 else 1], e=2.8)
 
 def build_burrow(b):
     """The heap the stalker lies under and three clods it throws up, on bones of their own (hidden outside the mode)."""
     with extras(b):
-        heap(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=5)
-        clods(b, CLODS, MOUND_C, 1.0, 0.08, EARTH[:2])
+        mound(b, 'mound', MOUND_C, MOUND_R[0], MOUND_R[1], MOUND_H, EARTH, seed=5, rough=1.0)
+        clods(b, CLODS, MOUND_C, 1.0, 0.08, EARTH, rough=1.0)
 
 # ------------------------------------------------------------------ clips
 NFRAMES, ATTACK_FRAMES = 18, 24
@@ -500,8 +461,8 @@ def attack(f):
     10), the right two and a half frames later; settle and return to the rest pose at 24. The feet stay planted."""
     d = radians
 
-    def c(keys, lag=0.0):
-        return curve([(0, 0, 's')] + keys + [(ATTACK_FRAMES, 0, 's')], f - lag)
+    def c(keys, lag=0.0):   # a lagged part is back at rest at the last frame too
+        return curve([(0, 0, 's')] + keys + [(ATTACK_FRAMES - lag, 0, 's')], f - lag)
     fk = {
         'body': (Ry(d(c([(7, -10, 's'), (10.5, 16, 'i'), (15, 12, 'o')]))),
                  (c([(7, -0.10, 's'), (10.5, 0.24, 'i'), (15, 0.20, 'o')]), 0, c([(7, 0.02, 's'), (10.5, -0.12, 'i'), (15, -0.10, 'o')]))),
@@ -571,8 +532,12 @@ def idle(f):
 # ------------------------------------------------------------------ burrowed mode clips
 # The game draws opaque ground at z = 0. Burrowed, the stalker has sunk straight down to the neck and leans forward:
 # the hood stands out of the top of the heap and both hands lie on its front slope, claws dug in.
-SINK, LEAN, CRANE = 1.48, 10.0, 60.0     # CRANE: the neck cranes up (degrees), lifting the hood out of the buried shoulders
-HAND = V((1.20, 0.40, 0.36))              # the left wrist in the mode pose (world)
+SINK, LEAN, CRANE = 1.90, 10.0, 60.0     # CRANE: the neck cranes up (degrees), lifting the hood out of the buried shoulders
+# Once the shoulders are under the earth (the last part of the sinking) the body also slides BACK and the neck
+# stretches by HOOD, unseen: the hood stays where it was, while shoulder plates, back spines and the nearly straight
+# arms lie buried; only the hands come out on the front slope, as in the artwork.
+BACK, HOOD = 0.45, V((0.45, 0, 0.42))
+HAND = V((1.02, 0.55, 0.25))              # the left wrist in the mode pose (world)
 HAND_TILT = -0.60                         # claws pointing forward and down into the earth
 ENTER_FRAMES, LEAVE_FRAMES, BIDLE_FRAMES, BATTACK_FRAMES = 36, 30, 48, 24
 CLOD_FROM = [MOUND_C + V((0.35 * cos(a), 0.35 * sin(a), 0.2)) for a in (0.7, 2.6, 5.2)]
@@ -582,10 +547,11 @@ def burrowed(u, churn=0.0, w=0.0, lift=0.0, yaw=0.0, pitch=0.0, fwd=0.0, head=No
     earth alternately with phase w; lift, fwd, yaw and pitch (degrees) move the body on top; head is an extra
     rotation of the skull, jaw opens it (degrees); hands = {side: (offset, tilt)} moves a hand on top."""
     d = radians
-    fk = {'body': (Rz(d(yaw)) @ Ry(d(LEAN * u + pitch)), (fwd + 0.05 * u, 0, lift - SINK * u)),
+    deep = ss(0.70, 1.0, u) * (1 - ss(0.05, 0.45, lift))   # heaving itself out (BurrowedAttack) undoes the slide
+    fk = {'body': (Rz(d(yaw)) @ Ry(d(LEAN * u + pitch)), (fwd + 0.05 * u - BACK * deep, 0, lift - SINK * u)),
           'spine': (Ry(d(4.0 * u)),),
           'chest': (Ry(d(4.0 * u)) @ Rz(d(6.0 * churn * sin(w))),),
-          'neck': (Ry(-d(CRANE * u)),),
+          'neck': (Ry(-d(CRANE * u)), HOOD * deep),
           'head': (Ry(d((CRANE - 8.0) * u)) @ (head or Matrix.Identity(4)),),
           'jaw': (Ry(d(jaw)),),
           'cloth_f': (Ry(-d(20.0 * churn * (1 - u))),),
@@ -596,7 +562,7 @@ def burrowed(u, churn=0.0, w=0.0, lift=0.0, yaw=0.0, pitch=0.0, fwd=0.0, head=No
     def foot(lg):
         s = lg['s']
         if lg['kind'] == 'leg':
-            return V((fwd + 0.05 * u, 0, (lift - SINK) * u)), 0.0
+            return V((fwd + 0.05 * u - BACK * deep, 0, (lift - SINK) * u)), 0.0
         ph = w + (0 if s > 0 else pi)
         rest = lg['A0']
         tgt = V((HAND.x, HAND.y * s, HAND.z))
@@ -665,7 +631,7 @@ def burrowed_attack(f):
                   bc([(5, 1.05, 's'), (7.5, 0.95, 's'), (BA_HIT, 0.0, 'i'), (13, -0.08, 'o')])),
                  bc([(5, -0.85, 's'), (BA_HIT, -0.2, 's'), (13, 0.1, 'o')])),
              -1: ((bc([(5, 0.05, 's'), (BA_HIT, 0.12, 's'), (13, 0.10, 'o')]), 0, bc([(5, 0.04, 's'), (BA_HIT, 0.0, 's')])), 0.0)}
-    fk, foot, scales = burrowed(1.0, lift=bc([(5, 0.50, 's'), (BA_HIT, 0.36, 'i'), (13, 0.30, 'o')]),
+    fk, foot, scales = burrowed(1.0, lift=bc([(5, 0.92, 's'), (BA_HIT, 0.78, 'i'), (13, 0.72, 'o')]),
                                 fwd=bc([(5, -0.06, 's'), (BA_HIT, 0.16, 'i'), (13, 0.12, 'o')]),
                                 pitch=bc([(5, -12, 's'), (BA_HIT, 12, 'i'), (13, 9, 'o')]),
                                 head=Ry(d(bc([(5, 8, 's'), (BA_HIT, -10, 'i'), (13, -6, 'o')]))),
@@ -680,7 +646,7 @@ def burrowed_attack(f):
 
 def burrowed_leave(f):
     """From the mode pose: the heap heaves and bursts, the stalker pushes itself up on its hands and rises,
-    shakes the earth off as it spreads flat and vanishes, and straightens into the rest pose."""
+    shakes the earth off as the heap crumbles into the ground, and straightens into the rest pose."""
     u = curve([(3, 1, 's'), (19, 0, 's')], f)
     churn = curve([(1, 0, 's'), (5, 0.7, 's'), (14, 0.7, 's'), (21, 0, 's')], f)
     shake = curve([(9, 0, 's'), (14, 1, 's'), (20, 1, 's'), (26, 0, 's')], f)
@@ -688,13 +654,26 @@ def burrowed_leave(f):
                                 yaw=5.0 * shake * sin(2 * pi * f / 4),
                                 pitch=curve([(0, 0, 's'), (8, 8, 's'), (20, -3, 's'), (LEAVE_FRAMES, 0, 's')], f),
                                 jaw=curve([(0, 0, 's'), (8, 16, 's'), (22, 6, 's'), (LEAVE_FRAMES, 0, 's')], f))
-    g = curve([(0, 1, 's'), (3, 1.06, 's'), (17, 1.18, 's')], f)
-    earth(fk, scales, g if f < 18 else 0.0, curve([(0, 1, 's'), (3, 1.25, 's'), (17, 0.03, 's')], f))
+    if f < 6:      # the heap heaves, then crumbles into the ground under the unit: no frame in which a heap vanishes
+        earth(fk, scales, 1.0, curve([(0, 1, 's'), (2.5, 1.25, 's'), (6, 1, 's')], f))
+    else:
+        sink_pose(fk, scales, 'mound', curve([(6, 0, 's'), (22, 1, 's')], f))
     for i, nm in enumerate(CLODS):
         clod_pose(fk, scales, nm, f, 2 + 2.0 * i, 9, CLOD_FROM[i], apex=0.9 - 0.12 * (i % 2))
     return fk, foot, scales
 
 FXC = (1.0, 0.04, 0.02)
+
+def neck_home(pose):
+    """Wraps a clip of the default state so that it keys the neck's offset (used only by the mode clips) at zero."""
+    def wrapped(f):
+        fk, foot, sc = pose(f)
+        fk = dict(fk)
+        v = fk.get('neck', (Matrix.Identity(4),))
+        if len(v) < 2:
+            fk['neck'] = (v[0], (0, 0, 0))
+        return fk, foot, sc
+    return wrapped
 
 UNIT = dict(
     slug='crypt_stalker',
@@ -706,9 +685,9 @@ UNIT = dict(
     build=build,
     limb_bones=('uarm', 'farm', 'hand', 'thigh', 'shin', 'foot'),   # the shoulder plates stay in the body views
     legs=legs,
-    clips={'Walk': dict(frames=NFRAMES, pose=hidden(walk), loop=True, travel=STRIDE / DUTY),
-           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(attack)),
-           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(idle), loop=True),
+    clips={'Walk': dict(frames=NFRAMES, pose=hidden(neck_home(walk)), loop=True, travel=STRIDE / DUTY),
+           'Attack': dict(frames=ATTACK_FRAMES, pose=hidden(neck_home(attack))),
+           'Idle': dict(frames=IDLE_FRAMES, pose=hidden(neck_home(idle)), loop=True),
            'BurrowedEnter': dict(frames=ENTER_FRAMES, pose=burrowed_enter),
            'BurrowedIdle': dict(frames=BIDLE_FRAMES, pose=burrowed_idle, loop=True),
            'BurrowedAttack': dict(frames=BATTACK_FRAMES, pose=burrowed_attack),

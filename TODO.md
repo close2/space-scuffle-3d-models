@@ -409,3 +409,10 @@ Candidates so far: `twin_soul_avatar` (light body and two faces, two passes plus
   `Idle` of these four was not re-rendered (strips and videos are the old ones; one-frame probes look unchanged,
   the bloater shroud's was not probed); burial figure's fallen shell halves are flat sheets; the bloater's red bloom
   washes the body toward white; the larva is half hidden by the light ring; nosferatu body reads as a glossy red drop.
+- U14, done: kit heap on `nectar_worker` (seed 3; `Attack` ends in rest, `Cast` glow visible), `ghoul_thrall`
+  (`cell=0.24`, centre y -0.06, radii 0.86/0.82), `grave_burrower` (height 0.32, `SINK` 0.30), `crypt_stalker`
+  (centre x 0.45, radii 1.15, `SINK` 1.90, arms straight; `Attack` ends in rest). On thrall and stalker the earth
+  bones moved, so their hidden translations differ in every clip. Leftovers: worker's `BurrowedCast` cracks thin;
+  thrall's pickaxe hand is a knob, a white dot flashes for a frame in `BurrowedCast`; burrower's coil arcs show
+  less than in the artwork and a tail-blade piece floats for a frame in `BurrowedEnter`; stalker's shoulder plate
+  and forearm cut through the heap in `BurrowedAttack`, a pale spine tip shows at the heap's back edge.
